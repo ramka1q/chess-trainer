@@ -274,10 +274,11 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.6.0" defer></script>
-<script src="storm-fx.js?v=2.6.0" defer></script>
-<script src="storm.js?v=2.6.0" defer></script>
-<script src="mate.js?v=2.6.1" defer></script>
+<script src="storm-live.js?v=2.7.0" defer></script>
+<script src="storm-fx.js?v=2.7.0" defer></script>
+<script src="storm.js?v=2.7.0" defer></script>
+<script src="mate.js?v=2.7.0" defer></script>
+<script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.5.0" defer></script>
 <script>
 "use strict";
@@ -884,7 +885,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.6.1';
+const APP_VERSION='2.7.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3474,6 +3475,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.7.0':['🏰 Нова рокіровка: тура мчить уперед, а король перестрибує її в сальто й піднімає меч','⚔️ Нове перетворення пішака: його посвячують мечем, він розколюється світлом, і виходить нова фігура','👑 Корону за взяття ферзя прибрано','🐔 Ворона й курка стали рідкісними. Події «Бомба» і «Бліц» прибрано'],
   '2.6.1':['⚔️ Після битви фігури плавно повертаються на свої місця, а червона дошка плавно стає звичайною'],
   '2.6.0':['⚔️ Нова анімація мату: через секунду після ходу дошка різко стає червоною, і фігури з мечами нападають на короля. Бʼють тільки ті, хто ставить мат. Усі старі анімації мату прибрано',
            '🛡 Пат: король відбивається від усіх і лишається живим. Справжні звуки меча й щита',

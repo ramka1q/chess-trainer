@@ -67,7 +67,7 @@ async function play(k,X,commit){
   const C=sq=>{const r=sqEl(sq).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}};
   const S=()=>br().width/8;
   /* hide the real pieces that this event touches; clones are drawn instead until commit() */
-  const hidden=[];const hide=sq=>{const e=sqEl(sq);if(!e)return;const im=e.querySelector('img.pc');if(im){im.style.visibility='hidden';hidden.push(im)}e.querySelectorAll('.wxCrown').forEach(c=>{c.style.visibility='hidden';hidden.push(c)})};
+  const hidden=[];const hide=sq=>{const e=sqEl(sq);if(!e)return;const im=e.querySelector('img.pc');if(im){im.style.visibility='hidden';hidden.push(im)}};
   let committed=false;const doCommit=()=>{if(committed)return;committed=true;try{commit()}catch(e){console.warn(e)}};
   const imgs={};for(const c of res.ch){const p=c.p;if(p){const key=p.color+p.type;if(!imgs[key])imgs[key]=await loadImg(PIC(p.color,p.type))}}
   const im=p=>p?imgs[p.color+p.type]:null;

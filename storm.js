@@ -70,7 +70,7 @@ const EVENTS={
         if(fen)return{fen,ch:[{t:'kill',sq:a,p:m0[a],how:'burn'},{t:'kill',sq:b,p:m0[b],how:'burn'}],note:`Блискавка спалила ${PACC[ty]} на ${a} і ${PACC[ty]} на ${b}.`};
       }
       return null}},
-  crow:{i:'🐦‍⬛',n:'Ворона',rar:'c',omen:'🐦 На підвіконня сіла ворона й дивиться на пішаків…',
+  crow:{i:'🐦‍⬛',n:'Ворона',rar:'r',omen:'🐦 На підвіконня сіла ворона й дивиться на пішаків…',
     d:'Краде пішака в того, в кого їх більше, і кидає його в іншому місці дошки.',
     apply(m0,X){
       const pw=c=>Object.keys(m0).filter(s=>m0[s].type==='p'&&m0[s].color===c);
@@ -257,7 +257,6 @@ async function init3D(){
   W3.top=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshBasicMaterial({map:W3.btex}));W3.top.rotation.x=-Math.PI/2;W3.top.position.y=.001;scene.add(W3.top);
   W3.ptex={};await Promise.all(['w','b'].flatMap(c=>['p','n','b','r','q','k'].map(t=>new Promise(res=>{const im=new Image();im.onload=()=>{const c2=document.createElement('canvas');c2.width=c2.height=256;c2.getContext('2d').drawImage(im,0,0,256,256);W3.ptex[c+t]=makeTex(c2);res()};im.onerror=res;im.src=PIC(c,t)}))));
   W3.pgeo=new T.PlaneGeometry(1,1);
-  await crownInit();if(CR.ready)W3.crownTex=makeTex(CR.cv2);
   /* main loop */
   let last=performance.now();
   let lastStep=0;
@@ -303,35 +302,6 @@ function drawBoard(info){
   W3.btex.needsUpdate=true;
 }
 
-/* the crown a pawn earns by capturing a queen: purely cosmetic, it stays on the piece */
-const CROWN_SVG="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 72'><g stroke='#6b4300' stroke-width='2.5' stroke-linejoin='round'><polygon points='0,47 14,3 28,47' fill='#ffd54a'/><polygon points='92,47 106,3 120,47' fill='#ffd54a'/><polygon points='46,47 60,1 74,47' fill='#ffd54a'/><path d='M2,42 Q60,52 118,42 L118,63 Q60,73 2,63 Z' fill='#ffc928'/><ellipse cx='12' cy='54' rx='4.5' ry='8' fill='#3bff8a'/><circle cx='60' cy='58' r='8.5' fill='#3bb2ff'/><ellipse cx='108' cy='54' rx='4.5' ry='8' fill='#ff3b5c'/></g><path d='M8,47 Q60,56 112,47' stroke='#fff2b0' stroke-width='2' fill='none' opacity='.75'/></svg>`);
-const CR={p:null,ready:false,failed:false};
-function crownInit(){
-  if(CR.p)return CR.p;
-  CR.p=(async()=>{try{
-    const T=await loadThree();const CW=LOW?160:240,CH=LOW?120:180;const r=new T.WebGLRenderer({alpha:true,antialias:!LOW});r.setPixelRatio(1);r.setSize(CW,CH,false);r.setClearColor(0,0);
-    const sc=new T.Scene();const cam=new T.PerspectiveCamera(30,4/3,.05,20);cam.position.set(0,.3,1.25);cam.lookAt(0,.09,0);
-    const g=buildCrown(T);sc.add(g);const cv2=document.createElement('canvas');cv2.width=CW;cv2.height=CH;
-    Object.assign(CR,{T,r,sc,cam,g,cv2,ready:true});
-    const draw=n=>{const els=document.querySelectorAll('canvas.wxCrownC');if(!els.length&&!(W3.on&&W3.crownTex))return;
-      g.rotation.y=n/700;g.position.y=Math.sin(n/300)*.02;r.render(sc,cam);
-      const x=cv2.getContext('2d');x.clearRect(0,0,CW,CH);x.drawImage(r.domElement,0,0);
-      els.forEach(c=>{const cx=c.getContext('2d');cx.clearRect(0,0,c.width,c.height);cx.drawImage(cv2,0,0,c.width,c.height)});
-      if(W3.crownTex)W3.crownTex.needsUpdate=true};
-    let lastD=0;const loop=n=>{requestAnimationFrame(loop);if(document.hidden)return;if(n-lastD<(LOW?33:16))return;lastD=n;draw(n)};requestAnimationFrame(loop);
-  }catch(e){CR.failed=true}})();
-  return CR.p;
-}
-/* 2D board: a canvas showing the spinning 3D crown (60% × 45% of the square, over the piece's head) */
-function crownHTML(){if(CR.failed)return`<img class="wxCrown" src="${CROWN_SVG}" draggable="false" style="top:4%;height:30%">`;if(!CR.ready)crownInit();return`<canvas class="wxCrown wxCrownC" width="120" height="90"></canvas>`}
-/* 3D scene: lying flat it shows the same spinning picture, standing up it becomes the crown model */
-function crownOn(o){
-  if(o.crown||!W3.crownTex)return;const T=W3.T;
-  const m=new T.Mesh(new T.PlaneGeometry(.6,.45),new T.MeshBasicMaterial({map:W3.crownTex,transparent:true,alphaTest:.02,side:T.DoubleSide}));
-  m.position.set(0,.5-.105,.004);o.pl.add(m);o.crown=m;
-  o.crown3=makeCrown(true);o.crown3.scale.setScalar(.001);
-}
-
 /* a piece is just its 2D picture: lies flat (identical to the 2D board from above) and stands up when s→1 */
 function makePiece(sq,p){
   const T=W3.T;const grp=new T.Group();grp.rotation.order='YXZ';
@@ -340,7 +310,7 @@ function makePiece(sq,p){
   W3.scene.add(grp);
   const o={sq,p,grp,pl,mat,x:0,z:0,lift:0,spin:0,fall:0,alpha:1,tint:1,own:false,scale:1};const w=sqW(sq);o.x=w.x;o.z=w.z;return o;
 }
-function disposePiece(o){W3.scene.remove(o.grp);o.mat.dispose();if(o.crown){o.crown.geometry.dispose();o.crown.material.dispose()}if(o.crown3)W3.scene.remove(o.crown3)}
+function disposePiece(o){W3.scene.remove(o.grp);o.mat.dispose()}
 
 /* per-frame: camera, pieces, weather */
 function frame(dt){
@@ -371,12 +341,6 @@ function updPiece(o,lv){
   o.grp.scale.setScalar(o.scale);
   o.pl.position.y=(.5-.1*s);
   o.mat.color.setScalar(Math.min(1.6,lv*o.tint));o.mat.opacity=o.alpha;
-  if(o.crown){ /* standing: the 3D crown floats over the head (same as when it was won); lying flat: the 2D picture */
-    const k=Math.min(1,Math.max(0,(s-.15)/.6));const n=performance.now();
-    o.crown.material.opacity=(1-k)*o.alpha;o.crown.visible=k<.99;
-    o.crown3.visible=k>.01&&o.alpha>.02&&o.fall<.5;o.crown3.scale.setScalar(Math.max(.001,k*o.scale*Math.min(1,o.alpha*1.5)));
-    o.crown3.position.set(o.x,o.lift+1.18*k+.35*(1-k)+Math.sin(n/300)*.04*k,o.z);o.crown3.rotation.y=n/700;
-  }
 }
 
 /* camera shots */
@@ -452,113 +416,6 @@ function makeUfo(){const T=W3.T;const g=new T.Group();
 function beamTo(from,to,col=0x8ff6d0){const T=W3.T;const len=from.distanceTo(to);const geo=new T.CylinderGeometry(.35,1.1,len,20,1,true);geo.translate(0,-len/2,0);
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:col,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));m.position.copy(from);
   const dir=new T.Vector3().subVectors(to,from).normalize();m.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);W3.scene.add(m);return m}
-
-/* ================= QUEEN CAPTURE: the weaker the capturer, the more epic ================= */
-const QTIER={k:1,q:1,r:2,n:3,b:3,p:4};
-const QCAP={
-  k:{i:'👑',n:'Король розібрався з ферзем'},
-  q:{i:'♛',n:'Ферзь проти ферзя'},
-  r:{i:'🏰',n:'Тура трощить ферзя'},
-  n:{i:'🐴',n:'Кінь збиває ферзя!'},
-  b:{i:'⛪',n:'Слон збиває ферзя!'},
-  p:{i:'♟',n:'ПІШАК ЗБИВ ФЕРЗЯ!!!'},
-};
-function qcapCaption(p){const t=QTIER[p];return{i:QCAP[p].i,n:QCAP[p].n,d:'Епічність: '+'★'.repeat(t)+'☆'.repeat(4-t)+(t===4?'  ·  ЛЕГЕНДАРНО':'')}}
-function shotAt(w,a,dist,h,ty=.45){const V=(x,y,z)=>new W3.T.Vector3(x,y,z);return{p:V(w.x+Math.sin(a)*dist,h,w.z+Math.cos(a)*dist),t:V(w.x,ty,w.z),u:V(0,1,0),k:0}}
-/* the queen's own picture is cut into a 5×5 grid and the pieces fly apart */
-function shatter(o,power){
-  const T=W3.T,N=5,frags=[],tex=o.mat.map;
-  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
-    const geo=new T.PlaneGeometry(1/N,1/N);const uv=geo.attributes.uv;
-    for(let k=0;k<uv.count;k++)uv.setXY(k,(i+uv.getX(k))/N,(j+uv.getY(k))/N);
-    const m=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,side:T.DoubleSide}));
-    m.position.set(o.x+(i+.5)/N-.5,(j+.5)/N-.1+o.lift,o.z);W3.scene.add(m);
-    const v=new T.Vector3((i+.5)/N-.5,(j+.5)/N-.25,Math.random()-.35).normalize().multiplyScalar(power*(2+Math.random()*3));v.y+=power*2.2;
-    frags.push({m,v,r:new T.Vector3(Math.random()*12,Math.random()*12,Math.random()*12)});
-  }
-  const stop=every((n,dt)=>{for(const f of frags){f.v.y-=9.8*dt;f.m.position.addScaledVector(f.v,dt);f.m.rotation.x+=f.r.x*dt;f.m.rotation.y+=f.r.y*dt;f.m.rotation.z+=f.r.z*dt;
-    if(f.m.position.y<.03&&Math.abs(f.m.position.x)<4.5&&Math.abs(f.m.position.z)<4.5){f.m.position.y=.03;f.v.multiplyScalar(.45);f.v.y=Math.abs(f.v.y)*.3;f.r.multiplyScalar(.5)}}});
-  W3.cleanup.push(()=>{stop();frags.forEach(f=>{W3.scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose()})});
-  W3.onReturn.push(e=>frags.forEach(f=>f.m.material.opacity=1-e));
-}
-function shockwave(w,size,col=0xfff1c0){const T=W3.T;const m=new T.Mesh(new T.RingGeometry(.3,.55,64),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));m.rotation.x=-Math.PI/2;m.position.set(w.x,.06,w.z);W3.scene.add(m);W3.cleanup.push(()=>W3.scene.remove(m));
-  return tween(900,e=>{m.scale.setScalar(1+e*size);m.material.opacity=.9*(1-e)},easeO)}
-function burst(w,n,col,speed,size=.25,y=.4){const T=W3.T;const P=particles(n,col,size,1);P.material.blending=T.AdditiveBlending;const a=P.geometry.attributes.position.array;const v=[];
-  for(let i=0;i<n;i++){a[i*3]=w.x;a[i*3+1]=y;a[i*3+2]=w.z;const d=new T.Vector3(Math.random()-.5,Math.random()*.9+.2,Math.random()-.5).normalize().multiplyScalar(speed*(.4+Math.random()));v.push(d)}
-  const stop=every((nw,dt)=>{for(let i=0;i<n;i++){v[i].y-=6*dt;a[i*3]+=v[i].x*dt;a[i*3+1]=Math.max(.04,a[i*3+1]+v[i].y*dt);a[i*3+2]+=v[i].z*dt}P.geometry.attributes.position.needsUpdate=true;P.material.opacity=Math.max(0,P.material.opacity-dt*.35)});
-  W3.cleanup.push(()=>{stop();W3.scene.remove(P)});}
-function buildCrown(T){const g=new T.Group();const m=new T.MeshBasicMaterial({color:0xffd54a});
-  const band=new T.Mesh(new T.CylinderGeometry(.3,.3,.14,20,1,true),new T.MeshBasicMaterial({color:0xffc928,side:T.DoubleSide}));g.add(band);
-  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const c=new T.Mesh(new T.ConeGeometry(.07,.22,6),m);c.position.set(Math.cos(a)*.3,.17,Math.sin(a)*.3);g.add(c);
-    const gem=new T.Mesh(new T.SphereGeometry(.045,8,6),new T.MeshBasicMaterial({color:[0xff3b5c,0x3bb2ff,0x3bff8a][i%3]}));gem.position.set(Math.cos(a)*.31,0,Math.sin(a)*.31);g.add(gem)}
-  return g}
-function makeCrown(keep){const g=buildCrown(W3.T);g.userData.crown3d=!keep;
-  W3.scene.add(g);if(!keep)W3.cleanup.push(()=>W3.scene.remove(g));return g}
-function heartbeat(n=3,gap=.75){for(let i=0;i<n;i++){tone(52,.22,{g:.5,delay:i*gap});tone(46,.25,{g:.45,delay:i*gap+.22})}}
-function fanfare(){[[392,0],[523,.18],[659,.36],[784,.54],[1047,.8]].forEach(([f,d])=>{tone(f,.9,{type:'triangle',g:.1,delay:d});tone(f/2,.9,{type:'sawtooth',g:.03,delay:d})})}
-
-async function qcapFX(X){
-  const c=X.qc,t=QTIER[c.p]||1;const o=W3.pcs[c.from],q=W3.pcs[c.to];if(!o||!q)return;
-  const wf=sqW(c.from),wt=sqW(c.to);
-  const back=Math.atan2(wf.x-wt.x,wf.z-wt.z);            /* direction from the queen towards the capturer */
-  o.own=true;o.s=1;q.own=true;q.s=1;
-  const slow=W3.speed<=1;
-  /* 1. dramatic intro */
-  if(t===4){
-    W3.lamp.userData.on=1;
-    await Promise.all([camTo(shotAt(wf,back+.35,3.2,1.5,.6),1200),tween(1100,e=>{W3.lvl=lerp(1,.32,e);W3.lamp.userData.on=1-e*.85})]);
-    const aura=new W3.T.Sprite(new W3.T.SpriteMaterial({map:blobTex('255,200,70'),transparent:true,depthWrite:false,blending:W3.T.AdditiveBlending,opacity:0}));aura.scale.set(3.2,3.2,1);W3.scene.add(aura);W3.cleanup.push(()=>W3.scene.remove(aura));
-    const crown=makeCrown();W3.floatCrown=crown;crown.scale.setScalar(.01);if(o.crown)crown.visible=false; /* already crowned: keep its own crown */
-    const follow=every(n=>{aura.position.set(o.x,o.lift+.5,o.z);crown.position.set(o.x,o.lift+1.18+Math.sin(n/300)*.04,o.z);crown.rotation.y=n/700});W3.cleanup.push(follow);
-    heartbeat(4,.7);
-    burst(wf,PQ(160),0xffd54a,2.2,.18,.2);
-    await tween(1600,e=>{o.lift=e*1.1;o.tint=lerp(1,1.9,e);aura.material.opacity=e*.95;o.spin=Math.sin(e*Math.PI)*.4});
-    tone(110,3.2,{type:'sawtooth',g:.05});tone(165,3.2,{type:'sawtooth',g:.04});tone(220,3.2,{type:'triangle',g:.05});
-    await tween(700,e=>crown.scale.setScalar(Math.max(.01,e)),easeO);
-    /* full 360° orbit around the crowned pawn */
-    await tween(2600,e=>{const a=back+.35+e*Math.PI*2;const s=shotAt(wf,a,3.4-Math.sin(e*Math.PI)*.6,1.6+Math.sin(e*Math.PI)*.9,.9);W3.C.p.copy(s.p);W3.C.t.copy(s.t)},easeIO);
-    await camTo(shotAt(wt,back+.25,4.6,2.6,.6),900);
-    o.lift=1.1;
-  }else{
-    await camTo(shotAt(wt,back+.5,3.6+t*.5,1.5+t*.35,.5),1100);
-    if(t>=3){ /* half orbit around the doomed queen */
-      tone(82,2.2,{type:'sawtooth',g:.05});noise(2,{type:'bandpass',f:200,f2:900,g:.25,att:1.6});
-      const a0=back+.5;await tween(1800,e=>{const s=shotAt(wt,a0+e*Math.PI*.9,4.4,2,.5);W3.C.p.copy(s.p);W3.C.t.copy(s.t)},easeIO);
-      await camTo(shotAt(wt,back+.4,4.2,2.2,.6),600);
-    }
-  }
-  /* 2. the jump */
-  const H=[0,1.1,2.1,3.2,4.6][t];const x0=o.x,z0=o.z,l0=o.lift;
-  noise(.5+t*.15,{type:'bandpass',f:600,f2:2400,q:2,g:.25});
-  await tween(650+t*180,e=>{o.x=lerp(x0,wt.x,e);o.z=lerp(z0,wt.z,e);o.lift=lerp(l0,H,easeO(e));o.spin=(t>=2?e*Math.PI*2*(t-1):0)},easeIO);
-  /* 3. slow motion at the top */
-  if(t>=2&&slow){const sp=W3.speed;W3.speed=t===4?.18:.3;q.tint=1;
-    tone(t===4?60:90,1.2,{type:'sine',f2:40,g:.3});
-    await tween(t===4?260:200,e=>{o.lift=H+Math.sin(e*Math.PI)*.25;o.spin+=.01});W3.speed=sp}
-  /* 4. SLAM */
-  await tween(t===4?160:200,e=>{o.lift=H*(1-e)},k=>k*k);o.lift=0;o.spin=0;
-  q.alpha=0;shatter(q,.6+t*.45);
-  W3.flash=.25+.3*t;W3.shake=.06*t+.04;
-  if(t===1){noise(.5,{f:900,g:.5});tone(300,.3,{type:'triangle',g:.1})}else SFX.boom();
-  if(t>=2){shockwave(wt,4+t*2.5)}
-  if(t>=3){const V=(x,y,z)=>new W3.T.Vector3(x,y,z);zap(V(wt.x-1.5,14,wt.z-3),V(wt.x,.1,wt.z),.08);setTimeout(()=>zap(V(wt.x+2,14,wt.z-4),V(wt.x,.1,wt.z),.08),120);SFX.thunder()
-    /* every other piece on the board jumps from the hit */
-    const others=Object.values(W3.pcs).filter(x=>x!==o&&x!==q);others.forEach(x=>x.own=true);
-    tween(900,e=>others.forEach(x=>{const d=Math.hypot(x.x-wt.x,x.z-wt.z);const k=Math.max(0,1-d/9);x.lift=Math.sin(Math.min(1,e*1.6-d*.05)*Math.PI)*k*.35*t;x.spin=Math.sin(e*Math.PI*2)*.25*k}),k=>k).then(()=>others.forEach(x=>{x.lift=0;x.spin=0;x.own=false}));}
-  if(t===4){
-    setTimeout(()=>shockwave(wt,18,0xffd54a),180);setTimeout(()=>shockwave(wt,26,0xff8a3b),360);
-    burst(wt,PQ(700),0xffd54a,9,.22);burst(wt,PQ(300),0xff5a5a,7,.2);
-    W3.skyTint.setRGB(2.2,1.8,1);W3.flash=1.6;setTimeout(fanfare,500);
-  }
-  await tween(700+t*150,e=>{W3.shake=(.06*t+.04)*(1-e)});
-  /* 5. hero pose */
-  W3.pcs[c.to]=o;delete W3.pcs[c.from];o.sq=c.to;
-  if(q.crown||t===4){if(W3.floatCrown){W3.floatCrown.visible=false;W3.floatCrown.scale.setScalar(.001)}crownOn(o)}
-  disposePiece(q);
-  if(t===4){await camTo(shotAt(wt,back+.25,4,1.9,.9),1100);await wait(900);await tween(900,e=>{W3.lvl=lerp(.32,1,e);W3.lamp.userData.on=lerp(.15,1,e);o.tint=lerp(1.9,1,e);W3.skyTint.setRGB(lerp(2.2,1,e),lerp(1.8,1,e),1)})}
-  else{await camTo(shotAt(wt,back+.4,3+t*.3,1.3,.5),900);await wait(400+t*150)}
-  o.own=false;
-}
 
 const FX={
   async tornado(X){
@@ -667,11 +524,11 @@ async function play3D(evk,X){
   if(!innerWidth||!innerHeight||rc.width<40)throw new Error('board not visible');W3.W=innerWidth;W3.H=innerHeight;W3.cx=rc.left+rc.width/2;W3.cy=rc.top+rc.height/2;
   W3.R.setSize(W3.W,W3.H,false);W3.cv.style.width=W3.W+'px';W3.cv.style.height=W3.H+'px';W3.cam.aspect=W3.W/W3.H;W3.cam.fov=35;W3.cam.updateProjectionMatrix();
   W3.d=8*W3.H/(rc.width*2*Math.tan(35*Math.PI/360));
-  W3.flip=X.flip;W3.base=X.speed||1;W3.speed=W3.base;W3.cleanup=[];W3.onReturn=[];W3.floatCrown=null;W3.extra=[];W3.ice=[];W3.flash=0;W3.shake=0;W3.lvl=1;W3.wind=0;W3.lamp.userData.on=1;W3.skyTint=new T.Color(1,1,1);
+  W3.flip=X.flip;W3.base=X.speed||1;W3.speed=W3.base;W3.cleanup=[];W3.onReturn=[];W3.extra=[];W3.ice=[];W3.flash=0;W3.shake=0;W3.lvl=1;W3.wind=0;W3.lamp.userData.on=1;W3.skyTint=new T.Color(1,1,1);
   W3.rainSpeed=38;W3.rainLen=1.1;W3.rain.material.color.setHex(0x9fb3d6);W3.rain.visible=true;W3.glass.visible=true;W3.frost.material.userData.base=0;W3.frost.material.opacity=0;
   W3.cup.rotation.set(0,0,0);W3.cup.position.set(6,-.3,2.2);W3.curt.forEach(c=>{c.rotation.set(0,0,0);c.position.z=-8.4});
   for(const k in W3.pcs)disposePiece(W3.pcs[k]);W3.pcs={};
-  for(const[sq,p]of Object.entries(X.map0)){W3.pcs[sq]=makePiece(sq,p);if(X.crowns&&X.crowns.includes(sq))crownOn(W3.pcs[sq])}
+  for(const[sq,p]of Object.entries(X.map0))W3.pcs[sq]=makePiece(sq,p);
   drawBoard({last:X.last});W3.C=cloneShot(shot('top'));W3.stand=0;setRoomAlpha(0);
   const u=ui3();u.classList.remove('capOn');u.querySelector('.bo').style.opacity=0;u.classList.toggle('mini',W3.base>1);
   W3.on=true;W3.cv.style.display='block';u.style.display='block';
@@ -681,13 +538,12 @@ async function play3D(evk,X){
   /* lift off */
   W3.speed=W3.base;
   await Promise.all([camTo('board',1500),tween(900,e=>setRoomAlpha(e)),(async()=>{await wait(350);await tween(900,e=>W3.stand=e,easeO)})()]);
-  if(evk!=='qcap')caption(X.cap||EVENTS[evk]);
+  caption(X.cap||EVENTS[evk]);
   const needCh=['crow','ufo','ufoBack','meteor'];
   const generic=async()=>{await camTo('window',900);if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else SFX.wind(2.5);await wait(1400);await camTo('board',900)};
-  if(evk==='qcap')await qcapFX(X);else
   await ((X.res.miss&&needCh.includes(evk))||!FX[evk]?generic:FX[evk])(X);
   /* generic consequences for events whose FX did not move the pieces themselves */
-  if(X.res&&!['crow','quake','ufo','ufoBack','rainbow','meteor','qcap'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
+  if(X.res&&!['crow','quake','ufo','ufoBack','rainbow','meteor'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
   if(evk==='tornado'){await tween(700,e=>{W3.shake=.25*(1-e)})}
   if(X.res&&X.res.miss){await wait(400)}
   await wait(700);
@@ -716,7 +572,7 @@ async function play3D(evk,X){
 }
 /* fallback when WebGL / three.js is unavailable */
 async function play2D(evk,X){
-  const u=ui3();u.style.display='block';u.classList.add('on');if(evk!=='qcap')caption(X.cap||EVENTS[evk]);if(evk==='qcap'){SFX.boom();await sleep(600)}
+  const u=ui3();u.style.display='block';u.classList.add('on');caption(X.cap||EVENTS[evk]);
   const b=document.querySelector('#board');b.classList.add('wxShake');
   if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='tornado'||evk==='fog')SFX.wind(3);else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else if(evk==='quake')SFX.rumble();else if(evk==='rainbow')SFX.chime();else if(evk==='frost')SFX.freeze();
   await sleep(X.speed>1?900:2200);b.classList.remove('wxShake');u.classList.remove('capOn','on');u.style.display='none';
@@ -734,7 +590,7 @@ async function playMini(k,X){
   const el=(cls,html,css)=>{const d=document.createElement('div');d.className=cls;if(html!=null)d.innerHTML=html;if(css)d.style.cssText=css;lay.appendChild(d);return d};
   const emo=(ch,size,x,y)=>el('wxFx',ch,`left:${x}px;top:${y}px;font-size:${size}px;line-height:1;transform-origin:center`);
   /* a copy of the piece that can fly around; the real one is hidden until the new position is drawn */
-  const clone=(sq,p)=>{const s=sqEl(sq);let src=null;if(s){const im=s.querySelector('img.pc');if(im){im.style.visibility='hidden';src=im.src}s.querySelectorAll('.wxCrown').forEach(c=>c.style.visibility='hidden')}
+  const clone=(sq,p)=>{const s=sqEl(sq);let src=null;if(s){const im=s.querySelector('img.pc');if(im){im.style.visibility='hidden';src=im.src}}
     if(p)src=PIC(p.color,p.type);if(!src)return null;const c=document.createElement('img');c.src=src;c.className='wxMp';const q=pos(sq);c.style.cssText=`left:${q.x}px;top:${q.y}px;width:${sz}px;height:${sz}px`;lay.appendChild(c);return c};
   /* name + what is happening, readable for the whole animation */
   /* no words on the board: the coach panel explains what happened right after */
@@ -794,7 +650,7 @@ async function playMini(k,X){
 }
 
 
-/* ================= ANIME FX (castling, promotion, weather intros) =================
+/* ================= ANIME FX (weather intros) =================
    All drawn with DOM + Web Animations on top of the normal 2D board, so it runs on phones too. */
 function fxLayer(scale=1){
   const B=$('#board'),br=B.getBoundingClientRect(),sz=br.width/8,W=br.width;
@@ -808,20 +664,10 @@ function fxLayer(scale=1){
   return{B,br,lay,A,el,sz,W,done,sqEl,pos,center,scale,finish:async()=>{await Promise.all(done);await sleep(30);lay.remove()}};
 }
 function fxVignette(K,dur,op=.8,delay=0,col='0,0,0'){const v=K.el('wxFx','',`inset:0;background:radial-gradient(circle,transparent 35%,rgba(${col},${op}) 100%)`);K.A(v,[{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.88},{opacity:0}],{duration:dur,delay});return v}
-function fxDim(K,dur,op=.55,delay=0){const v=K.el('wxFx','',`inset:0;background:#000`);K.A(v,[{opacity:0},{opacity:op,offset:.1},{opacity:op,offset:.9},{opacity:0}],{duration:dur,delay});return v}
 function fxBanner(K,{icon='',img='',title,sub='',col='#ff4d6d',dur=1000,delay=0,top=36}){
   const b=K.el('wxBan',`${img?`<img src="${img}" class="bimg">`:icon?`<span class="bi">${icon}</span>`:''}<div class="bt">${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</div>`,`top:${top}%;--bc:${col}`);
   K.A(b,[{transform:'translateX(-130%) skewY(-7deg)',opacity:0},{transform:'translateX(0) skewY(-7deg)',opacity:1,offset:.22},{transform:'translateX(4%) skewY(-7deg)',opacity:1,offset:.78},{transform:'translateX(130%) skewY(-7deg)',opacity:0}],{duration:dur,delay,easing:'cubic-bezier(.2,.8,.2,1)'});
   return b}
-function fxBeam(K,a,b,col,w,dur,delay=0){
-  const len=Math.hypot(b.x-a.x,b.y-a.y),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
-  const v=K.el('wxFx','',`left:${a.x}px;top:${a.y-w/2}px;width:${len}px;height:${w}px;border-radius:${w}px;transform-origin:0 50%;transform:rotate(${ang}deg) scaleX(0);background:linear-gradient(90deg,${col}00,${col} 30%,#fff 60%,${col});box-shadow:0 0 ${w*1.5}px ${col},0 0 ${w*3}px ${col}`);
-  K.A(v,[{transform:`rotate(${ang}deg) scaleX(0)`,opacity:1},{transform:`rotate(${ang}deg) scaleX(1)`,opacity:1,offset:.35},{transform:`rotate(${ang}deg) scaleX(1)`,opacity:1,offset:.75},{transform:`rotate(${ang}deg) scaleX(1)`,opacity:0}],{duration:dur,delay,easing:'ease-out'});return v}
-function fxRing(K,c,col,size,dur,delay=0,bw=.12){const r=K.el('wxFx','',`left:${c.x-size/2}px;top:${c.y-size/2}px;width:${size}px;height:${size}px;border-radius:50%;border:${K.sz*bw}px solid ${col};box-shadow:0 0 ${K.sz*.4}px ${col}`);K.A(r,[{transform:'scale(.05)',opacity:1},{transform:'scale(1)',opacity:0}],{duration:dur,delay,easing:'ease-out'});return r}
-function fxFlash(K,col,op,dur,delay=0){const f=K.el('wxFx','',`inset:0;background:${col}`);K.A(f,[{opacity:0},{opacity:op,offset:.12},{opacity:0}],{duration:dur,delay});return f}
-function fxShake(K,amp,dur,delay=0){return K.A(K.B,[0,1,2,3,4,5,6,7,8,9].map(i=>({transform:i===9?'none':`translate(${(Math.random()-.5)*amp}px,${(Math.random()-.5)*amp}px) rotate(${(Math.random()-.5)*amp*.12}deg)`})),{duration:dur,delay,easing:'linear',fill:'none'})}
-function fxPiece(K,src,x,y,size,css=''){const i=document.createElement('img');i.src=src;i.className='wxMp';i.style.cssText=`left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;${css}`;K.lay.appendChild(i);return i}
-/* floating particles that set the mood (rain, snow, embers…) */
 function fxAmbient(K,kind,dur,delay=0){
   const W=K.W,N=LOW?14:30;
   for(let i=0;i<N;i++){
@@ -841,40 +687,6 @@ function fxAmbient(K,kind,dur,delay=0){
 }
 
 /* castling: magic circles under king and rook, both rise and swap with light trails */
-async function playCastle(I){
-  const K=fxLayer();const{A,el,sz,W}=K;const GOLD='#FFD54F',CY='#80DEEA';
-  MUS.arp([523,659,784,1047,784,659],.08,0,'triangle',.06);MUS.choir([261.6,329.6,392],2.2,0,.025);
-  fxVignette(K,2200,.6);
-  const circ=(c,col,d)=>{const o=el('wxFx',`<svg viewBox="-50 -50 100 100" width="${sz*1.9}" height="${sz*1.9}"><circle r="46" fill="none" stroke="${col}" stroke-width="2.5"/><circle r="36" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="4 4"/><g transform="rotate(45)"><rect x="-20" y="-20" width="40" height="40" fill="none" stroke="${col}" stroke-width="1.6"/>${[0,1,2,3].map(i=>[0,1,2,3].filter(j=>(i+j)%2===0).map(j=>`<rect x="${-20+i*10}" y="${-20+j*10}" width="10" height="10" fill="${col}" opacity=".45"/>`).join('')).join('')}</g></svg>`,`left:${c.x-sz*.95}px;top:${c.y-sz*.95}px;filter:drop-shadow(0 0 8px ${col})`);
-    A(o,[{transform:'scale(0) rotate(0)',opacity:0},{transform:'scale(1) rotate(120deg)',opacity:1,offset:.25},{transform:'scale(1) rotate(300deg)',opacity:1,offset:.8},{transform:'scale(1.4) rotate(360deg)',opacity:0}],{duration:2000,delay:d,easing:'linear'})};
-  const k0=K.center(I.kFrom),k1=K.center(I.kTo),r0=K.center(I.rFrom),r1=K.center(I.rTo);
-  circ(k0,GOLD,0);circ(r0,CY,120);circ(k1,GOLD,700);circ(r1,CY,800);
-  const fly=(src,a,b,col,d)=>{const im=fxPiece(K,src,a.x,a.y,sz,`filter:drop-shadow(0 0 12px ${col})`);
-    A(im,[{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${(b.x-a.x)*.5}px,${-sz*1.2}px) scale(1.35)`,opacity:1,offset:.5},{transform:`translate(${b.x-a.x}px,${b.y-a.y}px) scale(1)`,opacity:1,offset:.9},{opacity:0}],{duration:1300,delay:d,easing:'ease-in-out'});
-    fxBeam(K,a,b,col,sz*.08,1100,d+200)};
-  /* hide the real pieces while their copies fly */
-  [I.kTo,I.rTo].forEach(sq=>{const im=K.sqEl(sq).querySelector('img.pc');if(im){im.style.visibility='hidden';setTimeout(()=>im.style.visibility='',2100)}});
-  fly(PIC(I.color,'k'),k0,k1,GOLD,400);fly(PIC(I.color,'r'),r0,r1,CY,500);
-  setTimeout(()=>MUS.hit(),1600);fxRing(K,k1,GOLD,sz*2.5,700,1600);fxRing(K,r1,CY,sz*2.5,700,1650);
-  fxAmbient(K,'sparkle',1800,300);
-  await K.finish();
-}
-/* promotion: a pillar of light and the pawn is reborn as the new piece */
-async function playPromo(I){
-  const K=fxLayer();const{A,el,sz,W}=K;const c=K.center(I.to);const GOLD='#FFD54F';
-  MUS.riser(1.1);MUS.choir([293.7,370,440],2.6,.3,.03);
-  fxVignette(K,2400,.7);
-  const real=K.sqEl(I.to).querySelector('img.pc');if(real){real.style.visibility='hidden';setTimeout(()=>real.style.visibility='',2300)}
-  const pillar=el('wxFx','',`left:${c.x-sz*.6}px;top:0;width:${sz*1.2}px;height:${c.y+sz*.5}px;background:linear-gradient(180deg,${GOLD}00,${GOLD}aa 40%,#fff);filter:blur(2px);mix-blend-mode:screen`);
-  A(pillar,[{transform:'scaleX(0)',opacity:0},{transform:'scaleX(1)',opacity:1,offset:.3},{transform:'scaleX(1.3)',opacity:1,offset:.7},{transform:'scaleX(0)',opacity:0}],{duration:2200});
-  const pawn=fxPiece(K,PIC(I.color,'p'),c.x,c.y,sz,`filter:drop-shadow(0 0 10px ${GOLD})`);
-  A(pawn,[{transform:'translateY(0) scale(1)',opacity:1,filter:'brightness(1)'},{transform:`translateY(${-sz*.8}px) scale(1.2)`,opacity:1,filter:'brightness(3)',offset:.6},{transform:`translateY(${-sz*.8}px) scale(.2)`,opacity:0,filter:'brightness(5)'}],{duration:1100});
-  const nw=fxPiece(K,PIC(I.color,I.promo||'q'),c.x,c.y,sz,`filter:drop-shadow(0 0 14px ${GOLD})`);
-  A(nw,[{transform:`translateY(${-sz*.8}px) scale(.2)`,opacity:0},{transform:`translateY(${-sz*.8}px) scale(1.5)`,opacity:1,offset:.4},{transform:'translateY(0) scale(1)',opacity:1,offset:.85},{opacity:1}],{duration:1100,delay:1000});
-  setTimeout(()=>{MUS.hit();MUS.arp([587,740,880,1175],.08,.05)},1100);
-  fxRing(K,c,GOLD,sz*3,800,1100);fxFlash(K,GOLD,.4,500,1100);fxAmbient(K,'sparkle',1600,900);
-  await K.finish();
-}
 /* ================= GAME RUN ================= */
 const CSS=`
 #stormCv{position:fixed;inset:0;z-index:900;display:none;touch-action:none}
@@ -901,13 +713,10 @@ const CSS=`
 .wxNav{display:flex;align-items:center;gap:6px;margin:2px 0 8px}.wxNav .btn{min-width:38px;padding:4px 8px}.wxNavT{flex:1;text-align:center;font-size:13px;opacity:.8}
 .wxPast{background:rgba(255,213,79,.12);border:1px solid rgba(255,213,79,.5);border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:13px}
 .wxLog .e{background:rgba(116,155,191,.16);border-left:3px solid #749BBF;padding:3px 7px;margin:4px 0;border-radius:3px}
-.sq .wxCrown{position:absolute;left:20%;top:-12%;width:60%;height:45%;z-index:5;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
-.wxFly{position:fixed;z-index:950;pointer-events:none;filter:drop-shadow(0 0 10px rgba(255,210,80,.9))}
-.wxSpark{position:fixed;z-index:951;pointer-events:none;font-size:16px}
 .wxMini{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
 .wxMini .wxMp{position:absolute;pointer-events:none;will-change:transform,opacity}
 .wxMini .wxFx{position:absolute;pointer-events:none;will-change:transform,opacity}
-@media (pointer:coarse),(max-width:760px){.sq .wxFog{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(214,219,224,.82)!important}.wxMini .wxFx{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.sq .wxCrown{filter:none}}
+@media (pointer:coarse),(max-width:760px){.sq .wxFog{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(214,219,224,.82)!important}.wxMini .wxFx{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 .wxMini .wxLab{position:absolute;left:50%;top:6px;background:rgba(0,0,0,.78);color:#fff;font-weight:800;padding:6px 14px;border-radius:14px;font-size:calc(var(--bs)/28);z-index:5;transform:translateX(-50%);text-align:center;width:max-content;max-width:88%}
 .wxMini .wxBan{position:absolute;left:-6%;right:-6%;height:22%;display:flex;align-items:center;justify-content:center;gap:4%;background:linear-gradient(90deg,transparent,var(--bc) 12%,rgba(0,0,0,.85) 50%,var(--bc) 88%,transparent);color:#fff;font-weight:900;font-size:calc(var(--bs)/13);letter-spacing:.04em;text-shadow:0 0 14px var(--bc),2px 2px 0 #000;z-index:6;border-top:2px solid #fff;border-bottom:2px solid #fff;box-shadow:0 0 30px var(--bc)}
 .wxMini .wxBan .bimg{height:150%;filter:drop-shadow(0 0 12px var(--bc)) drop-shadow(0 0 3px #fff)}
@@ -984,7 +793,7 @@ function guestStart(d){
 }
 
 function StormRun(opt){
-  css();loadThree().catch(()=>{});window.STORM_MATE&&STORM_MATE.preload();
+  css();loadThree().catch(()=>{});window.STORM_MATE&&STORM_MATE.preload().then(()=>STORM_MATE.decode(ac)).catch(()=>{});window.STORM_MOVES&&STORM_MOVES.preload().catch(()=>{});
   S.storm=S.storm||{games:0,seen:{}};
   const me={alive:true,stop};
   const NETM=opt.mode==='net',HOST=NETM&&opt.host;
@@ -994,7 +803,7 @@ function StormRun(opt){
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
-  const st={fog:0,fogR:null,frozen:{},ufo:null,dead:null,crowns:{...(opt.crowns||{})}};
+  const st={fog:0,fogR:null,frozen:{},ufo:null,dead:null,hide:null};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
@@ -1014,7 +823,8 @@ function StormRun(opt){
       if(st.dead===sq){const im=d.querySelector('img.pc');if(im){im.style.rotate='90deg';im.style.filter='grayscale(.9) brightness(.7)'}}
       if(st.fog>0&&st.fogR&&+sq[1]>=st.fogR[0]&&+sq[1]<=st.fogR[1]){d.classList.add('fogd');d.insertAdjacentHTML('beforeend','<span class="wxFog"></span>')}
       if(st.frozen[sq])d.insertAdjacentHTML('beforeend','<span class="wxIce"></span>');
-      if(st.crowns[sq]&&!(st.crownHide===sq)&&!(board.drag&&board.drag.moved&&board.drag.from===sq))d.insertAdjacentHTML('beforeend',crownHTML())}
+      /* pieces that castle or promote are drawn by moves.js meanwhile */
+      if(st.hide&&st.hide.includes(sq)){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
   }
   const names=()=>{
     if(opt.mode==='friend'){const top=board.flip?'w':'b',bot=board.flip?'b':'w';players(plHtml(top==='w'?'Білі':'Чорні','друг',top),plHtml(bot==='w'?'Білі':'Чорні','друг',bot))}
@@ -1114,22 +924,15 @@ function StormRun(opt){
     {const fenA=g.fen();g.undo();const fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion});const h={fenB,fenA,mv};H.push(h);if(showQ)liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
-    /* crowns follow their piece; a captured crown goes to the capturer */
-    const capSq=mv.flags.includes('e')?mv.to[0]+mv.from[1]:mv.captured?mv.to:null;
-    const stolen=capSq&&st.crowns[capSq]&&mv.captured!=='q';
-    if(capSq){if(mv.captured==='q'&&st.crowns[capSq])st.crownQ=true;delete st.crowns[capSq]}
-    if(st.crowns[mv.from]){delete st.crowns[mv.from];st.crowns[mv.to]=1}
-    if(mv.flags.includes('k')||mv.flags.includes('q')){const r=mv.from[1],a=mv.flags.includes('k')?['h'+r,'f'+r]:['a'+r,'d'+r];if(st.crowns[a[0]]){delete st.crowns[a[0]];st.crowns[a[1]]=1}}
     ply++;
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
     if(st.fog>0)st.fog--;
-    /* (the queen-capture cutscenes were removed on request; only the crown stays) */
-    if(mv.captured==='q'){const hadCrown=!!st.crownQ;st.crownQ=false;if(mv.piece==='p'||hadCrown)st.crowns[mv.to]=1}
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
-    if(stolen){st.crownHide=mv.to;board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);await crownSteal(capSq,mv.to);st.crownHide=null;st.crowns[mv.to]=1;board.render()}
-    else{board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g)}
+    /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
+    if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
+    board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);
     if(st.live)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
-    await specialFx(mv);
+    await specialFx(mv,noAnim);
     if(checkOver()){sendReady();return}
     render();
     await weather();
@@ -1172,7 +975,7 @@ function StormRun(opt){
     if(k==='ufoBack')st.ufo=null;
     {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
     const rect=$('#board').getBoundingClientRect();
-    const ctx={...X,res,map0,flip:board.flip,last:board.last,rect,fogZ,crowns:Object.keys(st.crowns),speed:opt.gallery&&GAL_FULL?1:MINI,hide2D:h=>{$('#board').style.visibility=h?'hidden':''}};
+    const ctx={...X,res,map0,flip:board.flip,last:board.last,rect,fogZ,speed:opt.gallery&&GAL_FULL?1:MINI,hide2D:h=>{$('#board').style.visibility=h?'hidden':''}};
     board.sel=null;board.render();
     let applied=false;
     const apply=()=>{if(applied||!me.alive)return;applied=true;
@@ -1183,7 +986,6 @@ function StormRun(opt){
       if(res.ufo)st.ufo={p:res.ufo.p,at:ply+4};
       for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
       for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];
-      {const nc={};for(const k of Object.keys(st.crowns)){const mvd=res.ch.find(c=>c.t==='move'&&c.from===k);const kil=res.ch.find(c=>c.t==='kill'&&c.sq===k);if(kil)continue;nc[mvd?mvd.to:k]=1}st.crowns=nc}
       board.skipAnim=true;board.render()};
     if(!(opt.gallery&&GAL_FULL)){board.sel=null;if(window.STORM_FX){try{await window.STORM_FX.play(k,{res,board,H:{noise,tone,SFX},speed:1},apply)}catch(e){console.warn('fx',e)}}else await playMini(k,ctx)}
     else try{await play3D(k,ctx)}catch(e){console.warn('storm 3D failed',e);$('#board').style.visibility='';try{W3.on=false;W3.cv&&(W3.cv.style.display='none');W3.ui&&(W3.ui.style.display='none')}catch(_){}await play2D(k,ctx)}
@@ -1196,55 +998,21 @@ function StormRun(opt){
     if(checkOver())return;
     if(g.in_check())snd&&snd('check');
   }
-  /* epic moments on the normal board: castling, promotion, check, checkmate (no text, only light and sound) */
-  async function specialFx(mv){
+  /* epic moments on the normal board: castling, promotion, checkmate, stalemate (no text) */
+  async function specialFx(mv,noAnim){
     if(!me.alive)return;
     try{
-      if(mv.flags.includes('k')||mv.flags.includes('q')){const r=mv.from[1];const ks=mv.flags.includes('k');await playCastle({color:mv.color,kFrom:mv.from,kTo:mv.to,rFrom:(ks?'h':'a')+r,rTo:(ks?'f':'d')+r})}
-      if(mv.flags.includes('p'))await playPromo({color:mv.color,to:mv.to,promo:mv.promotion});
+      if(st.hide){const base={color:mv.color,drag:!!noAnim,board,ac,alive:()=>me.alive,done(){if(!st.hide)return;st.hide=null;if(me.alive){board.skipAnim=true;board.render()}}};
+        if(mv.flags.includes('p'))await STORM_MOVES.promo({...base,from:mv.from,to:mv.to,promo:mv.promotion,captured:mv.captured,fen:g.fen()});
+        else{const r=mv.from[1],ks=mv.flags.includes('k');await STORM_MOVES.castle({...base,kFrom:mv.from,kTo:mv.to,rFrom:(ks?'h':'a')+r,rTo:(ks?'f':'d')+r})}
+        if(!me.alive)return}
       /* checkmate and stalemate end with the fight; an ordinary check plays nothing */
       if((g.in_checkmate()||g.in_stalemate())&&window.STORM_MATE){const king=board.kingSq(g.turn());
         await window.STORM_MATE.play({fen:g.fen(),kingSq:king,color:mv.color,checkers:attackersOf(g,king,mv.color).map(c=>c.sq),pat:g.in_stalemate(),board,H:{ac},alive:()=>me.alive,
           onDead(){if(st.dead)return;st.dead=king;board.skipAnim=true;board.render()}})}
-    }catch(e){console.warn('fx',e);$('#board').querySelectorAll('.wxMini').forEach(x=>x.remove())}
+    }catch(e){console.warn('fx',e);if(st.hide){st.hide=null;board.skipAnim=true;board.render()}}
   }
-  /* replays the capture as a 3D cutscene: the 2D board still shows the position before the move */
-  async function queenCapture(mv,hadCrown){
-    if(!me.alive)return;busy=true;
-    const u=g.undo();if(!u)return;const map0=mapOf(g);const last0=board.last;g.move({from:u.from,to:u.to,promotion:u.promotion});
-    board.sel=null;
-    {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
-    const ctx={turn:g.turn(),fen:g.fen(),res:{fen:g.fen(),ch:[]},map0,flip:board.flip,last:last0,rect:$('#board').getBoundingClientRect(),
-      qc:{from:mv.from,to:mv.to,p:mv.piece},cap:qcapCaption(mv.piece),crowns:[...Object.keys(st.crowns).map(k=>k===mv.to?mv.from:k),...(hadCrown?[mv.to]:[])],
-      before2D:()=>{if(mv.piece==='p'||hadCrown)st.crowns[mv.to]=1;board.last=[mv.from,mv.to];board.arrows=[];board.skipAnim=true;board.render()},hide2D:h=>{$('#board').style.visibility=h?'hidden':''}};
-    try{await play3D('qcap',ctx)}catch(e){console.warn('capture 3D failed',e);$('#board').style.visibility='';try{W3.on=false;W3.cv&&(W3.cv.style.display='none');W3.ui&&(W3.ui.style.display='none')}catch(_){}await play2D('qcap',ctx)}
-    $('#board').style.visibility='';
-    if(me.alive){S.storm.qcap=S.storm.qcap||{};S.storm.qcap[mv.piece]=(S.storm.qcap[mv.piece]||0)+1;save();log.push({e:`${QCAP[mv.piece].i} ${QCAP[mv.piece].n}`})}
-  }
-  me._mv=(from,to)=>{if(busy||over)return'busy';const mv=g.move({from,to,promotion:'q'});if(!mv)return'illegal';afterMove(mv);return'ok'};
-  async function crownSteal(fromSq,toSq){
-    const sqEl=sq=>{for(let i=0;i<64;i++)if(board.idxToSq(i)===sq)return board.sqs[i];return null};
-    const a=sqEl(fromSq).getBoundingClientRect(),b=sqEl(toSq).getBoundingClientRect();
-    const w=a.width*.6,h=a.width*.45;
-    let im;if(CR.ready){im=document.createElement('canvas');im.width=120;im.height=90;im.className='wxFly wxCrownC'}else{im=document.createElement('img');im.src=CROWN_SVG;im.className='wxFly'}
-    im.style.width=w+'px';im.style.height=h+'px';
-    const x0=a.left+a.width*.2,y0=a.top-a.width*.12,x1=b.left+b.width*.2,y1=b.top-b.width*.12;
-    im.style.left=x0+'px';im.style.top=y0+'px';document.body.appendChild(im);
-    tone(880,.15,{type:'triangle',g:.08});tone(1320,.25,{type:'triangle',g:.06,delay:.12});
-    const up=Math.max(a.width*1.3,60);
-    const an=im.animate([
-      {transform:'translate(0,0) rotate(0) scale(1)'},
-      {transform:`translate(${(x1-x0)*.35}px,${-up+(y1-y0)*.35}px) rotate(200deg) scale(1.7)`,offset:.45},
-      {transform:`translate(${(x1-x0)*.8}px,${-up*.55+(y1-y0)*.8}px) rotate(330deg) scale(1.35)`,offset:.75},
-      {transform:`translate(${x1-x0}px,${y1-y0}px) rotate(360deg) scale(1)`}
-    ],{duration:1150,easing:'cubic-bezier(.3,.6,.4,1)'});
-    /* sparkles */
-    for(let i=0;i<(LOW?7:14);i++){const sp=document.createElement('span');sp.className='wxSpark';sp.textContent=['✨','⭐','💛'][i%3];sp.style.left=(x0+w/2)+'px';sp.style.top=(y0+h/2)+'px';document.body.appendChild(sp);
-      const ang=Math.random()*Math.PI*2,d=40+Math.random()*70;sp.animate([{transform:'translate(0,0) scale(.4)',opacity:1},{transform:`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d-30}px) scale(1.1)`,opacity:0}],{duration:900+Math.random()*400,easing:'ease-out',delay:i*25}).onfinish=()=>sp.remove()}
-    await new Promise(r=>{an.onfinish=r;setTimeout(r,1400)});
-    [523,659,784].forEach((f,i)=>tone(f,.4,{type:'triangle',g:.07,delay:i*.07}));
-    im.remove();
-  }
+  me._mv=(from,to,pr)=>{if(busy||over)return'busy';const mv=g.move({from,to,promotion:pr||'q'});if(!mv)return'illegal';afterMove(mv);return'ok'};
   /* ---- engine helpers shared by the live badges and the review ---- */
   const EVC={};
   function evalFen(fen){
@@ -1360,8 +1128,8 @@ function StormRun(opt){
       set(m,ch,note){
         if(!A.alive())return false;const fen=valid(m,g.turn(),g.fen());if(!fen)return false;if(VW!=null)exitView();
         g=new Chess(fen);
-        for(const c of ch){if(c.t==='kill'){delete st.frozen[c.sq];delete st.crowns[c.sq]}
-          if(c.t==='move'){if(st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}if(st.crowns[c.from]){st.crowns[c.to]=1;delete st.crowns[c.from]}}}
+        for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
+          if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
         board.last=null;board.arrows=[];board.badge=null;board.skipAnim=true;board.set(g);
         A.log(note);
         if(checkOver()){A.ended=true;return true}
@@ -1400,7 +1168,7 @@ function StormRun(opt){
     if(NETM&&!keepNet){netSend({t:'bye'});netClose()}}
 
   me.busy=()=>busy||(W3.on===true);
-  if(opt.gallery){render({h:'🎬 <b>Галерея анімацій.</b> Обери будь-яку анімацію: погоду або взяття ферзя. Між анімаціями можна ходити фігурами.'});if(!opt.noPick)setTimeout(galleryPick,300);return me}
+  if(opt.gallery){render({h:'🎬 <b>Галерея анімацій.</b> Обери будь-яку анімацію. Між анімаціями можна ходити фігурами.'});if(!opt.noPick)setTimeout(galleryPick,300);return me}
   render({h:NETM?`🌐 Ви з’єднані! Ти граєш <b>${human==='w'?'білими':'чорними'}</b>. Погода однакова для обох, і ви бачите її одночасно.`:opt.mode==='friend'?'Грайте по черзі на одному пристрої. Слідкуйте за прогнозом: погода б’є по обох однаково, але виграє той, хто краще нею скористається.':'Звичайні шахи… поки не зміниться погода. Стеж за прикметами: за хід до події з’являється попередження.'});
   if(opt.mode==='bot'&&g.turn()!==human)botMove();
   return me;
@@ -1474,41 +1242,33 @@ function hostWait(col,freq,showQ){
 /* ================= SECRET ANIMATION GALLERY =================
    Type 20118 anywhere (not in a text field) → password window → 8888 → watch any event. */
 const GAL_FEN='r1bqk2r/pp1n1ppp/2pbpn2/3p4/2PP4/2N1PN2/PPQ1BPPP/R1B1K2R w KQkq - 0 8';
-/* demo positions: white captures the black queen with the given piece */
+/* demo positions */
 const CHKDEMO=[
   {n:'Мат: бій з королем',fen:'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',m:['h5','f7'],img:'k'},
   {n:'Мат: бій у кутку, мало фігур',fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',m:['a1','a8'],img:'r'},
   {n:'Пат: король відбивається',fen:'7k/8/5K2/8/8/8/8/6Q1 w - - 0 1',m:['g1','g6'],img:'k'},
-  {n:'Рокіровка',fen:'4k3/8/8/8/8/8/8/4K2R w K - 0 1',m:['e1','g1'],img:'r'},
-  {n:'Перетворення пішака',fen:'4k3/1P6/8/8/8/8/8/4K3 w - - 0 1',m:['b7','b8'],img:'q'},
+  {n:'Рокіровка коротка',fen:'r3k2r/pppqbppp/2npbn2/4p3/4P3/2NPBN2/PPPQBPPP/R3K2R w KQkq - 0 8',m:['e1','g1'],img:'r'},
+  {n:'Рокіровка довга (чорні)',fen:'r3k2r/pppqbppp/2npbn2/4p3/4P3/2NPBN2/PPPQBPPP/R4RK1 b kq - 0 8',m:['e8','c8'],img:'r'},
+  {n:'Перетворення в ферзя',fen:'8/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','b8'],img:'q'},
+  {n:'Перетворення в туру (зі взяттям)',fen:'2r5/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','c8','r'],img:'r'},
+  {n:'Перетворення у слона (зі взяттям)',fen:'2r5/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','c8','b'],img:'b'},
+  {n:'Перетворення в коня (зі взяттям)',fen:'2r5/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','c8','n'],img:'n'},
 ];
-const CAPDEMO={
-  p:{fen:'4k3/pp4pp/8/3q4/4P3/8/PP4PP/4K3 w - - 0 1',m:['e4','d5']},
-  n:{fen:'4k3/pp4pp/8/4q3/8/5N2/PP4PP/4K3 w - - 0 1',m:['f3','e5']},
-  b:{fen:'4k3/pp3qpp/8/8/2B5/8/PP4PP/4K3 w - - 0 1',m:['c4','f7']},
-  r:{fen:'4k3/pp4pp/3q4/8/8/8/PP4PP/3RK3 w - - 0 1',m:['d1','d6']},
-  q:{fen:'4k3/pp1q2pp/8/8/8/8/PP4PP/3QK3 w - - 0 1',m:['d1','d7']},
-  k:{fen:'4k3/pp4pp/8/8/8/8/PP2q1PP/4K3 w - - 0 1',m:['e1','e2']},
-};
 function galleryPick(){
   const list=[...POOL,'ufoBack'];
-  const caps=['p','n','b','r','q','k'];
   modal(`<h2>🎬 Галерея анімацій</h2><div style="text-align:left;max-height:62vh;overflow:auto">
     <h4 style="margin:12px 0 6px">⚔️ Мат, рокіровка, перетворення</h4><div class="list">${CHKDEMO.map((d,i)=>`<div class="it" data-gx="${i}"><img src="${PIC('w',d.img)}" width="28"><span class="nm">${d.n}</span></div>`).join('')}</div>
-    <h4 style="margin:12px 0 6px">👑 Корона</h4><div class="list"><div class="it" data-gc="1"><img src="${CROWN_SVG}" width="28"><span class="nm">Хтось збиває пішака з короною і забирає її</span></div></div>
     <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='ufoBack'?' (повернення)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
     <label class="small" style="display:flex;gap:6px;margin-top:10px;cursor:pointer;text-align:left"><input type="checkbox" id="galFull" ${GAL_FULL?'checked':''}> 🐢 Погода: повна повільна версія (у грі вона коротка, ~1 сек)</label>
     <button class="btn g" style="width:100%;margin-top:10px" onclick="closeModal()">Закрити</button>`);
   $('#galFull').onchange=e=>{GAL_FULL=e.target.checked};
   document.querySelectorAll('[data-gk]').forEach(e=>e.onclick=()=>{closeModal();galleryRun(GAL_FEN,r=>r._ev(e.dataset.gk,{type:'b',color:'b'}))});
-  document.querySelectorAll('[data-gq]').forEach(e=>e.onclick=()=>{closeModal();const d=CAPDEMO[e.dataset.gq];galleryRun(d.fen,r=>r._mv(d.m[0],d.m[1]))});
-  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>r._mv(d.m[0],d.m[1]))});
-  document.querySelectorAll('[data-gc]').forEach(e=>e.onclick=()=>{closeModal();galleryRun('4k3/pp4pp/4p3/3P4/8/8/PP4PP/4K3 b - - 0 1',r=>r._mv('e6','d5'),{d5:1})});
+  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>r._mv(...d.m))});
 }
-function galleryRun(fen,act,crowns){
+function galleryRun(fen,act){
   if(CUR&&CUR.busy&&CUR.busy()){toast('Зачекай, поки закінчиться поточна анімація');return}
   if(CUR&&CUR.stop)CUR.stop();
-  CUR=StormRun({mode:'friend',freq:'rare',gallery:true,noPick:true,fen,crowns});
+  CUR=StormRun({mode:'friend',freq:'rare',gallery:true,noPick:true,fen});
   const run=CUR;setTimeout(()=>{if(CUR===run)act(run)},700);
 }
 function openGallery(){closeModal();showView('storm');panel('🌪 Шахи-Буря','','');CUR=StormRun({mode:'friend',freq:'rare',gallery:true,fen:GAL_FEN})}

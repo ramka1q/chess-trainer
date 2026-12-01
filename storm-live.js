@@ -1,5 +1,5 @@
 /* ================= ШАХИ-БУРЯ: LIVE EVENTS =================
-   Nine real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
+   Seven real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
    (move the hunted piece away, catch the thief, leave the fire…). Two of them break the fourth wall
    and leave the board for the rest of the website. Loaded before storm.js, which merges them into EVENTS.
    Each event: {i,n,rar,omen,d,live:true, run(A)} — A is the live API built by StormRun (see liveApi in storm.js). */
@@ -34,7 +34,6 @@ const DINO='<svg viewBox="0 0 100 80" width="100%" height="100%"><path d="M6 50Q
 const MONKEY='<svg viewBox="0 0 60 64" width="100%" height="100%"><path d="M44 50q14 2 12-12" fill="none" stroke="#6d4c41" stroke-width="4" stroke-linecap="round"/><ellipse cx="30" cy="46" rx="14" ry="13" fill="#8d6e63"/><circle cx="14" cy="22" r="7" fill="#8d6e63"/><circle cx="46" cy="22" r="7" fill="#8d6e63"/><circle cx="30" cy="24" r="15" fill="#8d6e63"/><ellipse cx="30" cy="28" rx="10" ry="9" fill="#ffccbc"/><circle cx="25" cy="22" r="2.4" fill="#111"/><circle cx="35" cy="22" r="2.4" fill="#111"/><path d="M25 31q5 4 10 0" fill="none" stroke="#5d4037" stroke-width="2"/></svg>';
 const CHICK='<svg viewBox="0 0 60 60" width="100%" height="100%"><path d="M22 50l-2 8M36 50l2 8" stroke="#ff9800" stroke-width="3"/><ellipse cx="30" cy="36" rx="18" ry="15" fill="#fafafa" stroke="#bbb"/><circle cx="40" cy="20" r="9" fill="#fafafa" stroke="#bbb"/><path d="M36 11q3-7 6 0q3-6 5 2" fill="#e53935"/><path d="M48 20l7 2-7 3z" fill="#ffb300"/><circle cx="42" cy="18" r="1.8" fill="#111"/><path d="M41 28q2 4 0 6" fill="none" stroke="#e53935" stroke-width="3"/><path d="M14 34q6 6 14 2" fill="none" stroke="#ccc" stroke-width="2"/></svg>';
 const EGG='<svg viewBox="0 0 40 50" width="100%" height="100%"><ellipse cx="20" cy="27" rx="14" ry="18" fill="#fff3d6" stroke="#d7c39a" stroke-width="1.5"/><ellipse cx="15" cy="19" rx="4" ry="6" fill="#fff" opacity=".8"/></svg>';
-const BOMB='<svg viewBox="0 0 60 60" width="100%" height="100%"><circle cx="27" cy="36" r="19" fill="#212121" stroke="#000" stroke-width="2"/><ellipse cx="20" cy="28" rx="5" ry="3" fill="#616161" transform="rotate(-30 20 28)"/><rect x="34" y="12" width="9" height="9" rx="2" fill="#424242" transform="rotate(40 38 16)"/><path d="M42 12q6-8 12-4" fill="none" stroke="#a1887f" stroke-width="2.5"/></svg>';
 const CURSOR='<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M3 2l15 11-6.5.8 3.8 7.4-3 1.5-3.7-7.5L3 20z" fill="#fff" stroke="#000" stroke-width="1.4"/></svg>';
 const GRAB='<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M7 11V7a1.5 1.5 0 013 0v3-5a1.5 1.5 0 013 0v5-4a1.5 1.5 0 013 0v5-2a1.5 1.5 0 013 0v6c0 4-3 7-7 7h-1c-3 0-5-2-6-4l-2-4a1.5 1.5 0 012.5-1.5z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>';
 /* ---------- sounds ---------- */
@@ -135,28 +134,7 @@ monkey:{i:'🐒',n:'Мавпа-злодійка',rar:'c',live:true,omen:'🍌 Н
       const at=putBack(A,from,p);A.log(at?`Ти впіймав мавпу! ${PACC[p.type][0].toUpperCase()+PACC[p.type].slice(1)} повернувся на ${at}.`:'Мавпу впіймали, але фігуру нікуди поставити.');A.say(at?'Впіймав! Фігура повернулась.':'Впіймав, але місця для фігури немає.');
       const sz=A.sz();const a=A.center(pos);await sleep(300);await glide(mon,a.x-sz*.55,a.y-sz*.6,sz*9,a.y-sz,900,{hop:sz})}
     else if(A.alive()){snd.sad();const sz=A.sz();const a=A.center(pos);await glide(mon,a.x-sz*.55,a.y-sz*.6,a.x<sz*4?-sz*2:sz*9,a.y-sz*2,900,{hop:sz});A.log(`Мавпа втекла з ${PACC[p.type]}.`);A.say('Мавпа втекла з фігурою…')}}},
-/* 4 ─ a bomb with a burning fuse */
-bomb:{i:'💣',n:'Бомба',rar:'c',live:true,omen:'⏰ Щось тихо цокає…',
-  d:'На дошку падає бомба з гнотом. Через 10 секунд вона вибухає і знищує всі фігури в квадраті 3×3 навколо себе (крім королів). Встигни вивести фігури.',
-  async run(A){
-    const m=A.map();let best=[],bv=-1;for(const sq of ALL){if(m[sq])continue;const v=near(sq).filter(s=>m[s]&&m[s].type!=='k').length;if(v>bv){bv=v;best=[sq]}else if(v===bv)best.push(sq)}const at=rnd(best.length?best:ALL);
-    const area=[at,...near(at)];const sz0=A.sz();
-    const zone=area.map(sq=>{const z=mk(A.lay,'background:rgba(255,23,68,.18)');z.className='wxDanger';return{sq,z}});
-    const posZ=()=>{const sz=A.sz();zone.forEach(({sq,z})=>{const c=A.center(sq);Object.assign(z.style,{left:(c.x-sz/2+2)+'px',top:(c.y-sz/2+2)+'px',width:(sz-4)+'px',height:(sz-4)+'px'})})};posZ();
-    const b=mk(A.lay,`width:${sz0*.9}px;height:${sz0*.9}px;z-index:7`,BOMB+`<svg viewBox="0 0 40 40" style="position:absolute;inset:-30%;width:160%;height:160%"><circle cx="20" cy="20" r="17" fill="none" stroke="#ff1744" stroke-width="2.5" stroke-dasharray="107" stroke-dashoffset="0" id="fz" transform="rotate(-90 20 20)"/></svg>`);
-    const spark=mk(b,'left:78%;top:2%;width:26%;height:26%;border-radius:50%;background:radial-gradient(circle,#fff,#ffeb3b 40%,rgba(255,120,0,0) 70%)');spark.animate([{transform:'scale(.6)'},{transform:'scale(1.3)'}],{duration:120,iterations:200,direction:'alternate'});
-    const c=A.center(at);await glide(b,c.x-sz0*.45,-sz0,c.x-sz0*.45,c.y-sz0*.45,600);snd.thud(.4);A.shake(4);
-    await A.banner('Бомба!','10 секунд до вибуху');A.threat(area);
-    const fz=b.querySelector('#fz');const T0=now();let nextTick=0;
-    while(A.alive()&&now()-T0<10000){const k=(now()-T0)/10000;fz.setAttribute('stroke-dashoffset',String(107*k));posZ();const c2=A.center(at),sz=A.sz();b.style.left=(c2.x-sz*.45)+'px';b.style.top=(c2.y-sz*.45)+'px';
-      if(now()-T0>nextTick){snd.tick(k>.7?1900:1400);nextTick+=k>.7?250:k>.4?500:1000}await sleep(50)}
-    A.threat(null);if(!A.alive())return;
-    snd.boom();A.shake(14);b.remove();const fl=mk(A.lay,`z-index:9;border-radius:50%;background:radial-gradient(circle,#fff,#ffeb3b 30%,#ff6d00 60%,rgba(255,61,0,0) 72%)`);const sz=A.sz();const cc=A.center(at);Object.assign(fl.style,{left:(cc.x-sz*2)+'px',top:(cc.y-sz*2)+'px',width:sz*4+'px',height:sz*4+'px'});
-    fl.animate([{transform:'scale(.2)',opacity:1},{transform:'scale(1)',opacity:1,offset:.4},{transform:'scale(1.2)',opacity:0}],{duration:800,fill:'forwards'});
-    const m2=A.map();let n=0;for(const sq of area){const p=m2[sq];if(p&&p.type!=='k'&&A.kill(sq,null))n++}
-    A.log(n?`Бомба вибухнула на ${at} і знищила фігур: ${n}.`:`Бомба вибухнула на ${at}, але всі встигли втекти!`);A.say(n?`Бабах! Знищено фігур: ${n}.`:'Бабах! Але всі встигли втекти.');
-    zone.forEach(({z})=>z.remove());await sleep(800)}},
-/* 5 ─ a black hole pulls everything in */
+/* 4 ─ a black hole pulls everything in */
 hole:{i:'🕳',n:'Чорна діра',rar:'l',live:true,omen:'🌀 Стрілки годинника крутяться назад…',
   d:'Посеред дошки відкривається чорна діра. 10 секунд вона щодві секунди підтягує фігури поруч на одну клітинку до себе. Хто потрапить у центр — зникає. Королі занадто важкі.',
   async run(A){
@@ -177,7 +155,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'l',live:true,omen:'🌀 Стрілк
       await sleep(150);posH(1.7)}
     A.threat(null);for(let i=10;i>=0;i--){posH(.1+i*.17);await sleep(30)}h.remove();
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},
-/* 6 ─ FOURTH WALL: a piece jumps out of the board and runs around the website */
+/* 5 ─ FOURTH WALL: a piece jumps out of the board and runs around the website */
 escape:{i:'🏃',n:'Втеча з дошки',rar:'r',live:true,omen:'🚪 Хтось смикає ручку вікна браузера…',
   d:'Фігура вистрибує з дошки й бігає по всьому сайту 10 секунд: ховається за меню, визирає з-за краю екрана, стукає в скло. Натисни на неї, щоб повернути на дошку. Не впіймаєш — втече назавжди.',
   async run(A){
@@ -200,7 +178,7 @@ escape:{i:'🏃',n:'Втеча з дошки',rar:'r',live:true,omen:'🚪 Хт�
       if(!knocked&&now()-T0>4000&&!tok.stop){knocked=true;const a=el.animate([{transform:'scale(1)',filter:'blur(0)'},{transform:'scale(3.2)',filter:'blur(1px)',offset:.35},{transform:'scale(3.2)',filter:'blur(1px)',offset:.8},{transform:'scale(1)',filter:'blur(0)'}],{duration:1600});setTimeout(snd.knock,500);await a.finished.catch(()=>{})}}
     if(caught&&A.alive()){snd.win();const back=A.pageCenter(from);await glide(el,x,y,back.x-sz/2,back.y-sz/2,600,{hop:sz});el.remove();const at=putBack(A,from,p);A.log(at?`Впіймав! ${PACC[p.type][0].toUpperCase()+PACC[p.type].slice(1)} повернувся на ${at}.`:'Впіймав, але фігуру нікуди поставити.');A.say(at?'Впіймав утікача! Він знову на дошці.':'Впіймав, але місця для фігури немає.')}
     else if(A.alive()){snd.sad();el.style.transform='';await glide(el,x,y,x<W/2?-sz*2:W+sz,y-sz,700,{hop:sz});A.log(`${PACC[p.type][0].toUpperCase()+PACC[p.type].slice(1)} втік із сайту назавжди.`);A.say('Утікач зник за краєм екрана…')}}},
-/* 7 ─ FOURTH WALL: somebody else's mouse */
+/* 6 ─ FOURTH WALL: somebody else's mouse */
 cursor:{i:'🖱',n:'Чужа мишка',rar:'r',live:true,omen:'🖐 Мишка сама трохи посунулась…',
   d:'На екрані зʼявляється чужий курсор. Він клацає по сайту, а потім хапає фігуру і пересуває її на сусідню клітинку. Встигни натиснути на курсор, і він злякається.',
   async run(A){
@@ -224,21 +202,8 @@ cursor:{i:'🖱',n:'Чужа мишка',rar:'r',live:true,omen:'🖐 Мишка
         cur.innerHTML=CURSOR}}
     if(scared){snd.squeak();A.log('Ти налякав чужу мишку, і вона втекла.');A.say('Курсор злякався й утік!');tok.stop=false;cur.animate([{transform:'rotate(0)'},{transform:'rotate(25deg)'},{transform:'rotate(-25deg)'},{transform:'rotate(0)'}],{duration:300});await glide(cur,x,y,W+60,y-80,450)}
     else{cur.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:200,iterations:3});await sleep(650);await glide(cur,x,y,W+60,Hh*.3,800)}}},
-/* 8 ─ blitz: 5 seconds per move or a random move is played */
-blitz:{i:'⏱',n:'Бліц',rar:'c',live:true,omen:'⏳ Пісок у годиннику сиплеться швидше…',
-  d:'Наступні 4 ходи — бліц: на кожен хід лише 5 секунд. Не встиг — за тебе зіграє випадковий хід.',
-  async run(A){
-    const bar=mk(A.lay,'left:0;top:0;height:7px;width:100%;z-index:9;background:linear-gradient(90deg,#ff1744,#ffd54f);transform-origin:left;box-shadow:0 0 10px #ff1744');
-    let moves=0;A.onMove(()=>{moves++;dl=now()+5000});await A.banner('Бліц!','5 секунд на хід');let dl=now()+5000;let lastBusy=now();const T0=now();let lastTick=0;
-    while(A.alive()&&moves<4&&now()-T0<40000){await sleep(80);
-      const mine=A.mode==='friend'||!A.human||A.g().turn()===A.human;
-      if(A.busy()||!mine){dl+=now()-lastBusy;lastBusy=now();bar.style.opacity=mine?'.4':'.15';continue}lastBusy=now();bar.style.opacity='1';
-      const left=Math.max(0,dl-now());bar.style.transform=`scaleX(${left/5000})`;
-      const s=Math.ceil(left/1000);if(s!==lastTick){lastTick=s;if(s<=3)snd.tick(s===1?2000:1500)}
-      if(left<=0){snd.sad();A.log('Час вийшов! Зіграно випадковий хід.');A.say('Час вийшов! Випадковий хід.');A.randomMove();dl=now()+5000;await sleep(400)}}
-    bar.remove()}},
-/* 9 ─ a chicken lays eggs that hatch into pawns */
-chicken:{i:'🐔',n:'Курка',rar:'c',live:true,omen:'🐣 Десь кудкудакає…',
+/* 7 ─ a chicken lays eggs that hatch into pawns */
+chicken:{i:'🐔',n:'Курка',rar:'r',live:true,omen:'🐣 Десь кудкудакає…',
   d:'Курка бігає по дошці й несе 3 яйця. Через 3 секунди з яйця вилуплюється пішак: на половині білих — білий, на половині чорних — чорний. Стань фігурою на яйце, і воно розібʼється.',
   async run(A){
     const sz0=A.sz();const ch=mk(A.lay,`width:${sz0*.95}px;height:${sz0*.95}px;z-index:7;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))`,CHICK);
