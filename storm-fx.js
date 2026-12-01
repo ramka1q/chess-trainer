@@ -1,6 +1,6 @@
 /* ================= ШАХИ-БУРЯ: WEATHER FX (canvas) =================
    Every weather event is drawn on a full-screen canvas on top of the page: a real particle tornado,
-   a hand-drawn crow with flapping wings, fractal lightning, rolling fog, a flying saucer, a meteor…
+   a hand-drawn crow with flapping wings, fractal lightning, a flying saucer, a meteor…
    The new position is committed to the real board (commit()) at the exact moment the pieces land,
    so nothing ever jumps afterwards.  window.STORM_FX.play(k, X, commit) -> Promise */
 (function(){
@@ -178,25 +178,77 @@ async function play(k,X,commit){
       if(t>drop&&!fx)fx={x:pos.x,y:pos.y,t};if(fx){const k=t-fx.t;x.save();x.translate(fx.x+Math.sin(k*3)*20,fx.y+k*45);x.rotate(Math.sin(k*3)*.6);x.fillStyle='#111';x.beginPath();x.ellipse(0,0,s*.2,s*.05,0,0,TAU);x.fill();x.restore()}
       stepP(dt);drawP()}}}
 
-  else if(k==='fog'){
-    const D=4.6;H.noise(4.5,{type:'bandpass',f:300,f2:600,q:.5,g:.15,att:1.5});
-    const blobs=[];for(let i=0;i<Q(70);i++)blobs.push({x:b0.left+rand(-.3,1.3)*b0.width,y:b0.top+rand(-.1,1.1)*b0.height,r:sz0*rand(1.2,2.8),v:rand(-30,30),ph:rand(0,TAU)});
-    E={dur:D,frame(t,dt){doCommit();const env=clamp(t/1.4)*clamp((D-t)/1.4);for(const b of blobs){b.x+=b.v*dt;const yy=b.y+Math.sin(t*.8+b.ph)*sz0*.2;x.globalAlpha=1;softBlob(x,b.x,yy,b.r,'rgba(222,228,235,A)',.55*env)}}}}
-
   else if(k==='quake'){
-    const D=4.4;H.SFX.rumble&&H.SFX.rumble(4);H.noise(4,{f:90,g:.5,att:.4});
-    const y0=res.rank!=null?C(String.fromCharCode(97)+(res.rank+1)).y:b0.top+b0.height/2;
-    const crack=[];for(let i=0;i<=24;i++)crack.push([b0.left-10+i*(b0.width+20)/24,y0+rand(-sz0*.12,sz0*.12)]);
-    const hop=moves.map(c=>({c,a:C(c.from),b:C(c.to),img:im(c.p)}));hop.forEach(h=>hide(h.c.from));
-    E={dur:D,frame(t,dt){const env=clamp((D-t)/.6);
-      if(t<2.8&&Math.random()<dt*6)shakeB(sz0*.1*(1-t/3),160);
-      const open=easeO(seg(t,.5,1.4));
-      if(open>0){const n=Math.round(open*crack.length);const pts=crack.slice(0,Math.max(2,n));
-        x.globalAlpha=env;strokePath(x,pts,sz0*.18*open,'rgba(255,120,20,.55)',20,'#ff6d00');strokePath(x,pts,sz0*.09*open,'#1b120c',0);x.globalAlpha=1;
-        if(Math.random()<dt*30*env){const p=pts[Math.floor(Math.random()*pts.length)];add({kind:'rock',x:p[0],y:p[1],vx:rand(-120,120),vy:rand(-320,-120),g:900,size:rand(2,5),max:1,rot:rand(0,6),vr:rand(-10,10),col:['#5d4037','#795548','#3e2723'][Math.floor(Math.random()*3)]})}}
-      for(const h of hop){const t0=1.6,t1=2.4;if(t<t0)drawPiece(x,h.img,h.a.x+Math.sin(t*40)*2,h.a.y,S());else if(t<t1)arcPiece(h.img,h.a,h.b,t,t0,t1,S()*.6,0);else if(!committed)drawPiece(x,h.img,h.b.x,h.b.y,S())}
-      if(t>2.45)doCommit();
-      if(t>1.6&&t<2.5&&Math.random()<dt*25)add({kind:'soft',x:rand(b0.left,b0.right),y:y0,vx:rand(-30,30),vy:rand(-50,-10),size:sz0*.4,grow:2,max:1.4,col:'rgba(140,115,85,.45)'});
+    /* the rank breaks into eight stone blocks; a wave runs along it, every block is thrown up like a
+       catapult and tosses its piece to the next square, then the blocks slam back */
+    const R=(res.rank!=null?res.rank:3)+1,D=4.5,WAVE=1.25,GAP=.17;
+    const row=[...'abcdefgh'].map(f=>({sq:f+R,c:C(f+R)})).sort((a,b)=>a.c.x-b.c.x),s=sz0;
+    const dir=moves.length?Math.sign(C(moves[0].to).x-C(moves[0].from).x)||1:1;
+    const L=row[0].c.x-s/2,Rr=row[7].c.x+s/2,Y=row[0].c.y,top=Y-s/2,bot=Y+s/2;
+    const texs={};
+    for(let i=0;i<8;i++){const o=row[i],e=sqEl(o.sq),cs=getComputedStyle(e);o.i=i;o.col=cs.backgroundColor;
+      const u=[...cs.backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].pop();if(u){texs[u[1]]=texs[u[1]]||await loadImg(u[1]);o.tex=texs[u[1]];const q=cs.backgroundPosition.split(' ').map(parseFloat);o.tp=[(q[0]||0)/100,(q[1]||0)/100]}
+      const ord=dir>0?7-i:i;o.t=WAVE+ord*GAP;o.j=rand(-1,1);o.sink=rand(.05,.11);o.mv=moves.find(m=>m.from===o.sq)||null;
+      const p=X.board.g.get(o.sq);if(p){const key=p.color+p.type;o.img=imgs[key]||(imgs[key]=await loadImg(PIC(p.color,p.type)))}
+      o.stones=[];for(let k=0;k<7;k++)o.stones.push([rand(.06,.9),rand(0,1),rand(.04,.1),k%3])}
+    row.forEach(o=>{if(o.img)hide(o.sq)});
+    const jag=(y)=>{const a=[];for(let i=0;i<=40;i++)a.push([L+(Rr-L)*i/40,y+rand(-s*.06,s*.06)]);return dir>0?a.reverse():a};
+    const cr1=jag(top),cr2=jag(bot);
+    /* side cracks that run away into the board */
+    const side=[];for(let i=0;i<10;i++){const up=i%2?1:-1;let px=rand(L+s*.3,Rr-s*.3),py=up<0?top:bot;const pts=[[px,py]];const n=3+Math.floor(rand(0,3));for(let k=0;k<n;k++){px+=rand(-.35,.35)*s;py+=up*rand(.15,.4)*s;pts.push([px,clamp(py,b0.top,b0.bottom)])}side.push({pts,d:rand(0,.5)})}
+    const smp=(n,v,r)=>{try{H.ac&&window.STORM_MATE&&STORM_MATE.sample(H.ac,n,v,r)}catch(e){}};
+    const shake=(amp,ms)=>{const kf=[0,1,2,3,4,5].map(i=>({transform:i===5?'none':`translate(${rand(-amp,amp)}px,${rand(-amp,amp)}px)`}));try{B.animate(kf,{duration:ms});cv.animate(kf,{duration:ms})}catch(e){}};
+    const dirt=(px,py,n,v=1)=>{for(let i=0;i<Q(n);i++)add({kind:'rock',x:px+rand(-.3,.3)*s,y:py,vx:rand(-2,2)*s*v,vy:rand(-5,-1.5)*s*v,g:12*s,size:rand(.02,.07)*s,max:rand(.5,1),rot:rand(0,6),vr:rand(-12,12),col:['#5d4037','#795548','#3e2723','#8d7b68'][i%4]})};
+    const dust=(px,py,n)=>{for(let i=0;i<Q(n);i++)add({kind:'soft',x:px+rand(-.4,.4)*s,y:py,vx:rand(-.7,.7)*s,vy:rand(-.6,-.1)*s,size:s*rand(.15,.3),grow:1.6,max:rand(.6,1.2),col:'rgba(150,128,100,.4)'})};
+    H.SFX.rumble&&H.SFX.rumble(4);H.noise(3.6,{f:90,g:.5,att:.4});
+    const END=WAVE+7*GAP+.95;
+    /* height of a block (in squares), its tilt and size */
+    const block=(o,t)=>{const br0=seg(t,.75,1.05),close=easeI(seg(t,END,END+.22));let h=-o.sink*easeO(br0)*(1-close),a=o.j*.03*br0*(1-close),z=1-.06*br0*(1-close);
+      const q=(t-o.t)/.62;if(q>0&&q<1){const up=q<.22?easeO(q/.22):1-ease((q-.22)/.78);h+=up*(o.mv?.62:.38);a+=dir*up*(o.mv?.3:.1)}
+      return{h,a,z}};
+    const prevOf=o=>row[o.i+dir];
+    const drawBlock=(o,t)=>{const b=block(o,t),w=s*b.z,hh=Math.max(0,b.h)*s,cx=o.c.x,cy=Y-b.h*s;
+      x.save();x.translate(cx,cy);x.rotate(b.a);
+      /* earth under the top face */
+      const depth=hh+s*.16;if(b.h>-.02||t<END){x.save();const g=x.createLinearGradient(0,w/2,0,w/2+depth);g.addColorStop(0,'#7a5c43');g.addColorStop(.5,'#4e3726');g.addColorStop(1,'#2a1a10');x.fillStyle=g;x.beginPath();x.moveTo(-w/2,w/2-1);x.lineTo(w/2,w/2-1);x.lineTo(w*.44,w/2+depth*.8);x.lineTo(w*.2,w/2+depth);x.lineTo(-w*.12,w/2+depth*.85);x.lineTo(-w*.4,w/2+depth);x.closePath();if(hh>1){x.fill();x.clip();for(const q of o.stones){x.fillStyle=['#8d7b68','#5d4037','#3e2723'][q[2]>.08?0:q[3]];x.beginPath();x.arc((q[0]-.5)*w,w/2+q[1]*depth,q[2]*s*.7,0,TAU);x.fill()}}x.restore()}
+      /* the square itself */
+      x.fillStyle=o.col;x.fillRect(-w/2,-w/2,w,w);
+      if(o.tex){const iw=o.tex.width,ih=o.tex.height;x.drawImage(o.tex,o.tp[0]*(iw-iw/3),o.tp[1]*(ih-ih/3),iw/3,ih/3,-w/2,-w/2,w,w)}
+      if(b.h<-.01){x.fillStyle=`rgba(0,0,0,${clamp(-b.h*2.2,0,.3)})`;x.fillRect(-w/2,-w/2,w,w)}
+      if(b.z<.999){x.strokeStyle='rgba(25,12,5,.8)';x.lineWidth=s*.025;x.strokeRect(-w/2,-w/2,w,w);x.strokeStyle='rgba(255,255,255,.22)';x.beginPath();x.moveTo(-w/2,-w/2+1);x.lineTo(w/2,-w/2+1);x.stroke()}
+      x.restore();return b};
+    const FLY=.5;
+    const drawRider=(o,t)=>{if(!o.img)return;const t0=o.t+.07,b=block(o,t),jit=t<.75||t>END+.3?0:rand(-1,1)*s*.008;
+      if(o.mv){const tgt=prevOf(o),k=seg(t,t0,t0+FLY);
+        if(k<=0){x.save();x.translate(o.c.x+jit,Y-b.h*s);x.rotate(b.a);drawPiece(x,o.img,0,0,s);x.restore()}
+        else if(k<1){const y0=Y-.5*s;drawPiece(x,o.img,lerp(o.c.x,tgt.c.x,k),lerp(y0,Y,k)-Math.sin(k*Math.PI)*s*1.05,s,{rot:dir*k*TAU})}
+        else{const tb=block(tgt,t),sq=Math.sin(seg(t,t0+FLY,t0+FLY+.2)*Math.PI)*.14;once('ld'+o.i,()=>{smp('shield'+(1+o.i%4),.5);dust(tgt.c.x,bot-s*.1,8);shake(s*.05,110)});
+          x.save();x.translate(tgt.c.x+jit,Y-tb.h*s+s/2);x.rotate(tb.a);x.scale(1+sq,1-sq);drawPiece(x,o.img,0,-s/2,s);x.restore()}}
+      else{const k=seg(t,t0,t0+.5);x.save();x.translate(o.c.x+jit,Y-b.h*s-Math.sin(k*Math.PI)*s*.3);x.rotate(b.a*.6);drawPiece(x,o.img,0,0,s);x.restore()}};
+    E={dur:D,frame(t,dt){
+      /* trembling that grows, then stops */
+      if(t<1.2&&Math.random()<dt*9)shake(s*.02+s*.06*t,150);
+      if(t<.9&&Math.random()<dt*14)dust(rand(b0.left,b0.right),rand(b0.top,b0.bottom),1);
+      const fade=1-ease(seg(t,D-.45,D-.05)),open=seg(t,.15,.8),shut=seg(t,END,END+.25);
+      /* cracks away from the rank */
+      x.save();x.globalAlpha=fade;for(const c of side){const k=easeO(seg(t,.3+c.d,.8+c.d));if(k<=0)continue;const n=1+Math.ceil(k*(c.pts.length-1));const pts=c.pts.slice(0,n);strokePath(x,pts,s*.045,'#20140c',0);strokePath(x,pts,s*.016,`rgba(255,120,30,${.8*(1-shut)})`,s*.08,'#ff6d00')}x.restore();
+      x.save();x.globalAlpha=fade;
+      if(t>=.75){
+        /* the hole with glowing magma under the blocks */
+        once('brk',()=>{smp('break',.9,.75);shake(s*.14,320);for(let i=0;i<8;i++){dirt(row[i].c.x,top,3,.8);dirt(row[i].c.x,bot,3,.8)}});
+        const gl=.75+.25*Math.sin(t*7);x.save();x.beginPath();x.rect(L,top,Rr-L,s);x.clip();const g=x.createLinearGradient(0,top,0,bot);g.addColorStop(0,'#150804');g.addColorStop(.55,`rgb(${190*gl|0},${60*gl|0},8)`);g.addColorStop(1,`rgb(${255*gl|0},${140*gl|0},30)`);x.fillStyle=g;x.fillRect(L,top,Rr-L,s);x.restore();
+        if(Math.random()<dt*35*(1-shut)*fade)add({kind:'dot',x:rand(L,Rr),y:rand(top,bot),vx:rand(-.3,.3)*s,vy:rand(-1.6,-.5)*s,size:rand(.012,.03)*s,max:rand(.5,1.1),col:'#ffb74d',add:true});
+        for(const o of row){if(t>=o.t)once('up'+o.i,()=>{smp('break',.35,rand(.9,1.2));shake(s*.07,130);dirt(o.c.x,bot,9);dust(o.c.x,bot,5)})}
+        /* blocks: the ones that stand higher are drawn later */
+        [...row].sort((a,b)=>block(a,t).h-block(b,t).h).forEach(o=>drawBlock(o,t));
+      }else if(open>0){for(const cr of[cr1,cr2]){const n=Math.max(2,Math.round(open*cr.length)),pts=cr.slice(0,n);strokePath(x,pts,s*.11*open,'rgba(255,110,20,.6)',s*.2,'#ff6d00');strokePath(x,pts,s*.06,'#1b0f08',0);if(Math.random()<dt*40){const p=pts[n-1];dirt(p[0],p[1],2,.6)}}
+        const n=Math.floor(open*8);for(let i=0;i<n;i++){const px=dir>0?Rr-(i+1)*s:L+(i+1)*s;if(px>L+1&&px<Rr-1)strokePath(x,[[px,top],[px+s*.05,Y-s*.2],[px-s*.05,Y+s*.15],[px,bot]],s*.04,'#1b0f08',0)}}
+      if(t>=END+.2){once('shut',()=>{smp('kill',.35,.6);smp('shield4',.8,.8);shake(s*.16,300);for(const o of row)dust(o.c.x,bot,7)});
+        /* the seams glow and cool down */
+        const gk=1-seg(t,END+.2,END+.7);if(gk>0){for(const cr of[cr1,cr2])strokePath(x,cr,s*.05*gk,`rgba(255,120,30,${gk})`,s*.15,'#ff6d00')}}
+      for(const o of row)if(!o.mv)drawRider(o,t);for(const o of row)if(o.mv)drawRider(o,t);
+      x.restore();
+      if(t>END+.25)doCommit();
       stepP(dt);drawP()}}}
 
   else if(k==='frost'){

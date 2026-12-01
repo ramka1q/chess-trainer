@@ -20,13 +20,10 @@ const mk=(parent,css,html='')=>{const d=document.createElement('div');d.style.cs
 const pic=p=>window.PIC?PIC(p.color,p.type):'';
 /* one-time styles */
 if(!document.getElementById('wxLiveCss')){const s=document.createElement('style');s.id='wxLiveCss';s.textContent=`
-@keyframes wxFl{0%{transform:scaleY(1) translateY(0)}50%{transform:scaleY(1.18) translateY(-4%)}100%{transform:scaleY(.92) translateY(2%)}}
 @keyframes wxSpin{to{transform:rotate(360deg)}}
 @keyframes wxPulse{0%,100%{opacity:.35}50%{opacity:.9}}
 @keyframes wxBob{0%,100%{margin-top:0}50%{margin-top:-6%}}
 @keyframes wxRain{to{transform:translateY(120%)}}
-.wxFlame{position:absolute;left:8%;right:8%;bottom:4%;height:78%;transform-origin:50% 100%;border-radius:50% 50% 30% 30%/70% 70% 30% 30%;background:radial-gradient(ellipse at 50% 85%,#fff8c4 0,#ffd54f 22%,#ff9100 48%,rgba(255,61,0,.75) 66%,rgba(255,61,0,0) 74%);animation:wxFl .18s ease-in-out infinite alternate;mix-blend-mode:screen;pointer-events:none}
-.wxHot{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,120,0,.45),rgba(255,60,0,.15) 70%);pointer-events:none;animation:wxPulse .5s infinite}
 .wxDanger{position:absolute;border:3px solid #ff1744;border-radius:6px;box-shadow:inset 0 0 14px #ff1744,0 0 10px #ff1744;animation:wxPulse .5s infinite;pointer-events:none;transition:left .25s,top .25s}
 `;document.head.appendChild(s)}
 /* ---------- drawings ---------- */
@@ -91,28 +88,88 @@ dino:{i:'🦖',n:'Динозавр',rar:'r',live:true,omen:'🌿 Земля зд
     A.threat(null);mark.remove();snd.roar();
     if(A.alive()){const a=A.center(pos),sz=A.sz();const ex=a.x<sz*4?-W()*1.5:sz*8+W()*.5;await glide(d,a.x-W()/2,a.y-W()*.55,ex,a.y-W()*.55,1200,{hop:sz*.2})}
     if(!eaten)A.say('Ти встиг відвести всі фігури. Динозавр пішов голодним!')}},
-/* 2 ─ fire spreads from square to square */
-fire:{i:'🔥',n:'Пожежа',rar:'c',live:true,omen:'🚬 Пахне димом…',
-  d:'Одна клітинка спалахує, і вогонь 10 секунд розповзається на сусідні. Фігура, що простоїть у вогні 2 секунди, згорає. Потім іде дощ.',
+/* 2 ─ fire spreads from square to square: particle flames, embers, smoke, charred squares, then rain.
+   Slow: 30 s, a new square about every 4 s, a piece burns after 6 s in the fire */
+fire:{i:'🔥',n:'Пожежа',rar:'r',live:true,omen:'🚬 Пахне димом…',
+  d:'Одна клітинка спалахує, і вогонь 30 секунд повільно розповзається на сусідні. Фігура, що простоїть у вогні 6 секунд, згорає. Потім іде дощ.',
   async run(A){
+    const LEN=30000,SPREAD=3900,BURN=6000,RAIN=4200;
+    const LOWL=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||innerWidth<760||(navigator.hardwareConcurrency||8)<=4,QF=LOWL?.5:1;
+    const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
     const m0=A.map();const pcs=Object.keys(m0).filter(s=>m0[s].type!=='k'&&+s[1]>=3&&+s[1]<=6);const start=pcs.length?rnd(pcs):rnd(['d4','e4','d5','e5']);
-    const burn=new Map(),hot=new Map();
-    const ignite=sq=>{if(burn.has(sq))return;const box=mk(A.lay,'');const el2=mk(box,'inset:0','<div class="wxHot"></div><div class="wxFlame"></div><div class="wxFlame" style="left:30%;right:20%;height:55%;animation-duration:.13s"></div>');burn.set(sq,box);pos()};
-    const pos=()=>{const sz=A.sz();burn.forEach((box,sq)=>{const c=A.center(sq);Object.assign(box.style,{left:(c.x-sz/2)+'px',top:(c.y-sz/2)+'px',width:sz+'px',height:sz+'px'})})};
-    snd.burn();await A.banner('Пожежа!','Виводь фігури з вогню');ignite(start);
-    const T0=now();let lastSpread=now(),burned=0;
-    while(A.alive()&&now()-T0<10000){
+    const burn=new Map(),hot=new Map(),jumps=[];let raining=0;
+    /* two layers: charred ground (multiplied into the board) and the fire itself */
+    const layer=css=>{const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;'+css;A.lay.appendChild(c);return c};
+    const gc=layer('mix-blend-mode:multiply'),fc=layer('z-index:2'),gx=gc.getContext('2d'),fx=fc.getContext('2d');
+    const dpr=Math.min(devicePixelRatio||1,LOWL?1:1.5);
+    const spr=(stops)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);stops.forEach(([o,k])=>g.addColorStop(o,k));x.fillStyle=g;x.fillRect(0,0,64,64);return c};
+    const S_={core:spr([[0,'rgba(255,250,210,.95)'],[.35,'rgba(255,214,90,.7)'],[1,'rgba(255,160,0,0)']]),mid:spr([[0,'rgba(255,190,60,.85)'],[.45,'rgba(255,120,10,.55)'],[1,'rgba(255,70,0,0)']]),
+      red:spr([[0,'rgba(255,95,20,.7)'],[.5,'rgba(215,40,5,.4)'],[1,'rgba(150,15,0,0)']]),smoke:spr([[0,'rgba(45,40,38,.5)'],[.6,'rgba(55,50,48,.22)'],[1,'rgba(60,55,50,0)']]),steam:spr([[0,'rgba(235,240,245,.5)'],[1,'rgba(235,240,245,0)']]),glow:spr([[0,'rgba(255,140,30,.55)'],[1,'rgba(255,90,0,0)']])};
+    const T_=[[1,'rgba(230,40,0,.8)','rgba(255,85,0,.6)'],[.7,'rgba(255,130,0,.9)','rgba(255,165,20,.75)'],[.42,'rgba(255,245,190,.95)','rgba(255,220,90,.85)']];
+    const P=[];const add=o=>{if(P.length<(LOWL?450:1100))P.push(Object.assign({vx:0,vy:0,life:0,max:1,size:.2,ph:R(0,6)},o))};
+    const at=sq=>{const c=A.center(sq),s=A.sz();return{x:c.x/s,y:c.y/s}};
+    const pos=()=>{burn.forEach((o,sq)=>{const c=at(sq);o.x=c.x;o.y=c.y})};
+    const ignite=sq=>{if(burn.has(sq))return;const c=at(sq);burn.set(sq,{x:c.x,y:c.y,t:now(),seed:R(0,99),acc:0,spots:Array.from({length:9},()=>[R(-.42,.42),R(-.42,.42),R(.12,.3)])});
+      for(let i=0;i<14*QF;i++)add({k:'ember',x:c.x+R(-.3,.3),y:c.y+R(-.2,.3),vx:R(-1.2,1.2),vy:R(-2.4,-.8),max:R(.6,1.3),size:R(.015,.035)})};
+    const spread=(from,to)=>{const a=at(from),b=at(to);jumps.push({a,b,to,t:now()})};
+    /* a burnt piece crumbles to ash */
+    const ash=(sq,key)=>{const c=at(sq),im=new Image();im.src=PIC(key[0],key[1]);const N=6;for(let r=0;r<N;r++)for(let q=0;q<N;q++)add({k:'ash',im,q,r,N,x:c.x-.5+(q+.5)/N,y:c.y-.5+(r+.5)/N,vx:R(-.35,.35),vy:R(-1.1,-.15),max:R(.9,2),size:1/N,rot:0,vr:R(-4,4),wait:(N-1-r)*.03+R(0,.25)});
+      for(let i=0;i<30*QF;i++)add({k:'ember',x:c.x+R(-.35,.35),y:c.y+R(-.4,.4),vx:R(-1,1),vy:R(-2.8,-.6),max:R(.7,1.6),size:R(.015,.04)})};
+    let last=now(),run=true;A.onClean(()=>{run=false});
+    const power=o=>{const t=now();return cl((t-o.t)/2200)*(raining?1-cl((t-raining-o.seed*9)/2600):1)};
+    const frame=()=>{if(!run)return;requestAnimationFrame(frame);const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;if(document.hidden)return;
+      const s=A.sz(),w=Math.round(s*8*dpr);if(fc.width!==w){fc.width=fc.height=gc.width=gc.height=w}const u=w/8;
+      /* ground */
+      gx.setTransform(1,0,0,1,0,0);gx.clearRect(0,0,w,w);gx.setTransform(u,0,0,u,0,0);
+      burn.forEach(o=>{const k=cl((t-o.t)/7000)*(raining?1-cl((t-raining-2600)/1400):1);if(k<=0)return;for(const[a,b,r]of o.spots){const rr=r*(.5+k),g=gx.createRadialGradient(o.x+a,o.y+b,0,o.x+a,o.y+b,rr);g.addColorStop(0,`rgba(40,22,12,${.75*k})`);g.addColorStop(1,'rgba(40,22,12,0)');gx.fillStyle=g;gx.save();gx.beginPath();gx.rect(o.x-.5,o.y-.5,1,1);gx.clip();gx.fillRect(o.x-.6,o.y-.6,1.2,1.2);gx.restore()}});
+      /* fire */
+      const x=fx;x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,w,w);x.setTransform(u,0,0,u,0,0);
+      const blob=(im,px,py,r,a)=>{x.globalAlpha=a;x.drawImage(im,px-r,py-r,r*2,r*2)};
+      burn.forEach(o=>{const p=power(o);if(p<=.01)return;
+        blob(S_.glow,o.x,o.y+.1,1.05+.08*Math.sin(t/130+o.seed),.55*p);
+        /* glowing cracks in the ground */
+        x.save();x.globalCompositeOperation='lighter';x.globalAlpha=p*(.5+.3*Math.sin(t/260+o.seed));x.strokeStyle='#ff6a00';x.lineWidth=.025;x.beginPath();for(let i=0;i<4;i++){const a=o.seed+i*1.7;x.moveTo(o.x+Math.cos(a)*.08,o.y+.25+Math.sin(a)*.05);x.lineTo(o.x+Math.cos(a+.3)*.26,o.y+.25+Math.sin(a+.3)*.14);x.lineTo(o.x+Math.cos(a)*.44,o.y+.22+Math.sin(a)*.2)}x.stroke();x.restore();
+        /* tongues of flame: tall at the sides, lower in front of the piece, three colours each */
+        for(let i=0;i<6;i++){const q=i/5*2-1,sd=o.seed*3+i*2.4,n=Math.sin(t/170+sd)*.5+Math.sin(t/83+sd*1.7)*.3+Math.sin(t/47+sd)*.2,bx=o.x+q*.38,by=o.y+.47-Math.abs(q)*.06,hh=(.38+.42*Math.abs(q)+.17*n)*p,bw=(.15+.02*n)*(.5+.5*p),sway=.1*Math.sin(t/210+sd)+.06*Math.sin(t/90+sd*2);
+          for(const[z,c0,c1]of T_){const H=hh*z,w=bw*(.35+.65*z),g=x.createLinearGradient(0,by,0,by-H*1.1);g.addColorStop(0,c0);g.addColorStop(.45,c1);g.addColorStop(1,c1.replace(/[\d.]+\)$/,'0)'));x.globalAlpha=.85*Math.min(1,p*1.5);x.fillStyle=g;x.beginPath();x.moveTo(bx-w,by);x.bezierCurveTo(bx-w*1.35,by-H*.38,bx-w*.25+sway*.4,by-H*.55,bx+sway*z,by-H);x.bezierCurveTo(bx+w*.45+sway*.5,by-H*.6,bx+w*1.35,by-H*.35,bx+w,by);x.quadraticCurveTo(bx,by+.05,bx-w,by);x.fill()}}
+        /* emit: flames from the back, the sides and (lower) in front of the piece */
+        o.acc+=dt*26*QF*p;while(o.acc>1){o.acc--;const z=Math.random(),front=z>.62,side=Math.random()<.45;const ex=side?(Math.random()<.5?-1:1)*R(.22,.42):R(-.36,.36),ey=front?R(.3,.46):R(-.05,.3);
+          add({k:'fire',x:o.x+ex,y:o.y+ey,vx:R(-.12,.12)-ex*.35,vy:-(front?R(.5,.9):R(.9,1.7))*(.6+.4*p),max:(front?R(.35,.55):R(.5,.95))*(.6+.4*p),size:(front?R(.12,.19):R(.16,.27))*(.5+.5*p)})}
+        if(Math.random()<dt*2.6*p*QF)add({k:'ember',x:o.x+R(-.35,.35),y:o.y+R(-.1,.3),vx:R(-.4,.4),vy:R(-1.9,-.7),max:R(1,2.2),size:R(.012,.03)});
+        if(Math.random()<dt*1.8*p*QF)add({k:'smoke',x:o.x+R(-.25,.25),y:o.y-.4,vx:R(-.1,.25),vy:R(-.75,-.35),max:R(1.6,2.8),size:R(.18,.3)});
+        if(raining&&Math.random()<dt*5*QF)add({k:'steam',x:o.x+R(-.35,.35),y:o.y+R(-.1,.3),vx:R(-.1,.1),vy:R(-.7,-.3),max:R(.9,1.6),size:R(.15,.28)})});
+      /* smoke below, then flames, then sparks */
+      for(let i=P.length-1;i>=0;i--){const p=P[i];if(p.wait>0){p.wait-=dt;continue}p.life+=dt;if(p.life>=p.max){P.splice(i,1);continue}
+        if(p.k==='ember'){p.vx+=Math.sin(t/180+p.ph)*dt*2.2;p.vy*=1-dt*.5}else if(p.k==='fire')p.vx+=Math.sin(t/120+p.ph)*dt*1.1;else if(p.k==='ash'){p.vx+=Math.sin(t/300+p.ph)*dt*.8;p.rot+=p.vr*dt}
+        p.x+=p.vx*dt;p.y+=p.vy*dt}
+      for(const p of P)if(p.k==='smoke'||p.k==='steam'){const k=p.life/p.max;blob(S_[p.k],p.x,p.y,p.size*(1+k*2.2),Math.sin(Math.min(1,k*1.2)*Math.PI)*.8)}
+      for(const p of P)if(p.k==='ash'){const k=p.wait>0?0:p.life/p.max;x.save();x.globalAlpha=1-k;x.translate(p.x,p.y);x.rotate(p.rot);const im=p.im;if(im.complete&&im.naturalWidth){const z=im.naturalWidth/p.N;x.drawImage(im,p.q*z,p.r*z,z,z,-p.size/2,-p.size/2,p.size,p.size);}x.restore()}
+      x.globalCompositeOperation='lighter';
+      for(const p of P)if(p.k==='fire'){const k=p.life/p.max,r=p.size*(k<.2?.6+k*2:1-(k-.2)*.75),a=k<.12?k/.12:1-(k-.12)/.88;x.globalAlpha=a*.6;x.drawImage(k<.22?S_.core:k<.6?S_.mid:S_.red,p.x-r*.8,p.y-r*1.5,r*1.6,r*3)}
+      for(const j of jumps){const k=cl((t-j.t)/900),px=j.a.x+(j.b.x-j.a.x)*k,py=j.a.y+(j.b.y-j.a.y)*k-Math.sin(k*Math.PI)*.55;blob(S_.core,px,py,.16,1);blob(S_.mid,px,py,.3,.8);add({k:'fire',x:px,y:py,vx:R(-.1,.1),vy:R(-.3,.1),max:.45,size:.13})}
+      for(let i=jumps.length-1;i>=0;i--)if(t-jumps[i].t>900){ignite(jumps[i].to);snd.burn();jumps.splice(i,1)}
+      for(const p of P)if(p.k==='ember'){const k=p.life/p.max;x.globalAlpha=(1-k)*(.6+.4*Math.sin(t/60+p.ph));x.fillStyle=k<.5?'#ffe082':'#ff7a1a';x.beginPath();x.arc(p.x,p.y,p.size,0,7);x.fill()}
+      x.globalCompositeOperation='source-over';
+      /* how long the piece can still stand in the fire */
+      hot.forEach((h,sq)=>{const o=burn.get(sq);if(!o||raining)return;const k=cl((t-h.t)/BURN);x.globalAlpha=.9;x.lineCap='round';x.strokeStyle='rgba(0,0,0,.55)';x.lineWidth=.11;x.beginPath();x.arc(o.x+.34,o.y-.34,.11,0,7);x.stroke();x.strokeStyle=k>.66?'#ff1744':k>.33?'#ff9100':'#ffeb3b';x.lineWidth=.06;x.beginPath();x.arc(o.x+.34,o.y-.34,.11,-Math.PI/2,-Math.PI/2+(1-k)*Math.PI*2);x.stroke()});
+      /* rain */
+      if(raining){const k=cl((t-raining)/500)*(1-cl((t-raining-RAIN+700)/700));x.globalAlpha=k*.28;x.fillStyle='#24384f';x.fillRect(0,0,8,8);x.globalAlpha=k*.75;x.strokeStyle='#cfe4ff';x.lineWidth=.018;x.beginPath();const n=LOWL?60:130;for(let i=0;i<n;i++){const v=9+i%5,px=((i*1.618)%1*9+8.9-(t/1000*1.6)%9+i*.37)%9-.5,py=((i*.7321)%1*9+t/1000*v)%9-.5;x.moveTo(px,py);x.lineTo(px-.06,py+.36)}x.stroke();
+        x.lineWidth=.014;for(let i=0;i<(LOWL?8:18);i++){const q=((t/420+i*.137)%1),id=Math.floor(t/420+i*.137)+i*31,px=((id*.6180339)%1)*8,py=((id*.4142135)%1)*8;x.globalAlpha=k*(1-q)*.8;x.beginPath();x.ellipse(px,py,q*.16,q*.07,0,0,7);x.stroke()}}
+      x.globalAlpha=1};
+    snd.burn();await A.banner('Пожежа!','Виводь фігури з вогню');if(!A.alive())return;ignite(start);requestAnimationFrame(frame);
+    const T0=now();let lastSpread=now(),lastCr=0,burned=0;
+    while(A.alive()&&now()-T0<LEN){
       await sleep(200);pos();
-      if(now()-lastSpread>1300&&burn.size<14){lastSpread=now();for(let k=0;k<1+(Math.random()<.5);k++){const from=rnd([...burn.keys()]);const[f,r]=fr(from);const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[f+a,r+b]).filter(([a,b])=>inB(a,b)).map(([a,b])=>sqN(a,b)).filter(s=>!burn.has(s));if(opts.length){ignite(rnd(opts));snd.burn()}}}
+      if(now()-lastCr>R(350,900)){lastCr=now();noise(.05,{type:'highpass',f:2200,g:.06,att:.002})}
+      if(now()-lastSpread>SPREAD&&burn.size+jumps.length<14){lastSpread=now();for(let k=0;k<1+(Math.random()<.5);k++){const from=rnd([...burn.keys()]);const[f,r]=fr(from);const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[f+a,r+b]).filter(([a,b])=>inB(a,b)).map(([a,b])=>sqN(a,b)).filter(s=>!burn.has(s)&&!jumps.some(j=>j.to===s));if(opts.length)spread(from,rnd(opts))}}
       const m=A.map();A.threat([...burn.keys()].filter(s=>m[s]&&m[s].type!=='k'));
       for(const sq of burn.keys()){const p=m[sq];if(!p||p.type==='k'){hot.delete(sq);continue}const key=p.color+p.type;const h=hot.get(sq);
         if(!h||h.key!==key){hot.set(sq,{key,t:now()});continue}
-        if(now()-h.t>2000){hot.delete(sq);if(A.kill(sq,`Згорів ${colName(p.color)} ${PACC[p.type].replace('пішака','пішак').replace('коня','кінь').replace('слона','слон').replace('туру','тура').replace('ферзя','ферзь')} на ${sq}.`)){burned++;snd.burn();A.flash(sq,'#ff9100')}}}}
-    A.threat(null);
+        if(now()-h.t>BURN){hot.delete(sq);if(A.kill(sq,`Вогонь спалив ${PACC[p.type]} на ${sq} (${p.color==='w'?'білі':'чорні'}).`)){burned++;ash(sq,key);snd.burn();A.flash(sq,'#ff9100')}}}}
+    A.threat(null);if(!A.alive())return;
     /* rain puts it out */
-    const rain=mk(A.lay,'inset:-20% 0 0 0;background:repeating-linear-gradient(100deg,transparent 0 14px,rgba(160,200,255,.55) 14px 15px);z-index:8;opacity:0;transition:opacity .4s');requestAnimationFrame(()=>rain.style.opacity=1);
-    rain.animate([{transform:'translateY(0)'},{transform:'translateY(20%)'}],{duration:300,iterations:8});noise(2.2,{type:'highpass',f:1500,g:.12,att:.3});
-    burn.forEach(box=>box.animate([{opacity:1},{opacity:0}],{duration:1600,fill:'forwards'}));await sleep(1800);
+    hot.clear();jumps.length=0;raining=now();noise(RAIN/1000,{type:'highpass',f:1500,g:.12,att:.5});noise(2.6,{type:'bandpass',f:5200,q:.8,g:.1,att:.3});
+    await sleep(RAIN);
     if(!burned&&A.alive())A.say('Жодна фігура не згоріла. Чудова реакція!')}},
 /* 3 ─ a monkey steals a piece; catch it by clicking */
 monkey:{i:'🐒',n:'Мавпа-злодійка',rar:'c',live:true,omen:'🍌 На підвіконні лежить шкірка від банана…',
