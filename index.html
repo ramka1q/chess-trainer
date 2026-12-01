@@ -274,7 +274,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.8.0" defer></script>
+<script src="storm-live.js?v=2.8.1" defer></script>
 <script src="storm-fx.js?v=2.8.0" defer></script>
 <script src="storm.js?v=2.8.0" defer></script>
 <script src="mate.js?v=2.7.0" defer></script>
@@ -885,7 +885,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.8.0';
+const APP_VERSION='2.8.1';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3475,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.8.1':['🔥 Чесна пожежа: час фігури у вогні йде тільки на ході її власника, на чужому ході полумʼя застигає синім. Пожежа тепер легендарна','🏃 «Втеча з дошки»: фігуру знову видно, вона заважає на дошці й повертається сама, ловити не треба. Подія стала звичайною','🐒 Подію «Мавпа-злодійка» прибрано'],
   '2.8.0':['🌋 Новий землетрус: горизонталь розламується на камʼяні блоки, хвиля підкидає їх і перекидає фігури на сусідні клітинки','🔥 Нова пожежа: справжнє полумʼя, іскри, дим і попіл. Вона втричі повільніша й тепер рідкісна','🛠 Подію «Туман» прибрано'],
   '2.7.0':['🏰 Нова рокіровка: тура мчить уперед, а король перестрибує її в сальто й піднімає меч','⚔️ Нове перетворення пішака: його посвячують мечем, він розколюється світлом, і виходить нова фігура','👑 Корону за взяття ферзя прибрано','🐔 Ворона й курка стали рідкісними. Події «Бомба» і «Бліц» прибрано'],
   '2.6.1':['⚔️ Після битви фігури плавно повертаються на свої місця, а червона дошка плавно стає звичайною'],
