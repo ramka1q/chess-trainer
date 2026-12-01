@@ -53,21 +53,22 @@ function depResolve(m0,X,sq){
 
 /* ---------- the events ---------- */
 const RING=(()=>{const a=[];for(let f=0;f<8;f++)a.push(sqN(f,7));for(let r=6;r>=0;r--)a.push(sqN(7,r));for(let f=6;f>=0;f--)a.push(sqN(f,0));for(let r=1;r<7;r++)a.push(sqN(0,r));return a})();
+/* the second ring, b2..g7 */
+const RING2=(()=>{const a=[];for(let f=1;f<7;f++)a.push(sqN(f,6));for(let r=5;r>=1;r--)a.push(sqN(6,r));for(let f=5;f>=1;f--)a.push(sqN(f,1));for(let r=2;r<6;r++)a.push(sqN(1,r));return a})();
 const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.4,col:'#749BBF'},e:{n:'епічна',w:.9,col:'#B388FF'},l:{n:'легендарна',w:.55,col:'#F7C631'}};
 
 const EVENTS={
   tornado:{i:'🌪',n:'Торнадо',rar:'e',omen:'🍃 Вітер завиває, фіранки здуваються…',
-    d:'Фігури на краю дошки зсуваються на 1 клітинку по колу. Пішаків, яких занесло на перший чи останній ряд, здуває.',
+    d:'Край дошки прокручується на 2 клітинки, а друге коло всередині на 1 клітинку в інший бік. Пішаків, яких занесло на перший чи останній ряд, здуває. Королі стоять.',
     apply(m0,X){
-      for(const dir of shuffleA([1,-1])){
-        const m={...m0},ch=[];const slots=RING.filter(s=>!(m0[s]&&m0[s].type==='k'));const pcs=slots.map(s=>m0[s]||null);
-        slots.forEach(s=>delete m[s]);
-        slots.forEach((s,i)=>{const p=pcs[i];if(!p)return;const to=slots[(i+dir+slots.length)%slots.length];
-          if(p.type==='p'&&(to[1]==='1'||to[1]==='8')){ch.push({t:'kill',sq:s,p,how:'fly'});return}
-          m[to]=p;ch.push({t:'move',from:s,to,p})});
-        const fen=valid(m,X.turn,X.fen);
-        if(fen&&ch.length){const k=ch.filter(c=>c.t==='kill').length;return{fen,ch,note:`Торнадо прокрутив край дошки ${dir>0?'за годинниковою стрілкою':'проти годинникової стрілки'}${k?`, здуло пішаків: ${k}`:''}.`}}
-      }
+      const spin=(m,ring,n,ch)=>{const slots=ring.filter(q=>!(m0[q]&&m0[q].type==='k')),pcs=slots.map(q=>m0[q]||null);slots.forEach(q=>delete m[q]);
+        slots.forEach((q,i)=>{const p=pcs[i];if(!p)return;const to=slots[(i+n+slots.length*2)%slots.length];
+          if(p.type==='p'&&(to[1]==='1'||to[1]==='8')){ch.push({t:'kill',sq:q,p,how:'fly'});return}
+          m[to]=p;if(to!==q)ch.push({t:'move',from:q,to,p})})};
+      /* the strongest spin that leaves a legal position */
+      const tries=[];for(const[a,b]of[[2,1],[2,0],[1,1],[1,0],[0,1]])for(const d of shuffleA([1,-1]))tries.push([a*d,-b*d]);
+      for(const[a,b]of tries){const m={...m0},ch=[];if(a)spin(m,RING,a,ch);if(b)spin(m,RING2,b,ch);const fen=ch.length&&valid(m,X.turn,X.fen);
+        if(fen){const k=ch.filter(c=>c.t==='kill').length;return{fen,ch,note:`Торнадо розкрутило дошку: ${[a?`край на ${Math.abs(a)}`:'',b?`друге коло на ${Math.abs(b)}${a?' в інший бік':''}`:''].filter(Boolean).join(', ')}${k?`. Здуло пішаків: ${k}`:''}.`}}}
       return null}},
   lightning:{i:'⚡',n:'Блискавка',rar:'c',omen:'⚡ Десь далеко гримить…',
     d:'Б’є двічі: спалює по одній однаковій фігурі в кожного.',
@@ -94,7 +95,7 @@ const EVENTS={
         if(fen)return{fen,ch:[{t:'move',from,to,p:m0[from],how:'crow'}],note:`Ворона вкрала ${c==='w'?'білого':'чорного'} пішака з ${from} і кинула на ${to}.`};
       }
       return null}},
-  quake:{i:'🌋',n:'Землетрус',rar:'c',omen:'☕ Чай у чашці тремтить…',
+  quake:{i:'🌋',n:'Землетрус',rar:'r',omen:'☕ Чай у чашці тремтить…',
     d:'Одна горизонталь тріскається і зсувається вбік на 1 клітинку.',
     apply(m0,X){
       for(const r of shuffleA([2,3,4,5]))for(const dir of shuffleA([1,-1])){
@@ -125,17 +126,6 @@ const EVENTS={
       for(let tr=0;tr<40;tr++){const to=rnd(empties(m0,2,5));if(!to)return null;const m={...m0};m[to]=p;const fen=valid(m,X.turn,X.fen);
         if(fen)return{fen,ch:[{t:'add',sq:to,p,how:'beam'}],note:`НЛО повернуло ${PACC[p.type]} на ${to}, але тепер ${p.color==='w'?'білого':'чорного'}!`}}
       return null}},
-  rainbow:{i:'🌈',n:'Веселка',rar:'r',omen:'☀ Крізь хмари пробивається сонце…',
-    d:'Найпередовіші пішаки обох сторін роблять крок уперед.',
-    apply(m0,X){
-      const m={...m0},ch=[];
-      for(const c of shuffleA(['w','b'])){
-        const ps=Object.keys(m).filter(s=>m[s].type==='p'&&m[s].color===c).map(s=>({s,adv:c==='w'?+s[1]:9-+s[1]})).filter(o=>{const[f,r]=fr(o.s);const nr=r+(c==='w'?1:-1);return nr>=1&&nr<=6&&!m[sqN(f,nr)]});
-        if(!ps.length)continue;const mx=Math.max(...ps.map(o=>o.adv));const o=rnd(ps.filter(x=>x.adv===mx));const[f,r]=fr(o.s);const to=sqN(f,r+(c==='w'?1:-1));
-        const t={...m};const p=t[o.s];delete t[o.s];t[to]=p;if(!valid(t,X.turn,X.fen))continue;delete m[o.s];m[to]=p;ch.push({t:'move',from:o.s,to,p,how:'hop'});
-      }
-      const fen=ch.length&&valid(m,X.turn,X.fen);
-      return fen?{fen,ch,note:'Веселка: '+ch.map(c=>`${c.p.color==='w'?'білий':'чорний'} пішак ${c.from}→${c.to}`).join(', ')+'.'}:null}},
   train:{i:'🚂',n:'Поїзд',rar:'e',omen:'🛤 Рейки тихо дзвенять…',
     d:'Через одну вертикаль прокладають рейки. Через 3 ходи нею пролетить поїзд і збʼє всіх, хто там лишився. Королів тільки відкидає вбік.',
     apply(m0,X){
@@ -172,14 +162,42 @@ const EVENTS={
       return{fen:X.fen,ch:[],depSq:sq,note:`Автомат стоїть на ${sq}. Хто стане на цю клітинку, той крутить! Один спін на всіх, інакше зникне через 12 ходів.`}}},
   depSpin:{i:'🎰',n:'Деп',rar:'e',hidden:true,omen:'',d:'',apply(m0,X){return depResolve(m0,X,X.depSq)}},
   meteor:{i:'☄',n:'Метеорит',rar:'l',omen:'🔴 Небо червоніє…',
-    d:'Падає в центр дошки: знищує все в квадраті 2×2, крім королів.',
+    d:'Падає в центр дошки: знищує все в квадраті 2×2, крім королів. Ударна хвиля відкидає сусідні фігури на клітинку, а два уламки спалюють по однаковій фігурі в кожного.',
     apply(m0,X){
       const blocks=[[3,3],...shuffleA([[2,2],[2,3],[2,4],[3,2],[3,4],[4,2],[4,3],[4,4]])];
       for(const[f0,r0]of blocks){
-        const sq=[sqN(f0,r0),sqN(f0+1,r0),sqN(f0,r0+1),sqN(f0+1,r0+1)];const hit=sq.filter(s=>m0[s]&&m0[s].type!=='k');if(!hit.length)continue;
-        const m={...m0};hit.forEach(s=>delete m[s]);const fen=valid(m,X.turn,X.fen);
-        if(fen)return{fen,ch:hit.map(s=>({t:'kill',sq:s,p:m0[s],how:'smash'})),block:sq,note:`Метеорит упав на ${sq[0]}–${sq[3]} і знищив: ${hit.map(s=>PNAME[m0[s].type]).join(', ')}.`};
+        const sq=[sqN(f0,r0),sqN(f0+1,r0),sqN(f0,r0+1),sqN(f0+1,r0+1)];const hit=sq.filter(q=>m0[q]&&m0[q].type!=='k');
+        let m={...m0};hit.forEach(q=>delete m[q]);if(!valid(m,X.turn,X.fen))continue;
+        const ch=hit.map(q=>({t:'kill',sq:q,p:m0[q],how:'smash'}));
+        /* two fragments: the same kind of piece on both sides */
+        const W={p:6,n:2,b:2,r:1,q:.3};let frag=[];
+        for(let tr=0;tr<25&&!frag.length;tr++){
+          const ty=Object.keys(W).filter(t=>['w','b'].every(c=>nonKings(m,c).some(q=>m[q].type===t)));if(!ty.length)break;
+          let x=Math.random()*ty.reduce((a,t)=>a+W[t],0),t=ty[0];for(const k of ty){x-=W[k];if(x<=0){t=k;break}}
+          const a=['w','b'].map(c=>rnd(nonKings(m,c).filter(q=>m[q].type===t))),n={...m};a.forEach(q=>delete n[q]);
+          if(valid(n,X.turn,X.fen)){frag=a;m=n}}
+        frag.forEach(q=>ch.push({t:'kill',sq:q,p:m0[q],how:'burn',frag:true}));
+        /* the shock wave pushes the ring around the crater outwards */
+        const cf=f0+.5,cr=r0+.5;let pushed=0;
+        const mv=[];for(let f=f0-1;f<=f0+2;f++)for(let r=r0-1;r<=r0+2;r++){if(f<0||f>7||r<0||r>7)continue;const q=sqN(f,r);if(sq.includes(q)||!m[q]||m[q].type==='k')continue;
+          const inF=f>=f0&&f<=f0+1,inR=r>=r0&&r<=r0+1,tf=f+(inF?0:Math.sign(f-cf)),tr=r+(inR?0:Math.sign(r-cr));if(tf<0||tf>7||tr<0||tr>7)continue;const to=sqN(tf,tr);
+          if(m[to]||frag.includes(to)||mv.some(x=>x[1]===to)||(m[q].type==='p'&&(to[1]==='1'||to[1]==='8')))continue;mv.push([q,to])}
+        const push=list=>{const n={...m};list.forEach(([a,b])=>{n[b]=n[a];delete n[a]});return valid(n,X.turn,X.fen)?n:null};
+        const all=mv.length?push(mv):null;if(all){mv.forEach(([a,b])=>ch.push({t:'move',from:a,to:b,p:m[a]}));m=all;pushed=mv.length}
+        else for(const x of shuffleA(mv)){const n=push([x]);if(n){ch.push({t:'move',from:x[0],to:x[1],p:m[x[0]]});m=n;pushed++}}
+        if(!ch.length)continue;const fen=valid(m,X.turn,X.fen);if(!fen)continue;
+        const parts=[hit.length?`знищив ${hit.map(q=>PACC[m0[q].type]).join(', ')}`:'',frag.length?`уламки спалили ${PACC[m0[frag[0]].type]} на ${frag.join(' і ')}`:'',pushed?`хвиля відкинула фігур: ${pushed}`:''].filter(Boolean);
+        return{fen,ch,block:sq,note:`Метеорит упав на ${sq[0]}–${sq[3]}: ${parts.join('; ')}.`};
       }
+      return null}},
+  drop:{i:'🪂',n:'Пішак з неба',rar:'c',omen:'🪂 Високо в небі зʼявилася цятка…',
+    d:'На випадкову вільну клітинку спускається пішак випадкового кольору. Майже ніколи не приземляється за крок до перетворення.',
+    apply(m0,X){
+      const W=[0,4,5,5,3,.7,.06];   /* by rows from its own side: 2nd … 7th */
+      for(let tr=0;tr<40;tr++){const c=Math.random()<.5?'w':'b';const es=empties(m0,1,6).map(q=>({q,w:W[c==='w'?+q[1]-1:8-q[1]]}));if(!es.length)return null;
+        let x=Math.random()*es.reduce((a,e)=>a+e.w,0),to=es[0].q;for(const e of es){x-=e.w;if(x<=0){to=e.q;break}}
+        const p={type:'p',color:c},m={...m0,[to]:p},fen=valid(m,X.turn,X.fen);
+        if(fen)return{fen,ch:[{t:'add',sq:to,p}],note:`З неба спустився ${c==='w'?'білий':'чорний'} пішак на ${to}.`}}
       return null}},
 };
 /* live events (real time, ~10 s, while you keep playing) come from storm-live.js */
@@ -524,14 +542,6 @@ const FX={
     const o=addPieceDrop(c.sq,c.p);o.lift=6;SFX.ufo();await tween(1400,e=>{o.lift=6*(1-e);o.alpha=Math.min(1,e*2);o.spin=(1-e)*10},easeO);o.own=false;
     await tween(400,e=>{bm.material.opacity=.45*(1-e)});tween(1400,e=>{u.position.y=7.5+e*30},k=>k*k);await wait(400);
   },
-  async rainbow(X){
-    const T=W3.T;W3.rainSpeed=0;W3.rain.visible=false;SFX.chime();
-    await camTo('window',900);const cols=[0xff3b30,0xff9500,0xffcc00,0x34c759,0x30b0ff,0x5856d6];const arcs=[];
-    cols.forEach((c,i)=>{const m=new T.Mesh(new T.TorusGeometry(40-i*1.1,.55,6,80,Math.PI),new T.MeshBasicMaterial({color:c,transparent:true,opacity:0,depthWrite:false}));m.position.set(0,-5,-110);W3.scene.add(m);arcs.push(m)});
-    W3.cleanup.push(()=>{arcs.forEach(m=>W3.scene.remove(m));W3.rain.visible=true});
-    await tween(1800,e=>{arcs.forEach(m=>m.material.opacity=e*.7);W3.skyTint.setRGB(lerp(1,2.2,e),lerp(1,2.3,e),lerp(1,2.6,e))});
-    await camTo('board',900);await applyChanges(X.res,'hop');SFX.chime();
-  },
   async meteor(X){
     const T=W3.T;await camTo('window',900);
     await tween(1200,e=>W3.skyTint.setRGB(lerp(1,2.4,e),lerp(1,.8,e),lerp(1,.7,e)));
@@ -578,7 +588,7 @@ async function play3D(evk,X){
   const generic=async()=>{await camTo('window',900);if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else SFX.wind(2.5);await wait(1400);await camTo('board',900)};
   await ((X.res.miss&&needCh.includes(evk))||!FX[evk]?generic:FX[evk])(X);
   /* generic consequences for events whose FX did not move the pieces themselves */
-  if(X.res&&!['crow','quake','ufo','ufoBack','rainbow','meteor'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
+  if(X.res&&!['crow','quake','ufo','ufoBack','meteor'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
   if(evk==='tornado'){await tween(700,e=>{W3.shake=.25*(1-e)})}
   if(X.res&&X.res.miss){await wait(400)}
   await wait(700);
@@ -609,7 +619,7 @@ async function play3D(evk,X){
 async function play2D(evk,X){
   const u=ui3();u.style.display='block';u.classList.add('on');caption(X.cap||EVENTS[evk]);
   const b=document.querySelector('#board');b.classList.add('wxShake');
-  if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='tornado')SFX.wind(3);else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else if(evk==='quake')SFX.rumble();else if(evk==='rainbow')SFX.chime();else if(evk==='frost')SFX.freeze();
+  if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='tornado')SFX.wind(3);else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else if(evk==='quake')SFX.rumble();else if(evk==='frost')SFX.freeze();
   await sleep(X.speed>1?900:2200);b.classList.remove('wxShake');u.classList.remove('capOn','on');u.style.display='none';
 }
 
@@ -630,8 +640,8 @@ async function playMini(k,X){
   /* name + what is happening, readable for the whole animation */
   /* no words on the board: the coach panel explains what happened right after */
   /* cinematic intro: dark edges, a slanted title band, and particles that set the mood */
-  {const K={lay,A,el,sz,W:br.width,B};const EVC={tornado:'#90A4AE',lightning:'#FFD54F',crow:'#546E7A',quake:'#A1887F',frost:'#81D4FA',ufo:'#69F0AE',ufoBack:'#69F0AE',rainbow:'#F48FB1',meteor:'#FF7043'};
-   const AMB={tornado:'leaves',lightning:'rain',crow:'feathers',quake:'dust',frost:'snow',ufo:'stars',ufoBack:'stars',rainbow:'sparkle',meteor:'embers'};
+  {const K={lay,A,el,sz,W:br.width,B};const EVC={tornado:'#90A4AE',lightning:'#FFD54F',crow:'#546E7A',quake:'#A1887F',frost:'#81D4FA',ufo:'#69F0AE',ufoBack:'#69F0AE',meteor:'#FF7043'};
+   const AMB={tornado:'leaves',lightning:'rain',crow:'feathers',quake:'dust',frost:'snow',ufo:'stars',ufoBack:'stars',meteor:'embers'};
    fxVignette(K,1700,.75);
    fxBanner(K,{icon:ev.i,title:'',col:EVC[k]||'#90A4AE',dur:460});MUS.riser(.9);MUS.drum(.95,.7);
    if(AMB[k])fxAmbient(K,AMB[k],1500,100);
@@ -671,8 +681,6 @@ async function playMini(k,X){
     const ufo=emo('🛸',sz*1.1,q.x-sz*.05,-sz*1.5);A(ufo,[{transform:'translateY(0)'},{transform:`translateY(${q.y-sz*.2+sz*1.5}px)`,offset:.35},{transform:`translateY(${q.y-sz*.2+sz*1.5}px)`,offset:.75},{transform:`translateY(${-sz}px)`}],{duration:1150});
     const beam=el('wxFx','',`left:${q.x+sz*.1}px;top:${sz*.0}px;width:${sz*.8}px;height:${q.y+sz}px;background:linear-gradient(180deg,rgba(143,246,208,0),rgba(143,246,208,.55));clip-path:polygon(35% 0,65% 0,100% 100%,0 100%)`);
     A(beam,[{opacity:0},{opacity:0,offset:.3},{opacity:1,offset:.4},{opacity:1,offset:.75},{opacity:0}],{duration:1150});pieces(420,520)}
-  else if(k==='rainbow'){SFX.chime();const r=el('wxFx','',`left:-10%;right:-10%;top:15%;height:${W*.9}px;border-radius:50% 50% 0 0;background:radial-gradient(circle at 50% 100%,transparent 52%,rgba(255,59,48,.55) 53%,rgba(255,149,0,.55) 57%,rgba(255,204,0,.55) 61%,rgba(52,199,89,.55) 65%,rgba(48,176,255,.55) 69%,rgba(88,86,214,.55) 73%,transparent 74%)`);
-    A(r,[{opacity:0,transform:'translateY(10%)'},{opacity:1,transform:'translateY(0)',offset:.4},{opacity:0}],{duration:1100});pieces(350,500)}
   else if(k==='meteor'){const blk=(res.block||['d4','e4','d5','e5']).map(pos);const cx=blk.reduce((a,b)=>a+b.x,0)/4+sz/2,cy=blk.reduce((a,b)=>a+b.y,0)/4+sz/2;
     noise(.6,{type:'bandpass',f:300,f2:1500,g:.4,att:.4});const m=emo('☄️',sz*1.4,-sz*2,-sz*2);A(m,[{transform:'translate(0,0) rotate(0)'},{transform:`translate(${cx+sz*1.3}px,${cy+sz*1.3}px) rotate(20deg)`}],{duration:420,easing:'ease-in'});
     setTimeout(()=>{SFX.boom();m.style.display='none'},420*MT);flash('#ffb347',.9,450,420);shake(sz*.5,500,420);
@@ -1024,7 +1032,7 @@ function StormRun(opt){
     const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP,train:extra.train||st.train,depSq:extra.depSq};
     let res;
     res=ev.apply(map0,X);
-    if(!res)res={fen,ch:[],miss:true,note:`${ev.n} пройшов${k==='crow'||k==='rainbow'?'ла':''} повз: на дошці нічого не змінилося.`};
+    if(!res)res={fen,ch:[],miss:true,note:`${ev.n} пройшов${k==='crow'?'ла':''} повз: на дошці нічого не змінилося.`};
     if(NETM)netSend({t:'ev',k,res});
     await showEvent(k,res);
   }
