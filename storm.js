@@ -39,9 +39,21 @@ function valid(m,turn,oldFen){
 const nonKings=(m,c)=>Object.keys(m).filter(s=>m[s].type!=='k'&&(!c||m[s].color===c));
 const empties=(m,rmin,rmax)=>{const a=[];for(let r=rmin;r<=rmax;r++)for(let f=0;f<8;f++){const s=sqN(f,r);if(!m[s])a.push(s)}return a};
 
+/* the machine decides: 65% destroyed, 17.5% better, 17.5% two of them */
+function depResolve(m0,X,sq){
+  const p=m0[sq];if(!p||p.type==='k')return null;
+  const UP={p:['n','b'],n:['r'],b:['r'],r:['q']},r=Math.random(),who=p.color==='w'?'Білі':'Чорні',ok=t=>valid(t,X.turn,X.fen);let ch=[],o=null,m=m0;
+  const lose=()=>{const t={...m0};delete t[sq];if(!ok(t))return null;m=t;ch=[{t:'kill',sq,p}];return{sq,p,out:'lose',txt:`${who} програли ${PACC[p.type]} на ${sq}.`}};
+  const up=()=>{for(const ty of shuffleA(UP[p.type]||[])){const np={type:ty,color:p.color},t={...m0,[sq]:np};if(!ok(t))continue;m=t;ch=[{t:'kill',sq,p},{t:'add',sq,p:np}];return{sq,p,np,out:'up',txt:`${who} виграли: ${PNAME[p.type]} ${p.type==='r'?'перетворилася':'перетворився'} на ${PACC[ty]}!`}}return null};
+  const two=()=>{const[f,rk]=fr(sq),d=q=>{const[x,y]=fr(q);return Math.max(Math.abs(x-f),Math.abs(y-rk))};
+    for(const q of empties(m0,p.type==='p'?1:0,p.type==='p'?6:7).sort((a,b)=>d(a)-d(b)).slice(0,24)){const t={...m0,[q]:{...p}};if(!ok(t))continue;m=t;ch=[{t:'add',sq:q,p:{...p}}];return{sq,p,sq2:q,out:'two',txt:`${who} виграли: ${p.type==='r'?'ще одна':'ще один'} ${PNAME[p.type]} на ${q}!`}}return null};
+  o=r<.65?lose():r<.825?up()||two():two()||up();
+  if(!o)o={sq,p,out:'back',txt:`${who}: автомат завис і повернув фігуру.`};
+  return{fen:valid(m,X.turn,X.fen)||X.fen,ch,dep:[o],note:'Деп. '+o.txt}}
+
 /* ---------- the events ---------- */
 const RING=(()=>{const a=[];for(let f=0;f<8;f++)a.push(sqN(f,7));for(let r=6;r>=0;r--)a.push(sqN(7,r));for(let f=6;f>=0;f--)a.push(sqN(f,0));for(let r=1;r<7;r++)a.push(sqN(0,r));return a})();
-const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.4,col:'#749BBF'},l:{n:'легендарна',w:.55,col:'#F7C631'}};
+const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.4,col:'#749BBF'},e:{n:'епічна',w:.9,col:'#B388FF'},l:{n:'легендарна',w:.55,col:'#F7C631'}};
 
 const EVENTS={
   tornado:{i:'🌪',n:'Торнадо',rar:'l',omen:'🍃 Вітер завиває, фіранки здуваються…',
@@ -124,6 +136,41 @@ const EVENTS={
       }
       const fen=ch.length&&valid(m,X.turn,X.fen);
       return fen?{fen,ch,note:'Веселка: '+ch.map(c=>`${c.p.color==='w'?'білий':'чорний'} пішак ${c.from}→${c.to}`).join(', ')+'.'}:null}},
+  train:{i:'🚂',n:'Поїзд',rar:'e',omen:'🛤 Рейки тихо дзвенять…',
+    d:'Через одну вертикаль прокладають рейки. Через 3 ходи нею пролетить поїзд і збʼє всіх, хто там лишився. Королів тільки відкидає вбік.',
+    apply(m0,X){
+      const V={p:1,n:3,b:3,r:5,q:9};let best=null;
+      for(let f=0;f<8;f++){let w=0,b=0;for(let r=0;r<8;r++){const p=m0[sqN(f,r)];if(p&&p.type!=='k'){if(p.color==='w')w+=V[p.type];else b+=V[p.type]}}
+        if(!w&&!b)continue;const sc=Math.abs(w-b)-.15*(w+b)+Math.random()*1.5;if(!best||sc<best.sc)best={f,sc}}
+      if(!best)return null;
+      return{fen:X.fen,ch:[],train:{f:best.f,dir:Math.random()<.5?1:-1},note:`Через вертикаль ${FILES[best.f]} проклали рейки. Поїзд промчить через 3 ходи: забирай звідти фігури!`}}},
+  trainGo:{i:'🚂',n:'Поїзд їде',rar:'e',hidden:true,omen:'',d:'',
+    apply(m0,X){
+      const T=X.train||{f:3,dir:1},sqs=[];for(let r=0;r<8;r++)if(m0[sqN(T.f,r)])sqs.push(sqN(T.f,r));
+      const kings=sqs.filter(q=>m0[q].type==='k'),men=sqs.filter(q=>m0[q].type!=='k');
+      const opts=kings.map(k=>{const[f,r]=fr(k);return shuffleA([f-1,f+1].filter(x=>x>=0&&x<8).map(x=>sqN(x,r)).filter(q=>!m0[q])).concat([k])});
+      let combos=[[]];for(const o of opts)combos=combos.flatMap(a=>o.map(x=>[...a,x]));
+      let m=null,kt=null,killed=men;
+      for(const cb of combos){const t={...m0};sqs.forEach(q=>delete t[q]);kings.forEach((k,i)=>t[cb[i]]=m0[k]);if(Object.keys(t).length&&valid(t,X.turn,X.fen)){m=t;kt=cb;break}}
+      if(!m){ /* somebody's king would be left in check: those pieces manage to jump up */
+        m={...m0};killed=[];kt=kings;for(const q of shuffleA(men)){const t={...m};delete t[q];if(valid(t,X.turn,X.fen)){m=t;killed.push(q)}}}
+      const ch=killed.map(q=>({t:'kill',sq:q,p:m0[q],how:'fly'}));kings.forEach((k,i)=>{if(kt[i]!==k)ch.push({t:'move',from:k,to:kt[i],p:m0[k]})});
+      const jump=[...men.filter(q=>!killed.includes(q)),...kings.filter((k,i)=>kt[i]===k)].map(q=>({sq:q,p:m0[q]}));
+      const W=killed.map(q=>`${m0[q].color==='w'?'білий':'чорний'} ${PNAME[m0[q].type]}`).join(', ').replace(/(біл|чорн)ий тура/g,'$1а тура');
+      return{fen:valid(m,X.turn,X.fen)||X.fen,ch,jump,trainGo:T,note:killed.length?`Поїзд промчав вертикаллю ${FILES[T.f]} і збив: ${W}.`:`Поїзд промчав вертикаллю ${FILES[T.f]}, але нікого не збив.`}}},
+  portal:{i:'🌀',n:'Портали',rar:'r',omen:'🌀 Повітря над дошкою дивно тремтить…',
+    d:'На 8 ходів відкриваються дві пари порталів: сині й оранжеві. Фігура, що стала в портал, виходить з другого того самого кольору (якщо там вільно). Король крізь портал не ходить.',
+    apply(m0,X){
+      const free=empties(m0,2,3);let best=null;
+      for(const a of shuffleA(free)){const[f,r]=fr(a),b=sqN(7-f,7-r);if(!m0[b]){best=best||[];if(best.length<2&&!best.some(x=>Math.abs(fr(x[0])[0]-f)<2))best.push([a,b])}}
+      if(!best||best.length<2)return null;
+      return{fen:X.fen,ch:[],portals:best,note:`Портали: сині ${best[0].join(' ↔ ')}, оранжеві ${best[1].join(' ↔ ')}. Працюють 8 ходів.`}}},
+  dep:{i:'🎰',n:'Деп',rar:'e',omen:'🪙 Десь дзвенять монети…',
+    d:'На 12 ходів одна клітинка стає автоматом. Фігура, що стане на неї, крутить барабани: 65% її знищено, 35% вона стає кращою або їх стає дві. Після одного спіну автомат зникає. Король не грає.',
+    apply(m0,X){
+      const a=shuffleA(empties(m0,3,4));const sq=a.find(q=>'cdef'.includes(q[0]))||a[0];if(!sq)return null;
+      return{fen:X.fen,ch:[],depSq:sq,note:`Автомат стоїть на ${sq}. Хто стане на цю клітинку, той крутить! Один спін на всіх, інакше зникне через 12 ходів.`}}},
+  depSpin:{i:'🎰',n:'Деп',rar:'e',hidden:true,omen:'',d:'',apply(m0,X){return depResolve(m0,X,X.depSq)}},
   meteor:{i:'☄',n:'Метеорит',rar:'l',omen:'🔴 Небо червоніє…',
     d:'Падає в центр дошки: знищує все в квадраті 2×2, крім королів.',
     apply(m0,X){
@@ -686,6 +733,11 @@ const CSS=`
 #stormUi.mini .skip,#stormUi.mini .cd{display:none}
 #stormUi .skip{position:absolute;right:16px;bottom:calc(9vh + 14px);pointer-events:auto;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer}
 #stormUi .bo{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .15s}
+.sq .wxRail{position:absolute;inset:0;z-index:1;pointer-events:none}.sq .wxRail svg{width:100%;height:100%;display:block}
+.sq .wxRail.hot{animation:wxRailHot .5s ease-in-out infinite alternate}@keyframes wxRailHot{from{background:rgba(255,23,68,.12)}to{background:rgba(255,23,68,.5)}}
+.sq .wxPort{position:absolute;inset:5%;z-index:1;border-radius:50%;pointer-events:none;animation:wxPortS 2.6s linear infinite;box-shadow:0 0 12px 3px var(--pc),inset 0 0 14px #000;background:radial-gradient(circle,#05030c 22%,transparent 48%),conic-gradient(from 0deg,var(--pc),#fff 8%,var(--pc) 22%,var(--pd) 40%,var(--pc) 52%,#fff 60%,var(--pc) 74%,var(--pd) 90%,var(--pc))}
+.sq .wxPort.p0{--pc:#29b6f6;--pd:#01377d}.sq .wxPort.p1{--pc:#ff9100;--pd:#7a2c00}@keyframes wxPortS{to{transform:rotate(360deg)}}
+.sq .wxDep{position:absolute;inset:0;z-index:1;pointer-events:none;animation:wxDepP .9s ease-in-out infinite alternate}.sq .wxDep svg{width:100%;height:100%;display:block}@keyframes wxDepP{from{box-shadow:inset 0 0 8px #ffd54f}to{box-shadow:inset 0 0 22px 3px #ff4081}}
 .sq .wxIce{position:absolute;inset:5%;z-index:4;border-radius:12%;background:linear-gradient(135deg,rgba(215,245,255,.62),rgba(120,190,235,.32));box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 0 10px rgba(160,220,255,.6);pointer-events:none}
 .sq .wxUfo{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,rgba(143,246,208,.0) 30%,rgba(143,246,208,.35) 70%)}
 #board.wxShake{animation:wxSh .12s linear 14}
@@ -709,6 +761,8 @@ const CSS=`
 .wxMini .wxLabD{font-weight:500;font-size:calc(var(--bs)/42);opacity:.9;margin-top:3px;line-height:1.3}
 .wxOmen{background:rgba(247,198,49,.12);border:1px dashed var(--gold);border-radius:6px;padding:8px 10px;font-size:14px;margin-bottom:8px}
 `;
+const DEP_SVG='<svg viewBox="0 0 100 100"><rect x="8" y="14" width="76" height="78" rx="10" fill="#8e24aa" stroke="#ffd54f" stroke-width="4"/><rect x="26" y="4" width="40" height="18" rx="6" fill="#2a0838" stroke="#ffd54f" stroke-width="3"/><text x="46" y="18" font-size="14" font-weight="900" font-family="Arial" text-anchor="middle" fill="#ffd54f">ДЕП</text><g fill="#fffdf5" stroke="#ffd54f" stroke-width="2"><rect x="15" y="34" width="19" height="30" rx="3"/><rect x="36.5" y="34" width="19" height="30" rx="3"/><rect x="58" y="34" width="19" height="30" rx="3"/></g><g font-size="17" font-weight="900" font-family="Arial" text-anchor="middle" fill="#d81b60"><text x="24.5" y="55">×2</text><text x="46" y="55">?</text><text x="67.5" y="55">×2</text></g><rect x="22" y="72" width="48" height="12" rx="4" fill="#1a0424" stroke="#ffd54f" stroke-width="2"/><path d="M84 56h7V34" fill="none" stroke="#cfd8dc" stroke-width="4"/><circle cx="91" cy="30" r="6" fill="#e53935"/></svg>';
+const RAIL_SVG='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+[12.5,37.5,62.5,87.5].map(y=>`<rect x="16" y="${y-5}" width="68" height="10" rx="1.5" fill="#5d4037" stroke="#2e1c14" stroke-width="1"/>`).join('')+'<rect x="27" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/><rect x="67" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/></svg>';
 let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)}
 
 const FC_EVERY=20;       /* the forecast changes every 10 moves (20 half-moves) */
@@ -787,7 +841,7 @@ function StormRun(opt){
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
-  const st={frozen:{},ufo:null,dead:null,hide:null};
+  const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
@@ -806,6 +860,9 @@ function StormRun(opt){
       /* the mated king stays lying on his square */
       if(st.dead===sq){const im=d.querySelector('img.pc');if(im){im.style.rotate='90deg';im.style.filter='grayscale(.9) brightness(.7)'}}
       if(st.frozen[sq])d.insertAdjacentHTML('beforeend','<span class="wxIce"></span>');
+      if(st.train&&sq[0]===FILES[st.train.f])d.insertAdjacentHTML('beforeend',`<span class="wxRail${st.train.at-ply<=2?' hot':''}">${RAIL_SVG}</span>`);
+      if(st.portals)st.portals.list.forEach((pr,k)=>{if(pr.includes(sq))d.insertAdjacentHTML('beforeend',`<span class="wxPort p${k}" style="animation-delay:-${Math.round(performance.now()%2600)}ms"></span>`)});
+      if(st.dep&&st.dep.sq===sq)d.insertAdjacentHTML('beforeend',`<span class="wxDep">${DEP_SVG}</span>`);
       /* pieces that castle or promote are drawn by moves.js meanwhile */
       if(st.hide&&st.hide.includes(sq)){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
   }
@@ -855,7 +912,7 @@ function StormRun(opt){
   function render(msg){
     if(RV)return;
     const turnTxt=over?'':opt.mode==='friend'?`Хід ${g.turn()==='w'?'білих':'чорних'}`:g.turn()===human?(waitHost?'Синхронізація…':'Твій хід'):NETM?'Хід друга…':'Бот думає…';
-    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
+    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
     const left=Math.max(0,nextAt-ply);
     $('#pb').innerHTML=`${msg?`<div id="coachBox"></div>`:''}
       ${upcoming&&!over?`<div class="wxOmen">${EVENTS[upcoming].omen}<div class="small mut" style="margin-top:3px">Щось насувається…</div></div>`:''}
@@ -904,7 +961,7 @@ function StormRun(opt){
   }
   async function afterMove(mv,noAnim){
     if(VW!=null)exitView();busy=true;
-    {const fenA=g.fen();g.undo();const fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion});const h={fenB,fenA,mv};H.push(h);if(showQ)liveRate(h)}
+    {const fenA=g.fen();g.undo();const fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion});const h={fenB,fenA,mv};H.push(h);if(showQ&&!portalExit(mv))liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
     ply++;
@@ -914,6 +971,9 @@ function StormRun(opt){
     if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
     board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);
     if(st.live)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
+    st.lastTo=mv.piece==='k'?null:mv.to;await teleport(mv,noAnim);if(!me.alive)return;
+    if(st.portals&&ply>=st.portals.until){st.portals=null;log.push({e:'🌀 Портали закрилися.'});board.skipAnim=true;board.render()}
+    if(st.dep&&ply>=st.dep.until&&st.lastTo!==st.dep.sq){st.dep=null;log.push({e:'🎰 Автомат зник.'});board.skipAnim=true;board.render()}
     await specialFx(mv,noAnim);
     if(checkOver()){sendReady();return}
     render();
@@ -924,25 +984,46 @@ function StormRun(opt){
     if(opt.mode==='bot'&&g.turn()!==human)botMove();
     else if(opt.mode==='friend'&&opt.autoFlip){board.flip=g.turn()==='b';board.render();names()}
   }
+  /* the free twin of the portal a move lands on (kings never pass) */
+  function portalExit(mv){
+    if(!st.portals||mv.piece==='k'||(mv.flags||'').includes('p'))return null;
+    for(const[a,b]of st.portals.list){const to=mv.to===a?b:mv.to===b?a:null;if(to)return g.get(to)?null:to}return null}
+  /* the position after a move and the jump through the portal, or null if it would be illegal */
+  function portalFen(fen,from,to){const t=new Chess(fen),m=mapOf(t);if(!m[from]||m[to])return null;m[to]=m[from];delete m[from];return valid(m,t.turn(),fen)}
+  async function teleport(mv,noAnim){
+    const to=portalExit(mv);if(!to)return;const fen=portalFen(g.fen(),mv.to,to);
+    if(!fen){log.push({e:'🌀 Портал не спрацював.'});return}
+    if(!noAnim)await sleep(330);if(!me.alive)return;
+    const p={type:mv.promotion||mv.piece,color:mv.color},col=st.portals.list[0].includes(to)?0:1;
+    const commit=()=>{if(g.fen()===fen||!me.alive)return;g=new Chess(fen);board.last=[mv.from,to];board.skipAnim=true;board.set(g);if(st.frozen[mv.to]){st.frozen[to]=st.frozen[mv.to];delete st.frozen[mv.to]}};
+    if(window.STORM_FX)try{await STORM_FX.play('tele',{res:{ch:[{t:'move',from:mv.to,to,p}],col},board,H:{noise,tone,SFX,ac},speed:1},commit)}catch(e){console.warn('fx',e)}
+    commit();st.lastTo=to;const note=`${PNAME[p.type][0].toUpperCase()+PNAME[p.type].slice(1)}: портал ${mv.to} → ${to}`;
+    log.push({e:'🌀 '+note,h:H.length});H.push({ev:'portal',i:'🌀',note,fen:g.fen()});if(g.in_check()&&!g.in_checkmate())snd&&snd('check')}
+
   /* a side whose only legal moves belong to frozen pieces gets them unfrozen */
   function unstick(){const ms=g.moves({verbose:true});if(ms.length&&ms.every(m=>st.frozen[m.from])){st.frozen={};board.render()}}
 
   async function weather(){
     if(NETM&&!HOST)return; /* the host decides the weather */
     if(!opt.gallery&&ply%FC_EVERY===0)setForecast(makeForecast(NETM,forecast));
+    /* a piece stepped on the machine */
+    if(st.dep&&st.lastTo===st.dep.sq&&g.get(st.dep.sq)){await runEvent('depSpin',{depSq:st.dep.sq});if(over||!me.alive)return}
     /* UFO brings its passenger back */
     if(st.ufo&&ply>=st.ufo.at){const p=st.ufo.p;st.ufo=null;await runEvent('ufoBack',{ufoP:p});if(over||!me.alive)return}
-    if(ply===nextAt-1&&!upcoming){upcoming=wpick(forecast);if(Math.random()<.04)upcoming='meteor';snd&&snd('click');render()}
+    if(st.train&&ply>=st.train.at){const t=st.train;await runEvent('trainGo',{train:t});if(over||!me.alive)return}
+    const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep));return wpick(a.length?a:forecast)};
+    if(ply===nextAt-1&&!upcoming){upcoming=pickEv();if(Math.random()<.04)upcoming='meteor';snd&&snd('click');render()}
     if(opt.gallery)return;
     if(st.live){if(ply>=nextAt)nextAt=ply+2;return}
-    if(ply>=nextAt){const k=upcoming||wpick(forecast);upcoming=null;nextAt=ply+gap();await runEvent(k,{})}
+    if(ply>=nextAt){const k=upcoming||pickEv();upcoming=null;nextAt=ply+gap();await runEvent(k,{})}
   }
   async function runEvent(k,extra){
     if(!me.alive)return;busy=true;const ev=EVENTS[k];
     if(ev.live){if(NETM||st.live)return;return startLive(k)}
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
-    const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP};
-    let res=ev.apply(map0,X);
+    const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP,train:extra.train||st.train,depSq:extra.depSq};
+    let res;
+    res=ev.apply(map0,X);
     if(!res)res={fen,ch:[],miss:true,note:`${ev.n} пройшов${k==='crow'||k==='rainbow'?'ла':''} повз: на дошці нічого не змінилося.`};
     if(NETM)netSend({t:'ev',k,res});
     await showEvent(k,res);
@@ -962,6 +1043,10 @@ function StormRun(opt){
       board.last=null;board.arrows=[];board.badge=null;
       if(res.freeze)res.freeze.forEach(s=>st.frozen[s]=4);
       if(res.ufo)st.ufo={p:res.ufo.p,at:ply+4};
+      if(res.train)st.train={...res.train,at:ply+6};if(res.trainGo)st.train=null;
+      if(k==='depSpin')st.dep=null; /* one spin only */
+      if(res.depSq)st.dep={sq:res.depSq,until:ply+24};
+      if(res.portals)st.portals={list:res.portals,until:ply+16};
       for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
       for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];
       board.skipAnim=true;board.render()};
@@ -970,7 +1055,7 @@ function StormRun(opt){
     if(!me.alive){$('#board').style.visibility='';return}
     apply();
     board.render();
-    if(k!=='ufoBack'){S.storm.seen[k]=(S.storm.seen[k]||0)+1;save()}
+    if(!ev.hidden){S.storm.seen[k]=(S.storm.seen[k]||0)+1;save()}
     log.push({e:`${ev.i} ${esc(res.note)}`,h:H.length});H.push({ev:k,i:ev.i,note:res.note,fen:g.fen()});
     render({h:`${ev.i} <b>${ev.n}</b><br>${esc(res.note)}`,k:res.miss?'':'warn'});
     if(checkOver())return;
@@ -1124,12 +1209,19 @@ function StormRun(opt){
     const t0=Date.now();let uci=null;
     const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);
     if(!ms.length){busy=false;return}
-    const sm=Object.keys(st.frozen).length?ms.map(mUci).join(' '):null;
+    /* the bot sees the rails and the portals */
+    const rail=st.train?FILES[st.train.f]:null,left=st.train?st.train.at-ply:99;
+    let calm=ms.filter(m=>!portalExit(m)&&!(rail&&left<=2&&m.to[0]===rail&&m.piece!=='k')&&!(st.dep&&m.to===st.dep.sq&&m.piece!=='p'&&m.piece!=='k'));if(!calm.length)calm=ms;
+    const flee=rail&&left<=4?calm.filter(m=>m.from[0]===rail&&m.to[0]!==rail&&m.piece!=='k'):[];
+    if(flee.length&&Math.random()<(left<=2?.8:.35))calm=flee;
+    const sm=calm.length<g.moves().length?calm.map(mUci).join(' '):null;
     const fenThink=g.fen();
     const dodge=st.threat&&st.threat.length?ms.filter(m=>st.threat.includes(m.from)):[];
     if(dodge.length&&Math.random()<.65)uci=mUci(rnd(dodge));
-    else if(Math.random()<L.rnd){const caps=ms.filter(m=>m.captured);uci=mUci(Math.random()<.5&&caps.length?rnd(caps):rnd(ms))}
-    else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm});uci=a.best}catch(e){}}
+    else if(Math.random()<L.rnd){const caps=calm.filter(m=>m.captured);uci=mUci(Math.random()<.5&&caps.length?rnd(caps):rnd(calm))}
+    else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm});uci=a.best;
+      /* is a jump through a portal better? */
+      if(st.portals&&calm!==flee){let top=a.cp+40;for(const m of ms.filter(portalExit).slice(0,6)){const t=new Chess(g.fen());t.move(m);const f=portalFen(t.fen(),m.to,portalExit(m));if(!f)continue;const tt=new Chess(f);let v;if(tt.in_checkmate())v=10000;else if(tt.game_over())v=0;else{const b=await botE.analyse(f,{depth:Math.min(9,L.depth||9),time:120});v=-b.cp}if(v>top){top=v;uci=mUci(m)}}}}catch(e){}}
     if(!uci||!ms.some(m=>mUci(m)===uci||mUci(m)===uci.slice(0,4)))uci=mUci(rnd(ms));
     const wt=550+Math.random()*450-(Date.now()-t0);if(wt>0)await sleep(wt);
     if(!me.alive||over)return;
@@ -1138,7 +1230,7 @@ function StormRun(opt){
     const mv=g.move(uciObj(uci));if(!mv){busy=false;if(g.turn()!==human&&!over)setTimeout(botMove,60);return}
     afterMove(mv);
   }
-  me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{ufoP:p||{type:'n',color:'w'}}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
+  me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{ufoP:p||{type:'n',color:'w'},depSq:k==='depSpin'?rnd(nonKings(mapOf(g))):null}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
   function stop(keepNet){me.alive=false;document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
     if(W3.on){W3.speed=20}
     if(NETM&&!keepNet){netSend({t:'bye'});netClose()}}
@@ -1231,10 +1323,10 @@ const CHKDEMO=[
   {n:'Перетворення в коня (зі взяттям)',fen:'2r5/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','c8','n'],img:'n'},
 ];
 function galleryPick(){
-  const list=[...POOL,'ufoBack'];
+  const list=[...POOL,'ufoBack','trainGo','depSpin'];
   modal(`<h2>🎬 Галерея анімацій</h2><div style="text-align:left;max-height:62vh;overflow:auto">
     <h4 style="margin:12px 0 6px">⚔️ Мат, рокіровка, перетворення</h4><div class="list">${CHKDEMO.map((d,i)=>`<div class="it" data-gx="${i}"><img src="${PIC('w',d.img)}" width="28"><span class="nm">${d.n}</span></div>`).join('')}</div>
-    <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='ufoBack'?' (повернення)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
+    <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='depSpin'?' (крутить)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
     <label class="small" style="display:flex;gap:6px;margin-top:10px;cursor:pointer;text-align:left"><input type="checkbox" id="galFull" ${GAL_FULL?'checked':''}> 🐢 Погода: повна повільна версія (у грі вона коротка, ~1 сек)</label>
     <button class="btn g" style="width:100%;margin-top:10px" onclick="closeModal()">Закрити</button>`);
   $('#galFull').onchange=e=>{GAL_FULL=e.target.checked};
@@ -1290,6 +1382,6 @@ function joinInvite(code,tries=0){
     if(document.readyState==='complete')go();else window.addEventListener('load',go);
   }
 }
-window.STORM_EVENTS=EVENTS; /* for debugging */
+window.STORM_DEP_SVG=DEP_SVG;window.STORM_EVENTS=EVENTS; /* for debugging */
 window.stormDebug={run:(k,p)=>CUR&&CUR._ev&&CUR._ev(k,p),W3};
 })();
