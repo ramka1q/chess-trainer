@@ -64,7 +64,7 @@ function putBack(A,from,p){const m=A.map();const order=[from,...ALL.filter(s=>s!
 
 return{
 /* 1 ─ the dinosaur hunts the nearest piece */
-dino:{i:'🦖',n:'Динозавр',rar:'r',live:true,omen:'🌿 Земля здригається від важких кроків…',
+dino:{i:'🦖',n:'Динозавр',rar:'e',live:true,omen:'🌿 Земля здригається від важких кроків…',
   d:'Динозавр зʼявляється якнайдалі від усіх фігур, цілу хвилину дуже повільно ходить по клітинках і йде до найближчої фігури. Не встиг відвести її — зʼїсть. Встиг — він піде до іншої. Короля не чіпає.',
   async run(A){
     const s0=A.sz();const W=()=>A.sz()*1.3;const d=mk(A.lay,`width:${W()}px;height:${W()*.8}px;z-index:6;filter:drop-shadow(0 5px 4px rgba(0,0,0,.55));transition:transform .2s`,DINO);
@@ -244,7 +244,7 @@ escape:{i:'🏃',n:'Втеча з дошки',rar:'c',live:true,omen:'🚪 Хт�
       const at=putBack(A,from,p);if(at){el.remove();snd.thud();A.log(`${cap(p)} ${fem(p)?'нагулялась і повернулась':'нагулявся і повернувся'} на ${at}.`);A.say(`Утікач повернувся на ${at}.`);return}
       await sleep(600)}}},
 /* 5 ─ FOURTH WALL: somebody else's mouse */
-cursor:{i:'🖱',n:'Чужа мишка',rar:'r',live:true,omen:'🖐 Мишка сама трохи посунулась…',
+cursor:{i:'🖱',n:'Чужа мишка',rar:'c',live:true,omen:'🖐 Мишка сама трохи посунулась…',
   d:'На екрані зʼявляється чужий курсор. Він клацає по сайту, а потім хапає фігуру і пересуває її на сусідню клітинку. Встигни натиснути на курсор, і він злякається.',
   async run(A){
     const W=innerWidth,Hh=innerHeight,cs=30;const cur=mk(A.page,`width:${cs}px;height:${cs}px;pointer-events:auto;cursor:pointer;z-index:3;filter:drop-shadow(1px 2px 2px rgba(0,0,0,.5))`,CURSOR);

@@ -55,7 +55,7 @@ function depResolve(m0,X,sq){
 const RING=(()=>{const a=[];for(let f=0;f<8;f++)a.push(sqN(f,7));for(let r=6;r>=0;r--)a.push(sqN(7,r));for(let f=6;f>=0;f--)a.push(sqN(f,0));for(let r=1;r<7;r++)a.push(sqN(0,r));return a})();
 /* the second ring, b2..g7 */
 const RING2=(()=>{const a=[];for(let f=1;f<7;f++)a.push(sqN(f,6));for(let r=5;r>=1;r--)a.push(sqN(6,r));for(let f=5;f>=1;f--)a.push(sqN(f,1));for(let r=2;r<6;r++)a.push(sqN(1,r));return a})();
-const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.4,col:'#749BBF'},e:{n:'епічна',w:.9,col:'#B388FF'},l:{n:'легендарна',w:.55,col:'#F7C631'}};
+const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.5,col:'#749BBF'},e:{n:'епічна',w:.7,col:'#B388FF'},l:{n:'легендарна',w:.3,col:'#F7C631'}};
 
 const EVENTS={
   tornado:{i:'🌪',n:'Торнадо',rar:'e',omen:'🍃 Вітер завиває, фіранки здуваються…',
@@ -70,7 +70,7 @@ const EVENTS={
       for(const[a,b]of tries){const m={...m0},ch=[];if(a)spin(m,RING,a,ch);if(b)spin(m,RING2,b,ch);const fen=ch.length&&valid(m,X.turn,X.fen);
         if(fen){const k=ch.filter(c=>c.t==='kill').length;return{fen,ch,note:`Торнадо розкрутило дошку: ${[a?`край на ${Math.abs(a)}`:'',b?`друге коло на ${Math.abs(b)}${a?' в інший бік':''}`:''].filter(Boolean).join(', ')}${k?`. Здуло пішаків: ${k}`:''}.`}}}
       return null}},
-  lightning:{i:'⚡',n:'Блискавка',rar:'c',omen:'⚡ Десь далеко гримить…',
+  lightning:{i:'⚡',n:'Блискавка',rar:'r',omen:'⚡ Десь далеко гримить…',
     d:'Б’є двічі: спалює по одній однаковій фігурі в кожного.',
     apply(m0,X){
       const W={p:6,n:2,b:2,r:1,q:.35};
@@ -1020,7 +1020,7 @@ function StormRun(opt){
     if(st.ufo&&ply>=st.ufo.at){const p=st.ufo.p;st.ufo=null;await runEvent('ufoBack',{ufoP:p});if(over||!me.alive)return}
     if(st.train&&ply>=st.train.at){const t=st.train;await runEvent('trainGo',{train:t});if(over||!me.alive)return}
     const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep));return wpick(a.length?a:forecast)};
-    if(ply===nextAt-1&&!upcoming){upcoming=pickEv();if(Math.random()<.04)upcoming='meteor';snd&&snd('click');render()}
+    if(ply===nextAt-1&&!upcoming){upcoming=pickEv();snd&&snd('click');render()}
     if(opt.gallery)return;
     if(st.live){if(ply>=nextAt)nextAt=ply+2;return}
     if(ply>=nextAt){const k=upcoming||pickEv();upcoming=null;nextAt=ply+gap();await runEvent(k,{})}

@@ -274,9 +274,9 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.9.1" defer></script>
+<script src="storm-live.js?v=2.10.2" defer></script>
 <script src="storm-fx.js?v=2.10.0" defer></script>
-<script src="storm.js?v=2.10.1" defer></script>
+<script src="storm.js?v=2.10.2" defer></script>
 <script src="mate.js?v=2.7.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.10.0" defer></script>
@@ -885,7 +885,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.10.1';
+const APP_VERSION='2.10.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3475,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.10.2':['🎲 Ребаланс рідкостей: чужа мишка звичайна, блискавка рідкісна, динозавр епічний. Епічні й легендарні події випадають рідше, а метеорит більше не підміняє інші'],
   '2.10.1':['🐦 Ворона знову звичайна'],
   '2.10.0':['🪂 Новий звичайний івент «Пішак з неба»','🌪 Торнадо сильніше: крутить край дошки на 2 клітинки й друге коло в інший бік','☄ Метеорит сильніший: ударна хвиля відкидає фігури, а два уламки спалюють ще по одній','🌋 Землетрус тепер рідкісний, веселку прибрано'],
   '2.9.1':['📱 Анімації на телефоні: чіткіша картинка, легші поїзд, деп і пожежа, а сторінка не прокручується посеред анімації','🦖 Динозавр ходить удвічі повільніше й зʼявляється якнайдалі від фігур','🌪 Торнадо тепер епічне'],
