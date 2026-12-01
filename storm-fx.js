@@ -247,18 +247,6 @@ async function play(k,X,commit){
       for(const h of hop){const t0=2,t1=2.7;if(t<t0)drawPiece(x,h.img,h.a.x,h.a.y,S(),{glow:t>1.5?'#ffd54f':null});else if(t<t1)arcPiece(h.img,h.a,h.b,t,t0,t1,S()*.55,0);else if(!committed)drawPiece(x,h.img,h.b.x,h.b.y,S())}
       if(t>2.75)doCommit();stepP(dt);drawP()}}}
 
-  else if(k==='watcher'){
-    const D=4.6;const mv=moves[0];const a=mv?C(mv.from):null,b=mv?C(mv.to):null;if(mv)hide(mv.from);
-    E={dur:D,frame(t,dt){let dark=0;
-      if(t<1){dark=[.0,.8,.1,.9,.2,.95][Math.floor(t*6)]||0;once('f1',()=>H.SFX.flick&&H.SFX.flick())}
-      else if(t<3.3)dark=.97;else if(t<3.8){dark=[.97,.3,.9,.1,0][Math.floor((t-3.3)*10)]||0;once('f2',()=>H.SFX.flick&&H.SFX.flick())}
-      if(mv&&t<1.9)drawPiece(x,im(mv.p),a.x,a.y,S());
-      if(t>1.9)doCommit();
-      x.fillStyle=`rgba(0,0,0,${dark})`;x.fillRect(0,0,innerWidth,innerHeight);
-      if(t>1.2&&t<3.3){const k=seg(t,1.2,3.1);const ex=lerp(innerWidth*.2,b0.left+b0.width/2,k),ey=lerp(innerHeight*.3,b0.top+b0.height*.45,k),s=lerp(14,sz0*.45,k);const blink=Math.sin(t*3)>.95?.1:1;
-        for(const dx of[-1,1]){x.save();x.shadowColor='#ff1744';x.shadowBlur=20;x.fillStyle='#fff6e0';x.beginPath();x.ellipse(ex+dx*s*1.3,ey,s,s*.6*blink,0,0,TAU);x.fill();x.fillStyle='#b71c1c';x.beginPath();x.arc(ex+dx*s*1.3+s*.15,ey,s*.35*blink,0,TAU);x.fill();x.restore()}
-        once('br',()=>H.noise(1.8,{type:'bandpass',f:300,q:1,g:.2,att:.8}))}}}}
-
   else if(k==='meteor'){
     const D=5;H.noise(1.9,{type:'bandpass',f:300,f2:2000,g:.4,att:1.5});
     const blk=(res.block||['d4','e4','d5','e5']).map(C);const tgt={x:blk.reduce((a,b)=>a+b.x,0)/blk.length,y:blk.reduce((a,b)=>a+b.y,0)/blk.length};

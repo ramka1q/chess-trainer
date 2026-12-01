@@ -44,7 +44,7 @@ const RING=(()=>{const a=[];for(let f=0;f<8;f++)a.push(sqN(f,7));for(let r=6;r>=
 const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.4,col:'#749BBF'},l:{n:'легендарна',w:.55,col:'#F7C631'}};
 
 const EVENTS={
-  tornado:{i:'🌪',n:'Торнадо',rar:'c',omen:'🍃 Вітер завиває, фіранки здуваються…',
+  tornado:{i:'🌪',n:'Торнадо',rar:'l',omen:'🍃 Вітер завиває, фіранки здуваються…',
     d:'Фігури на краю дошки зсуваються на 1 клітинку по колу. Пішаків, яких занесло на перший чи останній ряд, здуває.',
     apply(m0,X){
       for(const dir of shuffleA([1,-1])){
@@ -100,7 +100,7 @@ const EVENTS={
     apply(m0,X){
       const a=rnd(nonKings(m0,'w')),b=rnd(nonKings(m0,'b'));if(!a||!b)return null;
       return{fen:X.fen,ch:[],freeze:[a,b],note:`Замерзли: ${PNAME[m0[a].type]} на ${a} і ${PNAME[m0[b].type]} на ${b}.`}}},
-  ufo:{i:'🛸',n:'НЛО',rar:'r',omen:'📻 Радіо шипить дивними звуками…',
+  ufo:{i:'🛸',n:'НЛО',rar:'l',omen:'📻 Радіо шипить дивними звуками…',
     d:'Забирає фігуру. Через 2 ходи повертає її в інше місце… але вже іншого кольору.',
     apply(m0,X){
       for(let tr=0;tr<30;tr++){
@@ -109,7 +109,7 @@ const EVENTS={
         if(fen)return{fen,ch:[{t:'kill',sq:s,p:m0[s],how:'zap'}],ufo:{p:{type:m0[s].type,color:m0[s].color==='w'?'b':'w'}},note:`НЛО забрало ${m0[s].color==='w'?'білого':'чорного'} ${PACC[m0[s].type].replace('пішака','пішака')} з ${s}. Повернеться через 2 ходи…`};
       }
       return null}},
-  ufoBack:{i:'🛸',n:'НЛО повертається',rar:'r',hidden:true,omen:'',
+  ufoBack:{i:'🛸',n:'НЛО повертається',rar:'l',hidden:true,omen:'',
     d:'',
     apply(m0,X){
       const p=X.ufoP;
@@ -127,17 +127,6 @@ const EVENTS={
       }
       const fen=ch.length&&valid(m,X.turn,X.fen);
       return fen?{fen,ch,note:'Веселка: '+ch.map(c=>`${c.p.color==='w'?'білий':'чорний'} пішак ${c.from}→${c.to}`).join(', ')+'.'}:null}},
-  watcher:{i:'👁',n:'Хтось у вікні',rar:'r',omen:'💡 Лампа мерехтить…',
-    d:'Світло гасне. Коли вмикається, одна фігура вже стоїть не там. Знайди яку.',
-    apply(m0,X){
-      const c=X.human||rnd(['w','b']);
-      for(let tr=0;tr<40;tr++){
-        const s=rnd(nonKings(m0,c));if(!s)return null;const[f,r]=fr(s);
-        const opts=[];for(const[df,dr]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nf=f+df,nr=r+dr;if(nf<0||nf>7||nr<0||nr>7)continue;const t=sqN(nf,nr);if(!m0[t])opts.push(t)}
-        if(!opts.length)continue;const to=rnd(opts);const m={...m0};delete m[s];m[to]=m0[s];const fen=valid(m,X.turn,X.fen);
-        if(fen)return{fen,ch:[{t:'move',from:s,to,p:m0[s],how:'blink'}],secret:{from:s,to,p:m0[s]},note:`Поки світла не було, хтось пересунув ${c==='w'?'білу':'чорну'} фігуру. Яку?`};
-      }
-      return null}},
   meteor:{i:'☄',n:'Метеорит',rar:'l',omen:'🔴 Небо червоніє…',
     d:'Падає в центр дошки: знищує все в квадраті 2×2, крім королів.',
     apply(m0,X){
@@ -153,7 +142,8 @@ const EVENTS={
 if(window.STORM_LIVE_DEF)try{Object.assign(EVENTS,window.STORM_LIVE_DEF({sqN,fr,FILES,PNAME,PACC,noise,tone}))}catch(e){console.warn('live events',e)}
 const POOL=Object.keys(EVENTS).filter(k=>!EVENTS[k].hidden);
 function wpick(keys){const tot=keys.reduce((a,k)=>a+RAR[EVENTS[k].rar].w,0);let x=Math.random()*tot;for(const k of keys){x-=RAR[EVENTS[k].rar].w;if(x<=0)return k}return keys[keys.length-1]}
-function makeForecast(noLive){const out=[];let left=POOL.filter(k=>!(noLive&&EVENTS[k].live));while(out.length<4&&left.length){const k=wpick(left);out.push(k);left=left.filter(x=>x!==k)}return out}
+/* old = the previous forecast: a new one never repeats it */
+function makeForecast(noLive,old=[]){const out=[];let left=POOL.filter(k=>!(noLive&&EVENTS[k].live)&&!old.includes(k));while(out.length<4&&left.length){const k=wpick(left);out.push(k);left=left.filter(x=>x!==k)}return out}
 
 /* ---------- tiny synth for weather sounds ---------- */
 let AC=null;
@@ -650,22 +640,6 @@ const FX={
     await tween(1800,e=>{arcs.forEach(m=>m.material.opacity=e*.7);W3.skyTint.setRGB(lerp(1,2.2,e),lerp(1,2.3,e),lerp(1,2.6,e))});
     await camTo('board',900);await applyChanges(X.res,'hop');SFX.chime();
   },
-  async watcher(X){
-    const T=W3.T;await camTo('window',1100);
-    const fig=new T.Group();const mat=new T.MeshBasicMaterial({color:0x050507});
-    const body=new T.Mesh(new T.CylinderGeometry(1.1,1.4,7,14),mat);body.position.y=-1;fig.add(body);const head=new T.Mesh(new T.SphereGeometry(1,16,12),mat);head.position.y=3.3;fig.add(head);
-    const eyeM=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0});const e1=new T.Mesh(new T.SphereGeometry(.12,8,8),eyeM);e1.position.set(.35,3.4,.9);const e2=e1.clone();e2.position.x=-.35;fig.add(e1);fig.add(e2);
-    fig.position.set(1.5,1,-13);W3.scene.add(fig);W3.cleanup.push(()=>W3.scene.remove(fig));fig.visible=false;
-    for(let i=0;i<5;i++){W3.lamp.userData.on=i%2?1:.1;W3.lvl=i%2?1:.55;SFX.flick();await wait(120+Math.random()*120)}
-    W3.lamp.userData.on=.35;W3.lvl=.6;fig.visible=true;W3.rainSpeed=10;
-    await tween(1800,e=>{eyeM.opacity=e;fig.position.z=lerp(-13,-11,e)});await wait(700);
-    tone(55,1.5,{type:'sawtooth',g:.15});
-    const bo=ui3().querySelector('.bo');bo.style.opacity=1;await wait(900);
-    /* in the dark: the piece is moved */
-    const c=X.res.ch[0];const o=W3.pcs[c.from];if(o){const w=sqW(c.to);o.x=w.x;o.z=w.z;delete W3.pcs[c.from];W3.pcs[c.to]=o;o.sq=c.to}
-    fig.visible=false;W3.lamp.userData.on=1;W3.lvl=1;W3.rainSpeed=38;W3.C=cloneShot(shot('board'));
-    bo.style.opacity=0;SFX.flick();await wait(900);
-  },
   async meteor(X){
     const T=W3.T;await camTo('window',900);
     await tween(1200,e=>W3.skyTint.setRGB(lerp(1,2.4,e),lerp(1,.8,e),lerp(1,.7,e)));
@@ -708,12 +682,12 @@ async function play3D(evk,X){
   W3.speed=W3.base;
   await Promise.all([camTo('board',1500),tween(900,e=>setRoomAlpha(e)),(async()=>{await wait(350);await tween(900,e=>W3.stand=e,easeO)})()]);
   if(evk!=='qcap')caption(X.cap||EVENTS[evk]);
-  const needCh=['crow','ufo','ufoBack','watcher','meteor'];
+  const needCh=['crow','ufo','ufoBack','meteor'];
   const generic=async()=>{await camTo('window',900);if(evk==='lightning'||evk==='meteor')SFX.thunder();else if(evk==='crow')SFX.caw();else if(evk.startsWith('ufo'))SFX.ufo();else SFX.wind(2.5);await wait(1400);await camTo('board',900)};
   if(evk==='qcap')await qcapFX(X);else
   await ((X.res.miss&&needCh.includes(evk))||!FX[evk]?generic:FX[evk])(X);
   /* generic consequences for events whose FX did not move the pieces themselves */
-  if(X.res&&!['crow','quake','ufo','ufoBack','rainbow','watcher','meteor','qcap'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
+  if(X.res&&!['crow','quake','ufo','ufoBack','rainbow','meteor','qcap'].includes(evk))await applyChanges(X.res,evk==='tornado'?'fly':null);
   if(evk==='tornado'){await tween(700,e=>{W3.shake=.25*(1-e)})}
   if(X.res&&X.res.miss){await wait(400)}
   await wait(700);
@@ -765,9 +739,9 @@ async function playMini(k,X){
   /* name + what is happening, readable for the whole animation */
   /* no words on the board: the coach panel explains what happened right after */
   /* cinematic intro: dark edges, a slanted title band, and particles that set the mood */
-  {const K={lay,A,el,sz,W:br.width,B};const EVC={tornado:'#90A4AE',lightning:'#FFD54F',crow:'#546E7A',fog:'#B0BEC5',quake:'#A1887F',frost:'#81D4FA',ufo:'#69F0AE',ufoBack:'#69F0AE',rainbow:'#F48FB1',watcher:'#FF1744',meteor:'#FF7043'};
+  {const K={lay,A,el,sz,W:br.width,B};const EVC={tornado:'#90A4AE',lightning:'#FFD54F',crow:'#546E7A',fog:'#B0BEC5',quake:'#A1887F',frost:'#81D4FA',ufo:'#69F0AE',ufoBack:'#69F0AE',rainbow:'#F48FB1',meteor:'#FF7043'};
    const AMB={tornado:'leaves',lightning:'rain',crow:'feathers',fog:'mist',quake:'dust',frost:'snow',ufo:'stars',ufoBack:'stars',rainbow:'sparkle',meteor:'embers'};
-   fxVignette(K,1700,k==='watcher'?.95:.75,0,k==='watcher'?'40,0,0':'0,0,0');
+   fxVignette(K,1700,.75);
    fxBanner(K,{icon:ev.i,title:'',col:EVC[k]||'#90A4AE',dur:460});MUS.riser(.9);MUS.drum(.95,.7);
    if(AMB[k])fxAmbient(K,AMB[k],1500,100);
    }
@@ -810,10 +784,6 @@ async function playMini(k,X){
     A(beam,[{opacity:0},{opacity:0,offset:.3},{opacity:1,offset:.4},{opacity:1,offset:.75},{opacity:0}],{duration:1150});pieces(420,520)}
   else if(k==='rainbow'){SFX.chime();const r=el('wxFx','',`left:-10%;right:-10%;top:15%;height:${W*.9}px;border-radius:50% 50% 0 0;background:radial-gradient(circle at 50% 100%,transparent 52%,rgba(255,59,48,.55) 53%,rgba(255,149,0,.55) 57%,rgba(255,204,0,.55) 61%,rgba(52,199,89,.55) 65%,rgba(48,176,255,.55) 69%,rgba(88,86,214,.55) 73%,transparent 74%)`);
     A(r,[{opacity:0,transform:'translateY(10%)'},{opacity:1,transform:'translateY(0)',offset:.4},{opacity:0}],{duration:1100});pieces(350,500)}
-  else if(k==='watcher'){SFX.flick();const d=el('wxFx','',`inset:0;background:#000`);A(d,[{opacity:0},{opacity:.96,offset:.2},{opacity:.96,offset:.75},{opacity:0}],{duration:1150});
-    const eyes=emo('👁️👁️',sz*.8,mid-sz*.9,mid-sz*.5);A(eyes,[{opacity:0},{opacity:0,offset:.25},{opacity:1,offset:.4},{opacity:1,offset:.65},{opacity:0,offset:.75}],{duration:1150});
-    setTimeout(()=>{for(const c of res.ch){if(c.t!=='move')continue;const m=clone(c.from);if(!m)continue;const a=pos(c.from),b=pos(c.to);m.style.transform=`translate(${b.x-a.x}px,${b.y-a.y}px)`}},500*MT);
-    setTimeout(()=>SFX.flick(),850*MT)}
   else if(k==='meteor'){const blk=(res.block||['d4','e4','d5','e5']).map(pos);const cx=blk.reduce((a,b)=>a+b.x,0)/4+sz/2,cy=blk.reduce((a,b)=>a+b.y,0)/4+sz/2;
     noise(.6,{type:'bandpass',f:300,f2:1500,g:.4,att:.4});const m=emo('☄️',sz*1.4,-sz*2,-sz*2);A(m,[{transform:'translate(0,0) rotate(0)'},{transform:`translate(${cx+sz*1.3}px,${cy+sz*1.3}px) rotate(20deg)`}],{duration:420,easing:'ease-in'});
     setTimeout(()=>{SFX.boom();m.style.display='none'},420*MT);flash('#ffb347',.9,450,420);shake(sz*.5,500,420);
@@ -824,7 +794,7 @@ async function playMini(k,X){
 }
 
 
-/* ================= ANIME FX (checks, checkmate "Chess Expansion", weather intros) =================
+/* ================= ANIME FX (castling, promotion, weather intros) =================
    All drawn with DOM + Web Animations on top of the normal 2D board, so it runs on phones too. */
 function fxLayer(scale=1){
   const B=$('#board'),br=B.getBoundingClientRect(),sz=br.width/8,W=br.width;
@@ -843,11 +813,6 @@ function fxBanner(K,{icon='',img='',title,sub='',col='#ff4d6d',dur=1000,delay=0,
   const b=K.el('wxBan',`${img?`<img src="${img}" class="bimg">`:icon?`<span class="bi">${icon}</span>`:''}<div class="bt">${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</div>`,`top:${top}%;--bc:${col}`);
   K.A(b,[{transform:'translateX(-130%) skewY(-7deg)',opacity:0},{transform:'translateX(0) skewY(-7deg)',opacity:1,offset:.22},{transform:'translateX(4%) skewY(-7deg)',opacity:1,offset:.78},{transform:'translateX(130%) skewY(-7deg)',opacity:0}],{duration:dur,delay,easing:'cubic-bezier(.2,.8,.2,1)'});
   return b}
-function fxSpeedLines(K,cx,cy,col,dur,delay=0){
-  let ln='';for(let i=0;i<34;i++){const a=i/34*Math.PI*2+Math.random()*.1,r0=K.W*(.32+Math.random()*.12),r1=K.W*1.1;
-    ln+=`<line x1="${cx+Math.cos(a)*r0}" y1="${cy+Math.sin(a)*r0}" x2="${cx+Math.cos(a)*r1}" y2="${cy+Math.sin(a)*r1}" stroke="${i%3?'#fff':col}" stroke-width="${1+Math.random()*3}" opacity="${.35+Math.random()*.5}"/>`}
-  const v=K.el('wxFx',`<svg width="${K.W}" height="${K.W}">${ln}</svg>`,'left:0;top:0');
-  K.A(v,[{opacity:0,transform:'scale(1.15)'},{opacity:1,transform:'scale(1)',offset:.2},{opacity:1,offset:.7},{opacity:0,transform:'scale(.95)'}],{duration:dur,delay});return v}
 function fxBeam(K,a,b,col,w,dur,delay=0){
   const len=Math.hypot(b.x-a.x,b.y-a.y),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
   const v=K.el('wxFx','',`left:${a.x}px;top:${a.y-w/2}px;width:${len}px;height:${w}px;border-radius:${w}px;transform-origin:0 50%;transform:rotate(${ang}deg) scaleX(0);background:linear-gradient(90deg,${col}00,${col} 30%,#fff 60%,${col});box-shadow:0 0 ${w*1.5}px ${col},0 0 ${w*3}px ${col}`);
@@ -855,7 +820,6 @@ function fxBeam(K,a,b,col,w,dur,delay=0){
 function fxRing(K,c,col,size,dur,delay=0,bw=.12){const r=K.el('wxFx','',`left:${c.x-size/2}px;top:${c.y-size/2}px;width:${size}px;height:${size}px;border-radius:50%;border:${K.sz*bw}px solid ${col};box-shadow:0 0 ${K.sz*.4}px ${col}`);K.A(r,[{transform:'scale(.05)',opacity:1},{transform:'scale(1)',opacity:0}],{duration:dur,delay,easing:'ease-out'});return r}
 function fxFlash(K,col,op,dur,delay=0){const f=K.el('wxFx','',`inset:0;background:${col}`);K.A(f,[{opacity:0},{opacity:op,offset:.12},{opacity:0}],{duration:dur,delay});return f}
 function fxShake(K,amp,dur,delay=0){return K.A(K.B,[0,1,2,3,4,5,6,7,8,9].map(i=>({transform:i===9?'none':`translate(${(Math.random()-.5)*amp}px,${(Math.random()-.5)*amp}px) rotate(${(Math.random()-.5)*amp*.12}deg)`})),{duration:dur,delay,easing:'linear',fill:'none'})}
-function fxStamp(K,text,col,dur,delay=0,size=5.2){const t=K.el('wxStamp',esc(text),`--sc:${col};font-size:calc(var(--bs)/${size})`);K.A(t,[{transform:'translate(-50%,-50%) scale(3) rotate(-8deg)',opacity:0},{transform:'translate(-50%,-50%) scale(1) rotate(-8deg)',opacity:1,offset:.18},{transform:'translate(-50%,-50%) scale(1.06) rotate(-8deg)',opacity:1,offset:.8},{transform:'translate(-50%,-50%) scale(1.3) rotate(-8deg)',opacity:0}],{duration:dur,delay,easing:'cubic-bezier(.2,.9,.3,1.2)'});return t}
 function fxPiece(K,src,x,y,size,css=''){const i=document.createElement('img');i.src=src;i.className='wxMp';i.style.cssText=`left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;${css}`;K.lay.appendChild(i);return i}
 /* floating particles that set the mood (rain, snow, embers…) */
 function fxAmbient(K,kind,dur,delay=0){
@@ -911,173 +875,6 @@ async function playPromo(I){
   fxRing(K,c,GOLD,sz*3,800,1100);fxFlash(K,GOLD,.4,500,1100);fxAmbient(K,'sparkle',1600,900);
   await K.finish();
 }
-async function boardTo3D(kingSq){
-  const B=$('#board'),br=B.getBoundingClientRect(),sz=br.width/8;
-  const clip=document.createElement('div');clip.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;z-index:955;pointer-events:none';document.body.appendChild(clip);
-  const stage=document.createElement('div');stage.style.cssText=`position:absolute;left:${br.left}px;top:${br.top}px;width:${br.width}px;height:${br.height}px;perspective:${br.width*1.4}px;pointer-events:none`;clip.appendChild(stage);
-  const kc=(()=>{for(let i=0;i<64;i++)if(board.idxToSq(i)===kingSq){const r=board.sqs[i].getBoundingClientRect();return{x:r.left-br.left+sz/2,y:r.top-br.top+sz/2}}return{x:br.width/2,y:br.width/2}})();
-  /* copies of every square and piece, so the real board can hide underneath */
-  const tiles=[];for(let i=0;i<64;i++){const sqd=board.sqs[i],r=sqd.getBoundingClientRect(),cs=getComputedStyle(sqd);const t=document.createElement('div');
-    t.style.cssText=`position:absolute;left:${r.left-br.left}px;top:${r.top-br.top}px;width:${sz}px;height:${sz}px;background:${cs.backgroundColor} ${cs.backgroundImage};background-size:${cs.backgroundSize};background-position:${cs.backgroundPosition};transform-style:preserve-3d;backface-visibility:hidden`;
-    const im=sqd.querySelector('img.pc');if(im){const c=im.cloneNode();c.style.cssText='width:100%;height:100%';t.appendChild(c)}stage.appendChild(t);tiles.push({t,x:r.left-br.left+sz/2,y:r.top-br.top+sz/2})}
-  B.style.visibility='hidden';
-  MUS.riser(1.3);
-  const inv=document.createElement('div');inv.style.cssText='position:fixed;inset:0;z-index:956;background:#fff;mix-blend-mode:difference;opacity:0;pointer-events:none';document.body.appendChild(inv);
-  inv.animate([{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.25},{opacity:0,offset:.35},{opacity:0}],{duration:1500});
-  /* 1. tilt and rush toward the king */
-  stage.animate([{transform:'rotateX(0) scale(1)'},{transform:`rotateX(48deg) scale(1.05)`,offset:.45},{transform:`rotateX(58deg) translateZ(${br.width*.25}px) scale(1.25)`}],{duration:1200,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'});
-  await sleep(700);
-  /* 2. the tiles break away, the king's square last */
-  tiles.forEach(({t,x,y})=>{const dx=x-kc.x,dy=y-kc.y,d=Math.hypot(dx,dy)/sz;const ang=Math.atan2(dy,dx);
-    t.animate([{transform:'translate3d(0,0,0) rotate3d(1,1,0,0deg)',opacity:1},{transform:`translate3d(${Math.cos(ang)*br.width*(.6+Math.random()*.6)}px,${Math.sin(ang)*br.width*(.6+Math.random()*.6)}px,${200+Math.random()*700}px) rotate3d(${Math.random()},${Math.random()},${Math.random()},${300+Math.random()*500}deg)`,opacity:0}],{duration:900+Math.random()*300,delay:Math.max(0,(8-d))*25,easing:'cubic-bezier(.4,0,.8,.6)',fill:'forwards'})});
-  setTimeout(()=>{MUS.hit();noise(.9,{type:'highpass',f:2500,g:.3,att:.005})},250);
-  await sleep(900);
-  /* 3. white flash — the 3D scene starts inside it */
-  const wf=document.createElement('div');wf.style.cssText='position:fixed;inset:0;z-index:970;background:#fff;opacity:0;pointer-events:none';document.body.appendChild(wf);
-  await wf.animate([{opacity:0},{opacity:1}],{duration:220,fill:'forwards'}).finished.catch(()=>{});
-  /* the flash must not stay on top of the 3D scene (it made the whole screen white) */
-  setTimeout(()=>{wf.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).finished.catch(()=>{}).then(()=>wf.remove())},400);
-  return()=>{clip.remove();inv.remove();B.style.visibility='';wf.remove()};
-}
-/* how "special" is this checkmate? more unusual mates get the longer, wilder cinematic */
-function mateLevel(g,mv,king,checkers){
-  let sc=0;const dbl=checkers.length>1,disc=!checkers.some(c=>c.sq===mv.to);
-  if(dbl)sc+=2;if(disc)sc+=1;
-  const f=king.charCodeAt(0)-97,r=+king[1];let own=0,all=0;
-  for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<1||rr>8)continue;all++;const p=g.get(String.fromCharCode(97+ff)+rr);if(p&&p.color===g.turn())own++}
-  if(all&&own===all&&checkers.length===1&&checkers[0].type==='n')sc+=2;   /* smothered mate */
-  sc+={p:2,n:1.5,b:1,r:.5,q:0,k:2}[mv.piece]||0;
-  const mat=c=>g.board().flat().filter(x=>x&&x.color===c).reduce((a,x)=>a+({p:1,n:3,b:3,r:5,q:9,k:0}[x.type]),0);
-  if(mat(mv.color)<mat(g.turn()))sc+=1;
-  return sc>=3?3:sc>=1.5?2:1;
-}
-const CHECKFX={
-  p:{n:'Пішаковий удар',c:'#7CFC9A'},n:{n:'Стрибок вершника',c:'#FFB347'},b:{n:'Промінь єпископа',c:'#B388FF'},
-  r:{n:'Таран вежі',c:'#4FC3F7'},q:{n:'Гнів королеви',c:'#FF4D6D'},k:{n:'Королівський крок',c:'#FFD54F'}};
-/* I = {color, piece, from, to, king, checkers:[{sq,type}], disc, dbl, mate} */
-/* 8 kinds of check (6 pieces + discovered + double) × 5 variants = 40 different check animations.
-   Each variant combines its own intro, attack and impact; nothing is written on the board. */
-const CHK_PAL=['#7CFC9A','#FFB347','#B388FF','#4FC3F7','#FF4D6D','#FFD54F','#FF3B3B','#80DEEA','#F48FB1','#69F0AE','#FF9100','#EA80FC'];
-async function playCheck(I){
-  const K=fxLayer();const{A,sz,W,el}=K;
-  if(I.mate)return playExpansion(K,I);
-  const kc=K.center(I.king),main=I.checkers[0]||{sq:I.to,type:I.piece};
-  const kind=I.dbl?'dbl':I.disc?'disc':main.type;
-  const ti={p:0,n:1,b:2,r:3,q:4,k:5,disc:6,dbl:7}[kind]||0;
-  const v=I.variant!=null?I.variant%5:Math.floor(Math.random()*5);
-  const base=I.dbl?'#FF3B3B':I.disc?'#B388FF':(CHECKFX[main.type]||CHECKFX.q).c;
-  const col=v===0?base:CHK_PAL[(ti*3+v*5)%CHK_PAL.length];
-  const intro=v,attack=(v+ti)%5,impact=(v*2+ti)%5;
-  const atkSrc=PIC(I.color,main.type),kingSrc=PIC(I.color==='w'?'b':'w','k');
-  MUS.riser(.9);[()=>MUS.taiko(3,.16,.1),()=>MUS.arp([330,392,494,587],.1,.1,'square',.03),()=>{tone(80,1,{type:'sawtooth',f2:300,g:.08})},()=>MUS.taiko(5,.1,.05),()=>MUS.arp([880,1175,1568],.12,.2,'sine',.05)][(v+ti)%5]();
-  fxDim(K,2400,.5);fxVignette(K,2400,.85);
-  /* ---- intro (5 styles) ---- */
-  if(intro===0){fxSpeedLines(K,kc.x,kc.y,col,900,80);fxBanner(K,{img:atkSrc,title:'',col,dur:1050});if(I.dbl&&I.checkers[1])fxBanner(K,{img:PIC(I.color,I.checkers[1].type),title:'',col:'#FFD54F',dur:1050,delay:150,top:58})}
-  else if(intro===1){ /* versus screen: two panels slide in from the sides */
-    const L=el('wxFx',`<img src="${atkSrc}" style="height:80%;filter:drop-shadow(0 0 14px ${col})">`,`left:0;top:20%;width:50%;height:60%;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,${col}cc,${col}22);clip-path:polygon(0 0,100% 0,85% 100%,0 100%)`);
-    const Rr=el('wxFx',`<img src="${kingSrc}" style="height:70%;filter:drop-shadow(0 0 10px #000)">`,`right:0;top:20%;width:50%;height:60%;display:flex;align-items:center;justify-content:center;background:linear-gradient(270deg,#000c,#0003);clip-path:polygon(15% 0,100% 0,100% 100%,0 100%)`);
-    A(L,[{transform:'translateX(-100%)'},{transform:'translateX(0)',offset:.25},{transform:'translateX(0)',offset:.8},{transform:'translateX(-100%)'}],{duration:1050,easing:'cubic-bezier(.2,.8,.2,1)'});
-    A(Rr,[{transform:'translateX(100%)'},{transform:'translateX(0)',offset:.25},{transform:'translateX(0)',offset:.8},{transform:'translateX(100%)'}],{duration:1050,easing:'cubic-bezier(.2,.8,.2,1)'});
-    fxFlash(K,'#fff',.35,250,260)}
-  else if(intro===2){ /* zoom punch toward the king */
-    K.A(K.B,[{transform:'scale(1)',transformOrigin:`${kc.x}px ${kc.y}px`},{transform:'scale(1.32)',transformOrigin:`${kc.x}px ${kc.y}px`,offset:.35},{transform:'scale(1.32)',transformOrigin:`${kc.x}px ${kc.y}px`,offset:.7},{transform:'scale(1)',transformOrigin:`${kc.x}px ${kc.y}px`}],{duration:900,fill:'none',easing:'cubic-bezier(.3,1.3,.5,1)'});
-    fxSpeedLines(K,kc.x,kc.y,col,800,0)}
-  else if(intro===3){ /* negative freeze-frames */
-    K.A(K.B,[{filter:'none'},{filter:'invert(1) hue-rotate(180deg)',offset:.1},{filter:'none',offset:.2},{filter:'invert(1) hue-rotate(90deg)',offset:.35},{filter:'none',offset:.45},{filter:'invert(1) contrast(1.5)',offset:.6},{filter:'none'}],{duration:900,fill:'none',easing:'steps(1,end)'});
-    tone(1400,.08,{type:'square',g:.05});tone(1400,.08,{type:'square',g:.05,delay:.3})}
-  else{ /* a glint on the attacker */
-    const ac=K.center(main.sq);const g=el('wxFx',`<svg viewBox="-50 -50 100 100" width="${sz*2.2}" height="${sz*2.2}"><path d="M0 -48 L6 -6 L48 0 L6 6 L0 48 L-6 6 L-48 0 L-6 -6Z" fill="#fff"/></svg>`,`left:${ac.x-sz*1.1}px;top:${ac.y-sz*1.1}px;filter:drop-shadow(0 0 10px ${col})`);
-    A(g,[{transform:'scale(0) rotate(0)',opacity:0},{transform:'scale(1) rotate(45deg)',opacity:1,offset:.4},{transform:'scale(0) rotate(90deg)',opacity:0}],{duration:700,delay:200});
-    fxRing(K,ac,col,sz*2.5,600,250);tone(2400,.4,{type:'triangle',g:.05,delay:.2,f2:3200})}
-  /* ---- attack (5 styles) ---- */
-  const T0=950;
-  I.checkers.forEach((c,i)=>{const a=K.center(c.sq);const d=T0+i*160;
-    if(c.type==='n'){const corner=Math.abs(kc.x-a.x)>Math.abs(kc.y-a.y)?{x:kc.x,y:a.y}:{x:a.x,y:kc.y};
-      [a,corner,kc].forEach((p,j)=>{const g=fxPiece(K,PIC(I.color,'n'),p.x,p.y,sz*1.1,`filter:drop-shadow(0 0 10px ${col})`);A(g,[{opacity:0,transform:'scale(.6)'},{opacity:.8-j*.15,transform:'scale(1.15)',offset:.4},{opacity:0,transform:'scale(1.3)'}],{duration:520,delay:d+j*110})})}
-    if(attack===0){
-      if(c.type==='p'){[45,-45].forEach((ang,j)=>{const s2=el('wxFx','',`left:${kc.x-sz*.8}px;top:${kc.y-sz*.05}px;width:${sz*1.6}px;height:${sz*.1}px;border-radius:${sz}px;background:linear-gradient(90deg,transparent,#fff,${col},transparent);box-shadow:0 0 12px ${col}`);A(s2,[{transform:`rotate(${ang}deg) scaleX(0)`,opacity:1},{transform:`rotate(${ang}deg) scaleX(1.1)`,opacity:1,offset:.3},{transform:`rotate(${ang}deg) scaleX(1.1)`,opacity:0}],{duration:520,delay:d+j*140})})}
-      else{fxBeam(K,a,kc,col,sz*(c.type==='q'?.22:.16),700,d);if(c.type==='q'){fxBeam(K,{x:a.x+sz*.2,y:a.y-sz*.2},kc,'#FFD54F',sz*.06,700,d+60)}}}
-    else if(attack===1){ /* zigzag lightning */
-      const pts=[];const n=8;for(let k=0;k<=n;k++){const q=k/n;const nx=-(kc.y-a.y),ny=kc.x-a.x,L=Math.hypot(nx,ny)||1;const off=k&&k<n?(Math.random()-.5)*sz*.9:0;pts.push(`${a.x+(kc.x-a.x)*q+nx/L*off},${a.y+(kc.y-a.y)*q+ny/L*off}`)}
-      const z=el('wxFx',`<svg width="${W}" height="${W}"><polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${sz*.16}" stroke-linejoin="round" opacity=".7"/><polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${sz*.05}" stroke-linejoin="round"/></svg>`,`left:0;top:0;filter:drop-shadow(0 0 10px ${col})`);
-      A(z,[{opacity:0},{opacity:1,offset:.1},{opacity:.2,offset:.2},{opacity:1,offset:.3},{opacity:.3,offset:.45},{opacity:1,offset:.55},{opacity:0}],{duration:700,delay:d,easing:'steps(1,end)'});noise(.6,{type:'highpass',f:2000,g:.25,delay:d/1000})}
-    else if(attack===2){ /* spiral orbs */
-      for(let k=0;k<6;k++){const o=el('wxFx','',`left:${a.x-sz*.15}px;top:${a.y-sz*.15}px;width:${sz*.3}px;height:${sz*.3}px;border-radius:50%;background:radial-gradient(circle,#fff,${col});box-shadow:0 0 14px ${col}`);
-        const kf=[];for(let q=0;q<=10;q++){const f=q/10,sw=Math.sin(f*Math.PI*3+k)*sz*.6*(1-f);kf.push({transform:`translate(${(kc.x-a.x)*f+sw}px,${(kc.y-a.y)*f+Math.cos(f*Math.PI*3+k)*sz*.6*(1-f)}px)`,opacity:q===10?0:1})}
-        A(o,kf,{duration:650,delay:d+k*60,easing:'linear'})}}
-    else if(attack===3){ /* dash with afterimages */
-      for(let k=0;k<5;k++){const g=fxPiece(K,PIC(I.color,c.type),a.x,a.y,sz,`filter:drop-shadow(0 0 10px ${col});opacity:${1-k*.18}`);
-        A(g,[{transform:'translate(0,0)',opacity:0},{transform:'translate(0,0)',opacity:1-k*.18,offset:.05},{transform:`translate(${kc.x-a.x}px,${kc.y-a.y}px)`,opacity:1-k*.18,offset:.5},{transform:'translate(0,0)',opacity:0}],{duration:800,delay:d+k*45,easing:'cubic-bezier(.6,0,.4,1)'})}}
-    else{ /* converging lances */
-      for(let k=0;k<9;k++){const ang=Math.atan2(kc.y-a.y,kc.x-a.x)+(k-4)*.18;const st={x:kc.x-Math.cos(ang)*W*.7,y:kc.y-Math.sin(ang)*W*.7};fxBeam(K,st,kc,k%2?col:'#ffffff',sz*.05,600,d+k*40)}}
-  });
-  /* ---- impact (5 styles) ---- */
-  const hit=T0+(main.type==='n'?420:attack===3?420:320);
-  setTimeout(()=>{MUS.hit();tone(110,.5,{type:'sawtooth',f2:55,g:.12});MUS.arp(I.dbl?[523,659,784,1047,1319]:[392,523,659],.07,.15)},hit);
-  fxFlash(K,col,.2,380,hit);fxShake(K,sz*.25,420,hit);
-  const king=fxPiece(K,kingSrc,kc.x,kc.y,sz,`filter:drop-shadow(0 0 12px ${col})`);A(king,[{transform:'translate(0,0)',opacity:0},{transform:'translate(0,0)',opacity:1,offset:.01},{transform:`translate(${sz*.12}px,0) rotate(8deg)`,offset:.2},{transform:`translate(${-sz*.1}px,0) rotate(-6deg)`,offset:.4},{transform:'translate(0,0)',opacity:1,offset:.6},{opacity:0}],{duration:900,delay:hit});
-  if(impact===0){const st=el('wxFx',`<svg viewBox="-50 -50 100 100" width="${sz*2.4}" height="${sz*2.4}"><path d="${(()=>{let d='';for(let i=0;i<16;i++){const r=i%2?18:48,a=i/16*Math.PI*2;d+=(i?'L':'M')+(Math.cos(a)*r).toFixed(1)+' '+(Math.sin(a)*r).toFixed(1)}return d+'Z'})()}" fill="${col}" stroke="#fff" stroke-width="3"/></svg>`,`left:${kc.x-sz*1.2}px;top:${kc.y-sz*1.2}px;mix-blend-mode:screen`);
-    A(st,[{transform:'scale(0) rotate(0)',opacity:1},{transform:'scale(1) rotate(20deg)',opacity:.9,offset:.35},{transform:'scale(1.3) rotate(40deg)',opacity:0}],{duration:700,delay:hit,easing:'ease-out'})}
-  else if(impact===1){[0,120,240].forEach((dd,i)=>fxRing(K,kc,i===1?'#fff':col,sz*(2.4+i*1.2),650,hit+dd,.1-i*.025))}
-  else if(impact===2){ /* cracks spreading */
-    let ln='';for(let k=0;k<9;k++){let x=kc.x,y=kc.y,ang=k/9*Math.PI*2+Math.random()*.3;let d=`M${x} ${y}`;for(let j=0;j<5;j++){ang+=(Math.random()-.5)*.8;x+=Math.cos(ang)*sz*.35;y+=Math.sin(ang)*sz*.35;d+=` L${x.toFixed(1)} ${y.toFixed(1)}`}ln+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="2.5"/><path d="${d}" fill="none" stroke="${col}" stroke-width="6" opacity=".5"/>`}
-    const cr=el('wxFx',`<svg width="${W}" height="${W}">${ln}</svg>`,`left:0;top:0;filter:drop-shadow(0 0 6px ${col})`);
-    A(cr,[{clipPath:`circle(0px at ${kc.x}px ${kc.y}px)`,opacity:1},{clipPath:`circle(${sz*2.2}px at ${kc.x}px ${kc.y}px)`,opacity:1,offset:.3},{clipPath:`circle(${sz*2.2}px at ${kc.x}px ${kc.y}px)`,opacity:0}],{duration:900,delay:hit,easing:'ease-out'});noise(.4,{type:'highpass',f:3000,g:.3,delay:hit/1000})}
-  else if(impact===3){ /* petal storm */
-    for(let k=0;k<(LOW?10:20);k++){const ang=Math.random()*Math.PI*2,dist=sz*(1+Math.random()*2.2);const pe=el('wxFx','',`left:${kc.x}px;top:${kc.y}px;width:${sz*.22}px;height:${sz*.12}px;border-radius:50%;background:${k%3?col:'#F8BBD0'}`);
-      A(pe,[{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist+sz*.6}px) rotate(${(Math.random()-.5)*900}deg)`,opacity:0}],{duration:900+Math.random()*400,delay:hit,easing:'ease-out'})}}
-  else{ /* vortex implosion, then pop */
-    const vx=el('wxFx',`<svg viewBox="-50 -50 100 100" width="${sz*3}" height="${sz*3}"><path d="M0 0 ${(()=>{let d='';for(let i=0;i<60;i++){const a=i*.35,r=i*.75;d+=`L${(Math.cos(a)*r).toFixed(1)} ${(Math.sin(a)*r).toFixed(1)} `}return d})()}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/></svg>`,`left:${kc.x-sz*1.5}px;top:${kc.y-sz*1.5}px;filter:drop-shadow(0 0 8px ${col})`);
-    A(vx,[{transform:'scale(1.3) rotate(0)',opacity:0},{transform:'scale(1) rotate(-180deg)',opacity:1,offset:.3},{transform:'scale(.05) rotate(-540deg)',opacity:1,offset:.75},{transform:'scale(2) rotate(-600deg)',opacity:0}],{duration:900,delay:hit-250,easing:'ease-in'});
-    fxRing(K,kc,'#fff',sz*3,500,hit+430,.08)}
-  await K.finish();
-}
-/* checkmate: the board turns into a "domain" — a dark void with spinning rings — and the king is shattered */
-async function playExpansion(K,I){
-  /* An original two-force duel: the mating side's blue energy against the king's red energy.
-     They clash in the middle, sparks fly, the blue wave wins and the king shatters. No words: only light and sound. */
-  const{A,el,sz,W}=K;const kc=K.center(I.king),main=I.checkers[0]||{sq:I.to,type:I.piece};
-  const BLUE='#4FC3F7',RED='#FF1744',VIO='#B388FF';
-  MUS.choir([110,130.8,164.8],5.2,0,.03);MUS.riser(2.2,.2);
-  /* 1. the world goes dark around the board */
-  const dom=el('wxFx','',`inset:0;background:radial-gradient(circle at 50% 55%,#0b0420 0%,#05010d 60%,#000 100%)`);
-  A(dom,[{clipPath:`circle(0px at ${kc.x}px ${kc.y}px)`,opacity:1},{clipPath:`circle(${W*1.6}px at ${kc.x}px ${kc.y}px)`,opacity:1,offset:.12},{clipPath:`circle(${W*1.6}px at ${kc.x}px ${kc.y}px)`,opacity:1,offset:.92},{opacity:0}],{duration:6200,easing:'ease-in'});
-  /* starfield + slowly turning rings of chess symbols */
-  fxAmbient(K,'stars',5200,200);
-  const glyph='♔ ♕ ♖ ♗ ♘ ♙ ♚ ♛ ♜ ♝ ♞ ♟ ';
-  const ring=el('wxFx',`<svg viewBox="0 0 200 200" width="${W}" height="${W}"><defs><path id="exR1" d="M100,100 m-86,0 a86,86 0 1,1 172,0 a86,86 0 1,1 -172,0"/></defs><circle cx="100" cy="100" r="96" fill="none" stroke="${VIO}" stroke-width="1.2" opacity=".6"/><circle cx="100" cy="100" r="74" fill="none" stroke="${BLUE}" stroke-width=".7" stroke-dasharray="2 6" opacity=".7"/><text font-size="10" fill="#d1c4ff" letter-spacing="2" opacity=".75"><textPath href="#exR1">${glyph.repeat(4)}</textPath></text></svg>`,'left:0;top:0');
-  A(ring,[{transform:'scale(.3) rotate(0)',opacity:0},{transform:'scale(1) rotate(60deg)',opacity:1,offset:.2},{transform:'scale(1.02) rotate(260deg)',opacity:1,offset:.88},{transform:'scale(1.3) rotate(300deg)',opacity:0}],{duration:6000,delay:200,easing:'linear'});
-  /* 2. two champions with auras: attacker (left, blue) and king (right, red) */
-  const aura=(x,col,delay)=>{const o=el('wxFx','',`left:${x-sz*1.8}px;top:${W*.58-sz*1.8}px;width:${sz*3.6}px;height:${sz*3.6}px;border-radius:50%;background:radial-gradient(circle,${col}cc 0%,${col}55 35%,transparent 70%);mix-blend-mode:screen`);
-    A(o,[{transform:'scale(.2)',opacity:0},{transform:'scale(1)',opacity:1,offset:.2},{transform:'scale(1.15)',opacity:.85,offset:.5},{transform:'scale(1)',opacity:1,offset:.8},{transform:'scale(1.4)',opacity:0}],{duration:3600,delay});return o};
-  aura(W*.22,BLUE,700);aura(W*.78,RED,900);
-  const atk=fxPiece(K,PIC(I.color,main.type),W*.22,W*.58,sz*2.3,`filter:drop-shadow(0 0 16px ${BLUE}) drop-shadow(0 0 4px #fff)`);
-  A(atk,[{opacity:0,transform:'translateY(30%) scale(.7)'},{opacity:1,transform:'translateY(0) scale(1)',offset:.2},{transform:'translateY(-4%) scale(1.04)',offset:.6},{opacity:1,transform:'translateY(0) scale(1)',offset:.9},{opacity:0}],{duration:4000,delay:700});
-  const kg=fxPiece(K,PIC(I.color==='w'?'b':'w','k'),W*.78,W*.58,sz*2.2,`filter:drop-shadow(0 0 16px ${RED})`);
-  A(kg,[{opacity:0,transform:'translateY(30%) scale(.7)'},{opacity:1,transform:'translateY(0) scale(1)',offset:.2},{transform:'translateX(2%) rotate(3deg)',offset:.62},{transform:'translateX(-2%) rotate(-3deg)',offset:.7},{opacity:1,transform:'translateX(0)',offset:.78},{opacity:0,transform:'scale(1.25) rotate(14deg)',filter:'brightness(4)'}],{duration:4000,delay:900});
-  MUS.taiko(6,.22,1.0);
-  /* 3. clash: blue and red beams meet in the middle and push against each other */
-  const mid={x:W*.5,y:W*.58};
-  const beamL=fxBeam(K,{x:W*.27,y:W*.58},mid,BLUE,sz*.45,1700,1900);
-  const beamR=fxBeam(K,{x:W*.73,y:W*.58},mid,RED,sz*.45,1700,1900);
-  const clash=el('wxFx','',`left:${mid.x-sz*1.3}px;top:${mid.y-sz*1.3}px;width:${sz*2.6}px;height:${sz*2.6}px;border-radius:50%;background:radial-gradient(circle,#fff 0%,${VIO} 30%,transparent 70%);mix-blend-mode:screen`);
-  A(clash,[{transform:'scale(0)',opacity:0},{transform:'scale(.6)',opacity:1,offset:.15},{transform:'scale(1)',opacity:1,offset:.35},{transform:'scale(.7)',opacity:1,offset:.55},{transform:'scale(1.2)',opacity:1,offset:.8},{transform:'scale(1.6)',opacity:0}],{duration:1900,delay:2200});
-  for(let i=0;i<(LOW?10:22);i++){const a=Math.random()*Math.PI*2,d=sz*(1+Math.random()*2.5);const sp=el('wxFx','',`left:${mid.x}px;top:${mid.y}px;width:${3+Math.random()*4}px;height:${3+Math.random()*4}px;border-radius:50%;background:${i%2?BLUE:RED};box-shadow:0 0 8px ${i%2?BLUE:RED}`);
-    A(sp,[{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px)`,opacity:0}],{duration:600+Math.random()*500,delay:2300+Math.random()*1400,easing:'ease-out'})}
-  fxShake(K,sz*.15,1500,2300);
-  setTimeout(()=>{noise(1.7,{type:'bandpass',f:400,f2:1600,q:.8,g:.5,att:.2});tone(196,1.6,{type:'sawtooth',g:.05});tone(207.6,1.6,{type:'sawtooth',g:.05})},2300);
-  /* 4. the blue wave wins and sweeps over the king */
-  const wave=el('wxFx','',`left:${W*.2}px;top:${W*.58-sz*.9}px;width:${W*.7}px;height:${sz*1.8}px;border-radius:${sz}px;background:linear-gradient(90deg,${BLUE}00,${BLUE} 40%,#fff 75%,${VIO});box-shadow:0 0 ${sz}px ${BLUE};transform-origin:0 50%`);
-  A(wave,[{transform:'scaleX(0)',opacity:0},{transform:'scaleX(1)',opacity:1,offset:.45},{transform:'scaleX(1.05)',opacity:0}],{duration:900,delay:3900,easing:'cubic-bezier(.2,.9,.2,1)'});
-  setTimeout(()=>{MUS.boomFall();MUS.hit(.05);MUS.choir([98,123.5,146.8],2.4,.3,.035)},4300);
-  fxFlash(K,'#fff',.9,600,4300);fxShake(K,sz*.55,800,4300);
-  fxRing(K,{x:W*.78,y:W*.58},BLUE,W*1.1,1000,4300);fxRing(K,{x:W*.78,y:W*.58},VIO,W*.7,900,4400,.06);fxRing(K,{x:W*.78,y:W*.58},'#fff',W*.4,700,4500,.04);
-  /* shards of the shattered king */
-  for(let i=0;i<(LOW?8:16);i++){const a=Math.random()*Math.PI*2,d=sz*(1.5+Math.random()*3);const sh=el('wxFx','',`left:${W*.78}px;top:${W*.58}px;width:0;height:0;border-left:${sz*.12}px solid transparent;border-right:${sz*.12}px solid transparent;border-bottom:${sz*.28}px solid ${i%3?'#eee':RED}`);
-    A(sh,[{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) rotate(${(Math.random()-.5)*900}deg)`,opacity:0}],{duration:900+Math.random()*500,delay:4350,easing:'ease-out'})}
-  await K.finish();
-}
-
 /* ================= GAME RUN ================= */
 const CSS=`
 #stormCv{position:fixed;inset:0;z-index:900;display:none;touch-action:none}
@@ -1116,15 +913,12 @@ const CSS=`
 .wxMini .wxBan .bimg{height:150%;filter:drop-shadow(0 0 12px var(--bc)) drop-shadow(0 0 3px #fff)}
 .wxMini .wxBan .bi{font-size:2.2em;filter:drop-shadow(0 0 10px var(--bc))}
 .wxMini .wxBan small{display:block;font-size:.4em;letter-spacing:.35em;opacity:.95;color:var(--bc);text-shadow:0 0 8px #000}
-.wxMini .wxStamp{position:absolute;left:50%;top:58%;font-weight:900;color:#fff;-webkit-text-stroke:calc(var(--bs)/170) #000;text-shadow:0 0 30px var(--sc),0 0 8px var(--sc);z-index:7;white-space:nowrap;font-style:italic}
-.wxMini .wxExp{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);text-align:center;z-index:7;white-space:nowrap}
-.wxMini .wxExp .ex1{font-weight:900;font-size:calc(var(--bs)/14);color:#fff;letter-spacing:.12em;text-shadow:0 0 18px #ff2d55,0 0 4px #ff2d55}
-.wxMini .wxExp .ex2{font-weight:900;font-size:calc(var(--bs)/9);color:#FFD54F;letter-spacing:.2em;text-shadow:0 0 22px #ff2d55,2px 2px 0 #000;margin-top:2%}
 .wxMini .wxLabD{font-weight:500;font-size:calc(var(--bs)/42);opacity:.9;margin-top:3px;line-height:1.3}
 .wxOmen{background:rgba(247,198,49,.12);border:1px dashed var(--gold);border-radius:6px;padding:8px 10px;font-size:14px;margin-bottom:8px}
 `;
 let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)}
 
+const FC_EVERY=20;       /* the forecast changes every 10 moves (20 half-moves) */
 const FREQ={rare:['Рідко',[16,22]],normal:['Нормально',[10,16]],often:['Часто',[6,10]],chaos:['Хаос',[3,5]],every30:['Кожні 30 ходів',[60,60]]};
 const MINI=7;            /* weather cutscenes play this many times faster (about a second) */
 let GAL_FULL=false;      /* gallery switch: watch the slow full version */
@@ -1190,7 +984,7 @@ function guestStart(d){
 }
 
 function StormRun(opt){
-  css();loadThree().catch(()=>{});
+  css();loadThree().catch(()=>{});window.STORM_MATE&&STORM_MATE.preload();
   S.storm=S.storm||{games:0,seen:{}};
   const me={alive:true,stop};
   const NETM=opt.mode==='net',HOST=NETM&&opt.host;
@@ -1200,13 +994,15 @@ function StormRun(opt){
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
-  const st={fog:0,fogR:null,frozen:{},ufo:null,secret:null,crowns:{...(opt.crowns||{})}};
+  const st={fog:0,fogR:null,frozen:{},ufo:null,dead:null,crowns:{...(opt.crowns||{})}};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
   let RV=null;           /* review state while the post-game review is open */
   $('#evalbar').style.visibility=showQ?'':'hidden';
-  const log=[];const forecast=(opt.forecast||makeForecast(NETM)).filter(k=>EVENTS[k]&&!(NETM&&EVENTS[k].live));
+  const log=[];const okFc=a=>a.filter(k=>EVENTS[k]&&!(NETM&&EVENTS[k].live));
+  let forecast=okFc(opt.forecast||[]);if(!forecast.length)forecast=makeForecast(NETM);
+  function setForecast(a){a=okFc(a);if(!a.length||a.join()===forecast.join())return;forecast=a;log.push({e:'📻 Прогноз погоди змінився: '+a.map(k=>EVENTS[k].n).join(', ')});toast('📻 Прогноз погоди змінився!',2600);snd&&snd('click')}
   board.clear();board.flip=human==='b';board.set(g);board.showDots=true;
   /* board hooks: frozen pieces cannot move, fog / ice / ufo marks drawn after every render */
   board.targets=function(from){if(st.frozen[from])return[];return Board.prototype.targets.call(this,from)};
@@ -1214,6 +1010,8 @@ function StormRun(opt){
   function decorate(){
     if(RV||VW!=null)return;
     for(let i=0;i<64;i++){const sq=board.idxToSq(i),d=board.sqs[i];
+      /* the mated king stays lying on his square */
+      if(st.dead===sq){const im=d.querySelector('img.pc');if(im){im.style.rotate='90deg';im.style.filter='grayscale(.9) brightness(.7)'}}
       if(st.fog>0&&st.fogR&&+sq[1]>=st.fogR[0]&&+sq[1]<=st.fogR[1]){d.classList.add('fogd');d.insertAdjacentHTML('beforeend','<span class="wxFog"></span>')}
       if(st.frozen[sq])d.insertAdjacentHTML('beforeend','<span class="wxIce"></span>');
       if(st.crowns[sq]&&!(st.crownHide===sq)&&!(board.drag&&board.drag.moved&&board.drag.from===sq))d.insertAdjacentHTML('beforeend',crownHTML())}
@@ -1237,12 +1035,12 @@ function StormRun(opt){
     if(!me.alive)return;
     if(d.t==='mv'){if(over)return;const mv=g.move(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});return}if(!HOST)waitHost=true;await afterMove(mv)}
     else if(d.t==='ev'&&!HOST){await showEvent(d.k,d.res,d.fogR)}
-    else if(d.t==='ready'&&!HOST){if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}nextAt=d.nextAt;upcoming=d.upcoming||null;waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
+    else if(d.t==='ready'&&!HOST){if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
     else if(d.t==='sync?'&&HOST){sendReady()}
     else if(d.t==='resign'){finish(human,'Друг здався. Ти переміг!')}
     else if(d.t==='bye'){if(!over){over=true;busy=false;render({h:'Друг вийшов з партії.',k:'bad'})}}
   }
-  function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming})}
+  function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming,forecast})}
 
   /* ---- looking back through the game: every move and every weather event is a step ---- */
   function timeline(){
@@ -1268,10 +1066,9 @@ function StormRun(opt){
     const left=Math.max(0,nextAt-ply);
     $('#pb').innerHTML=`${msg?`<div id="coachBox"></div>`:''}
       ${upcoming&&!over?`<div class="wxOmen">${EVENTS[upcoming].omen}<div class="small mut" style="margin-top:3px">Щось насувається…</div></div>`:''}
-      <div class="card wxRadio"><h4>📻 Прогноз погоди на цю партію</h4>${forecast.map(k=>`<div class="wxEv"><span class="i">${EVENTS[k].i}</span><div style="flex:1"><b>${EVENTS[k].n}</b> <span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span><div class="small mut">${EVENTS[k].d}</div></div></div>`).join('')}
-        <div class="small" style="margin-top:6px;opacity:.8">${over?'':left<=1?'⚠ Погода зміниться після наступного ходу!':`Наступна зміна погоди приблизно через ${Math.ceil(left/2)} ${plural(Math.ceil(left/2),'хід','ходи','ходів')}.`}</div></div>
+      <div class="card wxRadio"><h4>📻 Прогноз погоди</h4>${forecast.map(k=>`<div class="wxEv"><span class="i">${EVENTS[k].i}</span><div style="flex:1"><b>${EVENTS[k].n}</b> <span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span><div class="small mut">${EVENTS[k].d}</div></div></div>`).join('')}
+        <div class="small" style="margin-top:6px;opacity:.8">${over?'':left<=1?'⚠ Погода зміниться після наступного ходу!':`Наступна зміна погоди приблизно через ${Math.ceil(left/2)} ${plural(Math.ceil(left/2),'хід','ходи','ходів')}.`}${over||opt.gallery?'':(n=>`<br>📻 Новий прогноз через ${n} ${plural(n,'хід','ходи','ходів')}.`)(Math.ceil((FC_EVERY-ply%FC_EVERY)/2))}</div></div>
       ${eff.length?`<div class="card small">${eff.join('<br>')}</div>`:''}
-      ${st.secret&&st.secret.show?`<div class="card small">👁 <b>Що змінилося:</b> ${PNAME[st.secret.p.type]} ${st.secret.from} → ${st.secret.to}</div>`:''}
       <div class="card"><h4>${turnTxt||'Партія'}</h4>${(()=>{const tl=timeline();if(tl.length<2)return'';const cur=VW==null?tl.length-1:VW;const e=tl[cur];
           return`<div class="wxNav"><button class="btn g sm" data-nv="0" title="На початок">⏮</button><button class="btn g sm" data-nv="-1" title="Назад (←)">◀</button><span class="wxNavT">${VW==null?'Зараз':`${cur} / ${tl.length-1}`}</span><button class="btn g sm" data-nv="1" title="Вперед (→)">▶</button><button class="btn sm" data-nv="end" title="До гри">⏭</button></div>
           ${VW!=null?`<div class="wxPast">${e.ev?'Подія':'Хід'}: <b>${esc(e.label)}</b><div class="small mut">Ти дивишся минуле. Натисни ⏭, щоб повернутися до гри.</div></div>`:''}`})()}
@@ -1291,9 +1088,8 @@ function StormRun(opt){
       $('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(over&&!opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір партії</button><button class="btn g" id="wxAgain">↻ Ще раз</button><button class="btn g" id="wxMenu">Налаштування</button>`;$('#pf').style.display='flex';$('#wxAgain').onclick=()=>{stopCur();CUR=StormRun(opt)};$('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxGal">🎬 Обрати анімацію</button><button class="btn g sm" id="wxGalX">Вийти</button>`;$('#pf').style.display='flex';$('#wxGal').onclick=()=>galleryPick();$('#wxGalX').onclick=()=>showView('storm');return}
-    $('#pf').innerHTML=`${st.secret&&!st.secret.show?'<button class="btn g sm" id="wxReveal">👁 Показати, що змінилося</button>':''}${opt.mode==='friend'?'<button class="btn g sm" id="wxFlip">⇅ Перевернути</button>':''}<button class="btn g sm" id="wxResign">🏳 ${opt.mode==='friend'?'Закінчити':'Здатися'}</button>`;
+    $('#pf').innerHTML=`${opt.mode==='friend'?'<button class="btn g sm" id="wxFlip">⇅ Перевернути</button>':''}<button class="btn g sm" id="wxResign">🏳 ${opt.mode==='friend'?'Закінчити':'Здатися'}</button>`;
     $('#pf').style.display='flex';
-    if($('#wxReveal'))$('#wxReveal').onclick=()=>{st.secret.show=true;board.arrows=[{from:st.secret.from,to:st.secret.to,c:'b'}];board.render();render()};
     if($('#wxFlip'))$('#wxFlip').onclick=()=>{board.flip=!board.flip;board.render();names()};
     $('#wxResign').onclick=()=>{if(busy)return;if(NETM)netSend({t:'resign'});finish(opt.mode==='friend'?null:other(human),opt.mode==='friend'?'Партію закінчено.':'Ти здався.')};
   }
@@ -1327,7 +1123,6 @@ function StormRun(opt){
     ply++;
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
     if(st.fog>0)st.fog--;
-    if(st.secret&&ply>=st.secret.until)st.secret=null;
     /* (the queen-capture cutscenes were removed on request; only the crown stays) */
     if(mv.captured==='q'){const hadCrown=!!st.crownQ;st.crownQ=false;if(mv.piece==='p'||hadCrown)st.crowns[mv.to]=1}
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
@@ -1349,6 +1144,7 @@ function StormRun(opt){
 
   async function weather(){
     if(NETM&&!HOST)return; /* the host decides the weather */
+    if(!opt.gallery&&ply%FC_EVERY===0)setForecast(makeForecast(NETM,forecast));
     /* UFO brings its passenger back */
     if(st.ufo&&ply>=st.ufo.at){const p=st.ufo.p;st.ufo=null;await runEvent('ufoBack',{ufoP:p});if(over||!me.alive)return}
     if(ply===nextAt-1&&!upcoming){upcoming=wpick(forecast);if(Math.random()<.04)upcoming='meteor';snd&&snd('click');render()}
@@ -1369,7 +1165,7 @@ function StormRun(opt){
     await showEvent(k,res,fogR);
   }
   async function showEvent(k,res,fogR){
-    if(!me.alive)return;if(VW!=null)exitView();busy=true;const ev=EVENTS[k];
+    if(!me.alive)return;if(VW!=null)exitView();busy=true;const ev=EVENTS[k]||{i:'🌫',n:'Погода'}; /* (a friend with an older version may send a removed event) */
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
     const fogZ=fogR?[W3flipZ(fogR[0]),W3flipZ(fogR[1])]:null;
     const X={turn,fen,human};
@@ -1385,7 +1181,6 @@ function StormRun(opt){
       if(res.fog){st.fog=res.fog;st.fogR=fogR}
       if(res.freeze)res.freeze.forEach(s=>st.frozen[s]=4);
       if(res.ufo)st.ufo={p:res.ufo.p,at:ply+4};
-      if(res.secret){st.secret={...res.secret,show:false,until:ply+6};}
       for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
       for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];
       {const nc={};for(const k of Object.keys(st.crowns)){const mvd=res.ch.find(c=>c.t==='move'&&c.from===k);const kil=res.ch.find(c=>c.t==='kill'&&c.sq===k);if(kil)continue;nc[mvd?mvd.to:k]=1}st.crowns=nc}
@@ -1407,21 +1202,10 @@ function StormRun(opt){
     try{
       if(mv.flags.includes('k')||mv.flags.includes('q')){const r=mv.from[1];const ks=mv.flags.includes('k');await playCastle({color:mv.color,kFrom:mv.from,kTo:mv.to,rFrom:(ks?'h':'a')+r,rTo:(ks?'f':'d')+r})}
       if(mv.flags.includes('p'))await playPromo({color:mv.color,to:mv.to,promo:mv.promotion});
-      /* only checkmate gets an animation; an ordinary check plays nothing */
-      if(g.in_checkmate()){const king=board.kingSq(g.turn());const checkers=attackersOf(g,king,mv.color);
-        const info={color:mv.color,piece:mv.promotion||mv.piece,from:mv.from,to:mv.to,king,checkers,disc:!checkers.some(c=>c.sq===mv.to),dbl:checkers.length>1,mate:g.in_checkmate(),variant:window.CHK_VARIANT};window.CHK_VARIANT=null;
-        /* a rare, beautiful mate earns one of the five 2-minute legendary films */
-        const lg=info.mate&&window.legendFor?window.legendFor({g,mv,king,checkers}):null;
-        if(lg&&window.playLegend){let ok=false;
-          try{await window.playLegend({id:lg,color:mv.color,piece:info.piece,kingColor:g.turn(),fen:g.fen(),kingSq:king,checkers:checkers.map(c=>c.type)});ok=true}catch(e){console.warn('legend failed',e)}
-          if(ok){S.storm.legends=S.storm.legends||{};const first=!S.storm.legends[lg];S.storm.legends[lg]=(S.storm.legends[lg]||0)+1;save();const L=(window.LEGENDS||[]).find(x=>x.id===lg);if(first&&L)toast(`🏆 Новий легендарний мат: ${L.n}!`,4500);return}}
-        if(info.mate&&window.playCinema){
-          /* checkmate: the board breaks into a 3D cinematic; harder mates get the longer version */
-          const level=mateLevel(g,mv,king,checkers);let back=null;
-          try{back=await boardTo3D(king);await window.playCinema({color:mv.color,piece:info.piece,kingColor:g.turn(),level})}
-          catch(e){console.warn('cinema failed',e);back&&back();back=null;await playCheck(info)}
-          back&&back();
-        }else await playCheck(info)}  /* (only reached for a mate when 3D is unavailable) */
+      /* checkmate and stalemate end with the fight; an ordinary check plays nothing */
+      if((g.in_checkmate()||g.in_stalemate())&&window.STORM_MATE){const king=board.kingSq(g.turn());
+        await window.STORM_MATE.play({fen:g.fen(),kingSq:king,color:mv.color,checkers:attackersOf(g,king,mv.color).map(c=>c.sq),pat:g.in_stalemate(),board,H:{ac},alive:()=>me.alive,
+          onDead(){if(st.dead)return;st.dead=king;board.skipAnim=true;board.render()}})}
     }catch(e){console.warn('fx',e);$('#board').querySelectorAll('.wxMini').forEach(x=>x.remove())}
   }
   /* replays the capture as a 3D cutscene: the 2D board still shows the position before the move */
@@ -1642,14 +1426,12 @@ window.viewStorm=function(){
       <div class="card"><h4>Як часто змінюється погода</h4><div class="chips">${Object.entries(FREQ).map(([k,[n,r]])=>`<button class="chip ${freq===k?'on':''}" data-f="${k}">${n}</button>`).join('')}</div>
         <div class="small mut" style="margin-top:6px">${FREQ[freq][1][0]===FREQ[freq][1][1]?`Рівно кожні ${FREQ[freq][1][0]/2} ходів.`:`Приблизно кожні ${Math.round(FREQ[freq][1][0]/2)}–${Math.round(FREQ[freq][1][1]/2)} ходів.`}</div></div>
       <div class="card"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="wxQ" ${showQ?'checked':''} style="margin-top:3px"><span><b>📊 Показувати оцінку ходів під час гри</b><div class="small mut">Значки (!!, ★, ?, ??) на кожному ході й смужка переваги збоку.${mode==='net'?' Обираєш ти як господар: у друга буде так само.':''} Розбір партії після гри доступний завжди.</div></span></label></div>
-      <div class="card"><h4>🏆 Легендарні мати <span class="small dim">${Object.keys(S.storm.legends||{}).length}/5</span></h4><div class="small mut" style="margin-bottom:6px">Дуже рідкісні красиві мати відкривають двохвилинне 3D-кіно. Кожен вид мату має свій фільм.</div>${(window.LEGENDS||[]).map(l=>{const n=(S.storm.legends||{})[l.id];return`<div class="wxEv" style="${n?'':'opacity:.8'}"><span class="i">${n?l.i:'🔒'}</span><div style="flex:1"><b>${n?l.n:'???'}</b>${n?` <span class="small dim">×${n}</span>`:''}<div class="small mut">${l.hint}</div></div>${n?`<button class="btn sm g" data-lg="${l.id}">▶</button>`:''}</div>`}).join('')}</div>
       <div class="card"><h4>📖 Можлива погода</h4>${POOL.map(k=>`<div class="wxEv" style="${seen[k]?'':'opacity:.75'}"><span class="i">${EVENTS[k].i}</span><div style="flex:1"><b>${EVENTS[k].n}</b> <span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span>${seen[k]?` <span class="small dim">бачив ×${seen[k]}</span>`:''}<div class="small mut">${EVENTS[k].d}</div></div></div>`).join('')}</div>`,
       mode==='net'?`<button class="btn" id="wxInvite">🔗 Створити запрошення</button>`:`<button class="btn" id="wxStart">🌪 Грати</button>`);
-    coachSay('Звичайні шахи на звичайній дошці. Але раз на кілька ходів камера відривається від дошки, фігури встають, і за вікном щось починається. Перед кожною партією по радіо дають прогноз: 4 види погоди, які можуть трапитися.');
+    coachSay('Звичайні шахи на звичайній дошці. Але раз на кілька ходів камера відривається від дошки, фігури встають, і за вікном щось починається. По радіо дають прогноз: 4 види погоди, які можуть трапитися. Кожні 10 ходів прогноз змінюється.');
     document.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>{mode=e.dataset.m;S.stormMode=mode;save();players(plHtml(mode==='bot'?'Бот':'Друг','','b'),plHtml('Ти','','w'));ui()});
     document.querySelectorAll('[data-lv]').forEach(e=>e.onclick=()=>{lvl=+e.dataset.lv;ui()});
     document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{col=e.dataset.c;ui()});
-    document.querySelectorAll('[data-lg]').forEach(e=>e.onclick=()=>playLegendDemo(e.dataset.lg));
     document.querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{freq=e.dataset.f;S.stormFreq=freq;save();ui()});
     $('#wxQ').onchange=e=>{showQ=e.target.checked;S.stormQ=showQ;save()};
     if($('#wxAF'))$('#wxAF').onchange=e=>{autoFlip=e.target.checked;S.stormFlip=autoFlip;save()};
@@ -1694,7 +1476,9 @@ function hostWait(col,freq,showQ){
 const GAL_FEN='r1bqk2r/pp1n1ppp/2pbpn2/3p4/2PP4/2N1PN2/PPQ1BPPP/R1B1K2R w KQkq - 0 8';
 /* demo positions: white captures the black queen with the given piece */
 const CHKDEMO=[
-  {n:'Мат (3D-кіно за складністю)',fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',m:['a1','a8'],img:'k'},
+  {n:'Мат: бій з королем',fen:'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',m:['h5','f7'],img:'k'},
+  {n:'Мат: бій у кутку, мало фігур',fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',m:['a1','a8'],img:'r'},
+  {n:'Пат: король відбивається',fen:'7k/8/5K2/8/8/8/8/6Q1 w - - 0 1',m:['g1','g6'],img:'k'},
   {n:'Рокіровка',fen:'4k3/8/8/8/8/8/8/4K2R w K - 0 1',m:['e1','g1'],img:'r'},
   {n:'Перетворення пішака',fen:'4k3/1P6/8/8/8/8/8/4K3 w - - 0 1',m:['b7','b8'],img:'q'},
 ];
@@ -1711,8 +1495,6 @@ function galleryPick(){
   const caps=['p','n','b','r','q','k'];
   modal(`<h2>🎬 Галерея анімацій</h2><div style="text-align:left;max-height:62vh;overflow:auto">
     <h4 style="margin:12px 0 6px">⚔️ Мат, рокіровка, перетворення</h4><div class="list">${CHKDEMO.map((d,i)=>`<div class="it" data-gx="${i}"><img src="${PIC('w',d.img)}" width="28"><span class="nm">${d.n}</span></div>`).join('')}</div>
-    <h4 style="margin:12px 0 6px">🎬 3D-кіно мату</h4><div class="list">${(window.CINEMA_SCENES||[]).map((n,i)=>`<div class="it" data-gm="${i}"><span style="font-size:20px;width:28px;text-align:center">🎬</span><span class="nm">${i+1}. ${n}</span><span class="tag">${i<3?'~12 с':i<7?'~18 с':'~30 с'}</span></div>`).join('')}</div>
-    <h4 style="margin:12px 0 6px">🏆 Легендарні мати (~2 хв)</h4><div class="list">${(window.LEGENDS||[]).map(l=>`<div class="it" data-gl="${l.id}"><span style="font-size:20px;width:28px;text-align:center">${l.i}</span><span class="nm">${l.n}</span><span class="tag">2 хв</span></div>`).join('')}</div>
     <h4 style="margin:12px 0 6px">👑 Корона</h4><div class="list"><div class="it" data-gc="1"><img src="${CROWN_SVG}" width="28"><span class="nm">Хтось збиває пішака з короною і забирає її</span></div></div>
     <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='ufoBack'?' (повернення)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
     <label class="small" style="display:flex;gap:6px;margin-top:10px;cursor:pointer;text-align:left"><input type="checkbox" id="galFull" ${GAL_FULL?'checked':''}> 🐢 Погода: повна повільна версія (у грі вона коротка, ~1 сек)</label>
@@ -1720,16 +1502,8 @@ function galleryPick(){
   $('#galFull').onchange=e=>{GAL_FULL=e.target.checked};
   document.querySelectorAll('[data-gk]').forEach(e=>e.onclick=()=>{closeModal();galleryRun(GAL_FEN,r=>r._ev(e.dataset.gk,{type:'b',color:'b'}))});
   document.querySelectorAll('[data-gq]').forEach(e=>e.onclick=()=>{closeModal();const d=CAPDEMO[e.dataset.gq];galleryRun(d.fen,r=>r._mv(d.m[0],d.m[1]))});
-  document.querySelectorAll('[data-gm]').forEach(e=>e.onclick=async()=>{closeModal();let back=null;try{back=await boardTo3D(board.kingSq('b')||'e8');await window.playCinema({color:'w',piece:'q',kingColor:'b',scene:+e.dataset.gm})}catch(err){console.warn(err)}back&&back()});
-  document.querySelectorAll('[data-gl]').forEach(e=>e.onclick=()=>{closeModal();playLegendDemo(e.dataset.gl)});
-  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];window.CHK_VARIANT=e.dataset.gv!=null?+e.dataset.gv:null;galleryRun(d.fen,r=>r._mv(d.m[0],d.m[1]))});
+  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>r._mv(d.m[0],d.m[1]))});
   document.querySelectorAll('[data-gc]').forEach(e=>e.onclick=()=>{closeModal();galleryRun('4k3/pp4pp/4p3/3P4/8/8/PP4PP/4K3 b - - 0 1',r=>r._mv('e6','d5'),{d5:1})});
-}
-/* plays a legendary film on the board that is on screen (gallery, or a replay of an unlocked one) */
-const LEGEND_DEMO={jurassic:'n',rocket:'q',volcano:'r',ghosts:'q',studio:'r'};
-async function playLegendDemo(id){
-  if(!window.playLegend)return;const fen='2r3k1/pp3ppp/2n5/8/3N4/2P5/P4PPP/R1B3K1 w - - 0 1';
-  try{await window.playLegend({id,color:'w',piece:LEGEND_DEMO[id]||'q',kingColor:'b',fen,kingSq:board.kingSq('b')||'e8',checkers:id==='volcano'?['r','b']:[LEGEND_DEMO[id]||'q']})}catch(e){console.warn(e);toast('Не вдалося запустити анімацію')}
 }
 function galleryRun(fen,act,crowns){
   if(CUR&&CUR.busy&&CUR.busy()){toast('Зачекай, поки закінчиться поточна анімація');return}

@@ -1,6 +1,6 @@
 /* ================= ШАХИ-БУРЯ: LIVE EVENTS =================
-   Ten real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
-   (move the hunted piece away, catch the thief, leave the fire…). Three of them break the fourth wall
+   Nine real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
+   (move the hunted piece away, catch the thief, leave the fire…). Two of them break the fourth wall
    and leave the board for the rest of the website. Loaded before storm.js, which merges them into EVENTS.
    Each event: {i,n,rar,omen,d,live:true, run(A)} — A is the live API built by StormRun (see liveApi in storm.js). */
 (function(){
@@ -224,20 +224,7 @@ cursor:{i:'🖱',n:'Чужа мишка',rar:'r',live:true,omen:'🖐 Мишка
         cur.innerHTML=CURSOR}}
     if(scared){snd.squeak();A.log('Ти налякав чужу мишку, і вона втекла.');A.say('Курсор злякався й утік!');tok.stop=false;cur.animate([{transform:'rotate(0)'},{transform:'rotate(25deg)'},{transform:'rotate(-25deg)'},{transform:'rotate(0)'}],{duration:300});await glide(cur,x,y,W+60,y-80,450)}
     else{cur.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:200,iterations:3});await sleep(650);await glide(cur,x,y,W+60,Hh*.3,800)}}},
-/* 8 ─ FOURTH WALL: the lights go out on the whole website */
-dark:{i:'🔦',n:'Світло вимкнули',rar:'c',live:true,omen:'💡 Екран на мить блимає…',
-  d:'Гасне світло на всьому сайті на 12 секунд. Видно тільки коло ліхтарика навколо твоєї мишки чи пальця. А з темряви хтось дивиться…',
-  async run(A){
-    const br=A.rect();let mx=br.left+br.width/2,my=br.top+br.height/2;const R=Math.min(innerWidth,innerHeight)*.17;
-    const ov=mk(A.page,'inset:0;background:rgba(0,0,0,.95);opacity:0');const upd=()=>{const g=`radial-gradient(circle at ${mx}px ${my}px, transparent ${R*.55}px, rgba(0,0,0,.6) ${R*.85}px, #000 ${R}px)`;ov.style.webkitMaskImage=g;ov.style.maskImage=g};upd();
-    const mv=e=>{mx=e.clientX;my=e.clientY;upd()};addEventListener('pointermove',mv);addEventListener('pointerdown',mv);A.onClean(()=>{removeEventListener('pointermove',mv);removeEventListener('pointerdown',mv)});
-    snd.click();await sleep(80);ov.animate([{opacity:0},{opacity:1},{opacity:.2},{opacity:1},{opacity:.5},{opacity:1}],{duration:700,fill:'forwards'});A.say('Світло вимкнули! Грай із ліхтариком.');
-    const eyes=()=>{const W=innerWidth,Hh=innerHeight;let x,y;for(let k=0;k<20;k++){x=Math.random()*W;y=Math.random()*Hh;if(Math.hypot(x-mx,y-my)>R*1.6)break}
-      const e=mk(A.page,`left:${x}px;top:${y}px;width:60px;height:20px;z-index:2;opacity:0`,'<svg viewBox="0 0 60 20" width="60" height="20"><ellipse cx="14" cy="10" rx="9" ry="6" fill="#fffde7"/><ellipse cx="46" cy="10" rx="9" ry="6" fill="#fffde7"/><circle cx="15" cy="10" r="3.5" fill="#c62828"/><circle cx="47" cy="10" r="3.5" fill="#c62828"/></svg>');
-      e.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.45},{opacity:0,offset:.5},{opacity:1,offset:.55},{opacity:1,offset:.9},{opacity:0}],{duration:2600,fill:'forwards'});snd.creep();setTimeout(()=>e.remove(),2700)};
-    const T0=now();let n=0;while(A.alive()&&now()-T0<12000){await sleep(300);if(now()-T0>2500+n*3500&&n<3){n++;eyes()}}
-    ov.animate([{opacity:1},{opacity:.3},{opacity:1},{opacity:0}],{duration:600,fill:'forwards'});snd.click();await sleep(650);A.log('Світло знову ввімкнулось.')}},
-/* 9 ─ blitz: 5 seconds per move or a random move is played */
+/* 8 ─ blitz: 5 seconds per move or a random move is played */
 blitz:{i:'⏱',n:'Бліц',rar:'c',live:true,omen:'⏳ Пісок у годиннику сиплеться швидше…',
   d:'Наступні 4 ходи — бліц: на кожен хід лише 5 секунд. Не встиг — за тебе зіграє випадковий хід.',
   async run(A){
@@ -250,7 +237,7 @@ blitz:{i:'⏱',n:'Бліц',rar:'c',live:true,omen:'⏳ Пісок у годин
       const s=Math.ceil(left/1000);if(s!==lastTick){lastTick=s;if(s<=3)snd.tick(s===1?2000:1500)}
       if(left<=0){snd.sad();A.log('Час вийшов! Зіграно випадковий хід.');A.say('Час вийшов! Випадковий хід.');A.randomMove();dl=now()+5000;await sleep(400)}}
     bar.remove()}},
-/* 10 ─ a chicken lays eggs that hatch into pawns */
+/* 9 ─ a chicken lays eggs that hatch into pawns */
 chicken:{i:'🐔',n:'Курка',rar:'c',live:true,omen:'🐣 Десь кудкудакає…',
   d:'Курка бігає по дошці й несе 3 яйця. Через 3 секунди з яйця вилуплюється пішак: на половині білих — білий, на половині чорних — чорний. Стань фігурою на яйце, і воно розібʼється.',
   async run(A){

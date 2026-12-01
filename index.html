@@ -274,11 +274,10 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.5.2" defer></script>
-<script src="storm-fx.js?v=2.5.2" defer></script>
-<script src="storm.js?v=2.5.5" defer></script>
-<script src="cinema.js?v=2.5.2" defer></script>
-<script src="legend.js?v=2.5.2" defer></script>
+<script src="storm-live.js?v=2.6.0" defer></script>
+<script src="storm-fx.js?v=2.6.0" defer></script>
+<script src="storm.js?v=2.6.0" defer></script>
+<script src="mate.js?v=2.6.0" defer></script>
 <script src="icons.js?v=2.5.0" defer></script>
 <script>
 "use strict";
@@ -885,7 +884,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.5.5';
+const APP_VERSION='2.6.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3474,10 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.6.0':['⚔️ Нова анімація мату: через секунду після ходу дошка різко стає червоною, і фігури з мечами нападають на короля. Бʼють тільки ті, хто ставить мат. Усі старі анімації мату прибрано',
+           '🛡 Пат: король відбивається від усіх і лишається живим. Справжні звуки меча й щита',
+           '📻 Прогноз погоди тепер змінюється кожні 10 ходів',
+           '🌪 Торнадо і НЛО стали легендарними. Події «Хтось у вікні» і «Світло вимкнули» прибрано'],
   '2.5.5':['🌐 Гра з другом тепер працює через мобільний інтернет і будь-які мережі: якщо пряме зʼєднання не вдається, гра автоматично йде через сервер-посередник'],
   '2.5.4':['🌐 Запрошення показує, чи воно активне, і саме відновлюється, щойно ти повертаєшся на сторінку (наприклад, після того як надіслав посилання в месенджері)','Друг пробує підключитися до 5 хвилин'],
   '2.5.3':['🌐 Гра з другом за посиланням: друг одразу потрапляє в гру, без питань першого запуску і без завантаження Stockfish','Якщо сторінка з запрошенням ще не відкрита або телефон заснув, друг автоматично пробує підключитися ще 2 хвилини','Запрошення не пропадає, коли телефон того, хто запрошує, ненадовго втрачає звʼязок'],
