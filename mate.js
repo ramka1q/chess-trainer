@@ -1,7 +1,8 @@
 /* ================= ШАХИ-БУРЯ: THE CHECKMATE FIGHT =================
    The only checkmate animation. One quiet second after the move, then every square snaps to red:
    the winner's pieces draw swords and rush the king, he blocks with a shield and strikes back,
-   the shield breaks and he falls. About 5 seconds, drawn on one canvas exactly over the 2D board.
+   the shield breaks and he falls. Then everybody walks back home, the camera
+   returns and the red melts away, so the last frame equals the real board. About 6 seconds, drawn on one canvas exactly over the 2D board.
    Only the pieces that really make the mate fight: the checking ones and those that guard the king's escape squares.
    Stalemate (pat:true): the king beats everybody back and survives.
    window.STORM_MATE.play({fen, kingSq, color, checkers, pat, board, H, alive}) -> Promise */
@@ -55,7 +56,7 @@ function crew(fen,kingSq,color,checkers){
 /* ---------- timeline (seconds, the red snap is 0) ---------- */
 const PLANS={mate:['block','block','counter','block','counter','hit','block','break','counter','hit'],mate1:['block','counter','block','hit','break','hit'],
   pat:['block','counter','block','block','counter','block','counter','block','counter','counter'],pat1:['block','counter','block','counter','block','counter']};
-const T_RUN=.4,T_FIGHT=1.2,T_ALL=3.75,T_KILL=4.1,T_FADE=5,T_END=5.35;
+const T_RUN=.4,T_FIGHT=1.2,T_ALL=3.75,T_KILL=4.1,T_BACK=4.85,T_HOME=5.75,T_FADE=5.6,T_END=6.1;
 const R_RING=1.6;
 
 async function play(O){
@@ -89,6 +90,7 @@ async function play(O){
   const brk=hits.find(h=>h.kind==='break'),tBreak=brk?brk.at:99;
 
   const cv=document.createElement('canvas');cv.id='mateCv';cv.style.cssText='position:fixed;z-index:950;pointer-events:none;border-radius:4px';document.body.appendChild(cv);
+  if(!document.getElementById('mateCss')){const s=document.createElement('style');s.id='mateCss';s.textContent='#board.mateOn img.pc,#board.mateOn .wxCrown{visibility:hidden!important}';document.head.appendChild(s)}
   const x=cv.getContext('2d'),dpr=Math.min(devicePixelRatio||1,LOWM?1.5:2);let Z=z0;
   const fit=()=>{const r=B.getBoundingClientRect();Z=r.width/8;const w=Math.round(r.width*dpr);if(cv.width!==w){cv.width=cv.height=w}cv.style.left=r.left+'px';cv.style.top=r.top+'px';cv.style.width=cv.style.height=r.width+'px'};fit();
 
@@ -107,32 +109,35 @@ async function play(O){
   const hurt=()=>smp(pick('swing',4),.7,rand(.8,.9));
 
   /* ---- drawing ---- */
-  function body(p,px,py,{s=.98,rot=0,red=0,grey=0,sy=1,a=1}={}){
+  let sh=1;
+  function body(p,px,py,{s=1,rot=0,red=0,grey=0,sy=1,a=1}={}){
     const im=imgs[p.color+p.type];if(!im)return;x.save();x.globalAlpha*=a;
-    x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(px,py+s*.4,s*.32,s*.1,0,0,TAU);x.fill();
+    x.fillStyle=`rgba(0,0,0,${.35*sh})`;x.beginPath();x.ellipse(px,py+s*.4,s*.32,s*.1,0,0,TAU);x.fill();
     x.translate(px,py+s*.42);x.rotate(rot);x.scale(1,sy);
     if('filter' in x&&(red||grey))x.filter=`${grey?`grayscale(${grey}) brightness(${1-grey*.35})`:''} ${red?`sepia(${red}) saturate(${1+red*6}) hue-rotate(-40deg)`:''}`;
     x.drawImage(im,-s/2,-s*.92,s,s);x.restore()}
   function hand(px,py){x.fillStyle='#ffd9a8';x.strokeStyle='#1b2226';x.lineWidth=.025;x.beginPath();x.arc(px,py,.085,0,TAU);x.fill();x.stroke()}
-  function sword(px,py,ang,len,gold,k=1){x.save();x.translate(px,py);x.rotate(ang);x.scale(k,k);drawSword(x,len,gold);x.restore();hand(px,py)}
+  function sword(px,py,ang,len,gold,k=1){x.save();x.translate(px,py);x.rotate(ang);x.scale(k,k);drawSword(x,len,gold);x.restore();x.save();x.globalAlpha*=Math.min(1,k);hand(px,py);x.restore()}
 
   let kShield=-Math.PI/2,kSword=0;
   function frame(t,dt){
     T=t;fit();
-    const fade=1-seg(t,T_FADE,T_END);
+    const fade=1-ease(seg(t,T_FADE,T_END-.05)),bk=seg(t,T_BACK,T_HOME),back=ease(bk),arm=1-seg(t,T_BACK,T_BACK+.3);sh=1-seg(t,T_HOME-.25,T_HOME);
     /* camera: the fight comes closer, slams in at the killing blow */
-    const zoom=1+.5*ease(seg(t,T_RUN,T_RUN+.8))+.22*easeO(seg(t,T_ALL,T_KILL))-.72*ease(seg(t,T_FADE-.35,T_END-.1));
+    const zoom=1+.5*ease(seg(t,T_RUN,T_RUN+.8))+.22*easeO(seg(t,T_ALL,T_KILL))-.72*ease(seg(t,T_BACK-.1,T_FADE));
     const half=4/zoom,vx=clamp(cx,half,8-half),vy=clamp(cy,half,8-half);
     shake=Math.max(0,shake-dt*1.1);flash=Math.max(0,flash-dt*3.2);
-    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.globalAlpha=fade;
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);
     const u=cv.width/8*zoom;x.setTransform(u,0,0,u,cv.width/2-(vx+rand(-1,1)*shake*.35)*u,cv.height/2-(vy+rand(-1,1)*shake*.35)*u);
 
     /* every square red */
     once('snap',()=>{shake=.35;flash=.55;flashCol='#ff1744';smp('draw',.5)});
     const pulse=.5+.5*Math.sin(t*9);
+    x.globalAlpha=fade;
     for(let r=0;r<8;r++)for(let f=0;f<8;f++){x.fillStyle=(r+f)%2?`rgb(${128+pulse*14},10,16)`:`rgb(${206+pulse*18},36,40)`;x.fillRect(f-.005,r-.005,1.01,1.01)}
     {const gr=x.createRadialGradient(cx,cy,1.2,cx,cy,5);gr.addColorStop(0,'rgba(20,0,0,0)');gr.addColorStop(1,'rgba(20,0,0,.6)');x.fillStyle=gr;x.fillRect(0,0,8,8)}
-    for(const p of rest)body(p,p.x,p.y,{s:.95,a:.38-.2*seg(t,T_RUN,T_FIGHT)});
+    x.globalAlpha=1;
+    for(const p of rest)body(p,p.x,p.y,{a:lerp(.38-.2*seg(t,T_RUN,T_FIGHT),1,ease(seg(t,T_BACK,T_END-.1)))});
 
     /* ---- events of the fight ---- */
     for(let i=0;i<hits.length;i++){const h=hits[i];
@@ -148,9 +153,9 @@ async function play(O){
     const kill=easeI(seg(t,T_ALL,T_KILL)),dead=t>=T_KILL;
     const draw=[];
     for(const f of byA){
-      const k=ease(seg(t,T_RUN+f.delay,T_FIGHT-.1));
+      const k=ease(seg(t,T_RUN+f.delay,T_FIGHT-.1))*(1-back);
       let d=R_RING,swingA=0,rot=0,hop=0;
-      if(k<1&&k>0){hop=Math.abs(Math.sin(k*Math.PI*4))*.14;if(Math.random()<dt*10)dust(lerp(f.x,cx+Math.cos(f.a)*d,k),lerp(f.y,cy+Math.sin(f.a)*d,k)+.4,1)}
+      if(k<1&&k>0&&!dead){hop=Math.abs(Math.sin(k*Math.PI*4))*.14;if(Math.random()<dt*10)dust(lerp(f.x,cx+Math.cos(f.a)*d,k),lerp(f.y,cy+Math.sin(f.a)*d,k)+.4,1)}
       else if(k>=1&&!dead)hop=Math.abs(Math.sin(t*7+f.a*3))*.04;
       for(const h of hits){if(h.f!==f)continue;const q=(t-h.t)/LUNGE;
         if(q>0&&q<1){
@@ -160,16 +165,19 @@ async function play(O){
       if(t>T_ALL-.2){const wind=easeO(seg(t,T_ALL-.2,T_ALL+.08));d=lerp(d+wind*.3,.86,kill);swingA=lerp(-1.5*wind,0,kill);if(dead&&!PAT){const out=ease(seg(t,T_KILL+.18,T_KILL+.6));d=lerp(.86,1.5,out);swingA=0}
         /* stalemate: the spinning king throws them all away, they fall down */
         if(dead&&PAT){const q=easeO(seg(t,T_KILL,T_KILL+.55));d=lerp(.86,2.1,q);hop=Math.sin(seg(t,T_KILL,T_KILL+.5)*Math.PI)*.55;rot=(Math.cos(f.a)>=0?1:-1)*q*Math.PI*2.5;swingA=q*2}}
+      if(PAT&&dead)rot=lerp(rot,(Math.cos(f.a)>=0?1:-1)*TAU,easeO(seg(t,T_BACK-.2,T_BACK+.2)));
       const bx=lerp(f.x,cx+Math.cos(f.a)*d,k),by=lerp(f.y,cy+Math.sin(f.a)*d,k);
-      const aim=Math.atan2(cy-by,cx-bx),cheer=PAT?0:ease(seg(t,T_KILL+.5,T_KILL+.8));
+      const aim=Math.atan2(cy-by,cx-bx),cheer=PAT?0:ease(seg(t,T_KILL+.5,T_KILL+.8))*arm;
       if(cheer)hop=Math.abs(Math.sin((t-T_KILL)*9+f.a))*.16*cheer;
+      if(bk>0)hop=Math.max(hop*(1-back),Math.abs(Math.sin(bk*Math.PI*4))*.12*(1-bk*.5));
       draw.push({y:by,f(){
-        const out=easeO(seg(t,.12,T_RUN)),sa=angLerp(aim+swingA+(1-k)*-.9,-Math.PI/2,cheer);
-        body(f,bx,by-hop,{rot:rot+Math.cos(aim)*.1*k,grey:PAT?seg(t,T_KILL+.4,T_KILL+.7)*.6:0});
+        const out=easeO(seg(t,.12,T_RUN))*arm,sa=angLerp(aim+swingA+(1-k)*-.9,-Math.PI/2,cheer);
+        body(f,bx,by-hop,{rot:rot+Math.cos(aim)*.1*k,grey:PAT?seg(t,T_KILL+.4,T_KILL+.7)*.6*arm:0});
         if(out>0&&!(PAT&&dead&&t>T_KILL+.15))sword(bx+Math.cos(aim)*.3,by-hop+Math.sin(aim)*.26+.06,sa,f.len,false,out)}})}
 
     /* ---- the king ---- */
     {const m=easeO(seg(t,T_RUN,T_RUN+.5)),leap=Math.sin(seg(t,T_RUN,T_RUN+.5)*Math.PI)*.3;
+      const hx=king.x-(PAT?0:.42),hy=king.y-(PAT?0:.42); /* (a fallen king must end lying in the middle of his square) */
       const kx=lerp(king.x,cx,m),ky=lerp(king.y,cy,m)-leap;
       let next=null;for(const h of hits)if(h.kind!=='counter'&&t<h.at+.08){next=h;break}
       const want=next?next.f.a:byA[0].a;kShield=angLerp(kShield,want,clamp(dt*16));
@@ -178,19 +186,20 @@ async function play(O){
       kSword=cnt?cnt.f.a+lerp(-1.6,1,easeO(seg(t,cnt.at-.16,cnt.at+.1))):angLerp(kSword,rest0,clamp(dt*10));
       let red=0,off=0;for(const h of hits)if((h.kind==='hit'||h.kind==='break')&&t>=h.at){const q=1-seg(t,h.at,h.at+.28);red=Math.max(red,q);off=Math.max(off,q)}
       const lastH=hits.filter(h=>t>=h.at&&h.kind!=='counter').pop();const pa=lastH?lastH.f.a:0,pushK=lastH?Math.sin(clamp((t-lastH.at)/.22)*Math.PI)*(lastH.kind==='block'?.07:.16):0;
-      const bx=kx-Math.cos(pa)*pushK,by=ky-Math.sin(pa)*pushK;
-      const fall=PAT?0:easeI(seg(t,T_KILL+.2,T_KILL+.62)),bounce=PAT?0:Math.sin(seg(t,T_KILL+.62,T_KILL+.8)*Math.PI)*-.1;
+      const fall=PAT?0:easeI(seg(t,T_KILL+.2,T_KILL+.62));
+      const bx=lerp(kx-Math.cos(pa)*pushK-fall*.1,hx,back),by=lerp(ky-Math.sin(pa)*pushK+fall*.12,hy,back);
+      const bounce=PAT?0:Math.sin(seg(t,T_KILL+.62,T_KILL+.8)*Math.PI)*-.1;
       const tremble=!PAT&&t>T_KILL&&t<T_KILL+.2?rand(-.04,.04):0,hold=t>tBreak&&!dead?Math.sin(t*26)*.012:0;
-      const win=PAT?ease(seg(t,T_KILL+.5,T_KILL+.7)):0,kHop=win*Math.abs(Math.sin((t-T_KILL)*8))*.18;
+      const win=PAT?ease(seg(t,T_KILL+.5,T_KILL+.7)):0,kHop=win*Math.abs(Math.sin((t-T_KILL)*8))*.18*(1-back)+(PAT&&bk>0?Math.abs(Math.sin(bk*Math.PI*3))*.1*(1-bk):0);
       if(PAT&&dead)kSword=win>0?angLerp(kSword,-Math.PI/2,clamp(dt*18)):byA[0].a+easeO(seg(t,T_KILL-.02,T_KILL+.5))*TAU*1.75;
       draw.push({y:by+.001,f(){
-        const out=easeO(seg(t,.12,T_RUN));
-        body(king,bx+tremble+hold-fall*.1,by+fall*.12-kHop,{rot:fall*Math.PI/2*.98+bounce+(!dead?-Math.cos(pa)*off*.18:0),red:Math.max(red,dead&&!PAT?.8*(1-seg(t,T_KILL,T_KILL+.5)):0),grey:PAT?0:seg(t,T_KILL+.6,T_KILL+.9)*.9});
+        const out=easeO(seg(t,.12,T_RUN))*arm;
+        body(king,bx+tremble+hold,by-kHop,{rot:fall*Math.PI/2*lerp(.98,1,back)+bounce+(!dead?-Math.cos(pa)*off*.18:0),red:Math.max(red,dead&&!PAT?.8*(1-seg(t,T_KILL,T_KILL+.5)):0),grey:PAT?0:seg(t,T_KILL+.6,T_KILL+.9)*.9});
         if(!dead||PAT){
           if(out>0)sword(bx+Math.cos(kSword)*.3,by-kHop+Math.sin(kSword)*.26+.06,kSword,.85,true,out);
           if(out>0&&t<tBreak){const bl=lastH&&lastH.kind==='block'?1-seg(t,lastH.at,lastH.at+.15):0;x.save();x.translate(bx+Math.cos(kShield)*(.44-bl*.08),by-kHop+Math.sin(kShield)*.4+.04);x.scale(out*(1+bl*.1),out*(1+bl*.1));x.rotate(Math.cos(kShield)*.18);drawShield(x,hits.filter(h=>h.kind==='block'&&t>=h.at).length);x.restore()}
         }else{ /* the sword flies out of the hand, lands beside him */
-          const q=seg(t,T_KILL,T_KILL+.65);x.save();x.translate(bx+q*.85,by-.1-Math.sin(q*Math.PI)*.8+q*.5);x.rotate(kSword+q*9);drawSword(x,.85,true);x.restore()}
+          const q=seg(t,T_KILL,T_KILL+.65);x.save();x.globalAlpha*=arm;x.translate(bx+q*.85,by-.1-Math.sin(q*Math.PI)*.8+q*.5);x.rotate(kSword+q*9);drawSword(x,.85,true);x.restore()}
       }})}
     draw.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
 
@@ -216,12 +225,12 @@ async function play(O){
 
   /* run (a hidden tab gets no animation frames, so fall back to a timer there) */
   const next=cb=>document.hidden?setTimeout(()=>cb(performance.now()),40):requestAnimationFrame(cb);
-  try{await new Promise(res=>{let t0=null,last=0;const f=now=>{
+  try{await new Promise(res=>{B.classList.add('mateOn');let t0=null,last=0;const f=now=>{
       if(!alive())return res();if(t0===null){t0=now;last=now}
       const sp=window.FX_SPEED||1,t=window.FX_HOLD!=null?window.FX_HOLD:(now-t0)/1000*sp+(window.FX_SEEK||0),dt=Math.min(.05,(now-last)/1000)*sp;last=now;
       try{frame(t,dt)}catch(e){console.warn('mate',e);return res()}
       if(t>=T_END)return res();next(f)};next(f)})}
-  finally{cv.remove();!PAT&&O.onDead&&alive()&&O.onDead()}
+  finally{B.classList.remove('mateOn');cv.remove();!PAT&&O.onDead&&alive()&&O.onDead()}
 }
 window.STORM_MATE={play,preload,crew};
 })();
