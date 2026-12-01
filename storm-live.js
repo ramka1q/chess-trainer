@@ -65,14 +65,15 @@ function putBack(A,from,p){const m=A.map();const order=[from,...ALL.filter(s=>s!
 return{
 /* 1 ─ the dinosaur hunts the nearest piece */
 dino:{i:'🦖',n:'Динозавр',rar:'r',live:true,omen:'🌿 Земля здригається від важких кроків…',
-  d:'Динозавр цілу хвилину повільно ходить по клітинках і йде до найближчої фігури. Не встиг відвести її — зʼїсть. Встиг — він піде до іншої. Короля не чіпає.',
+  d:'Динозавр зʼявляється якнайдалі від усіх фігур, цілу хвилину дуже повільно ходить по клітинках і йде до найближчої фігури. Не встиг відвести її — зʼїсть. Встиг — він піде до іншої. Короля не чіпає.',
   async run(A){
     const s0=A.sz();const W=()=>A.sz()*1.3;const d=mk(A.lay,`width:${W()}px;height:${W()*.8}px;z-index:6;filter:drop-shadow(0 5px 4px rgba(0,0,0,.55));transition:transform .2s`,DINO);
     const mark=mk(A.lay,'opacity:0');mark.className='wxDanger';
-    const edge=rnd([[0,rnd([2,3,4,5])],[7,rnd([2,3,4,5])],[rnd([2,3,4,5]),0],[rnd([2,3,4,5]),7]]);let pos=sqN(edge[0],edge[1]);
-    let c=A.center(pos);const off={x:c.x+(edge[0]===0?-W():edge[0]===7?W():0),y:c.y+(edge[1]===0?W():edge[1]===7?-W():0)};
+    /* it appears on the empty square that is the farthest from every piece, and walks in from the nearer side */
+    const m0=A.map(),men=Object.keys(m0);const far=ALL.filter(s=>!m0[s]).map(s=>({s,d:Math.min(...men.map(p=>cheb(p,s))),e:Math.min(...men.map(p=>manh(p,s))),r:Math.random()})).sort((a,b)=>b.d-a.d||b.e-a.e||b.r-a.r);
+    let pos=far.length?far[0].s:'d4';let c=A.center(pos);const left=c.x<A.sz()*4;const off={x:left?-W():A.sz()*8+W(),y:c.y};d.querySelector('svg').style.transform=left?'':'scaleX(-1)';
     place(d,off,W(),W()*.8);snd.roar();await A.banner('Динозавр!','Ціла хвилина: відводь фігури, до яких він іде');
-    await glide(d,off.x-W()/2,off.y-W()*.4,c.x-W()/2,c.y-W()*.55,700,{hop:s0*.15});snd.thud(.35);
+    await glide(d,off.x-W()/2,off.y-W()*.4,c.x-W()/2,c.y-W()*.55,2200,{hop:s0*.15});snd.thud(.35);await sleep(900);
     const T0=now();let eaten=0;
     while(A.alive()&&now()-T0<60000){
       const m=A.map();const tg=Object.keys(m).filter(s=>m[s].type!=='k');if(!tg.length)break;
@@ -81,10 +82,10 @@ dino:{i:'🦖',n:'Динозавр',rar:'r',live:true,omen:'🌿 Земля зд
       if(t===pos){d.style.transform='scale(1.25) rotate(-8deg)';snd.chomp();const p=m[t];
         const ok=A.kill(t,`Динозавр зʼїв ${colName(p.color)} ${PACC[p.type]} на ${t}.`);await sleep(250);d.style.transform='';
         if(ok){eaten++;A.flash(t,'#ff1744')}else{snd.squeak();const n=near(pos).filter(s=>!m[s]);if(n.length)pos=rnd(n)}
-        await sleep(1350);c=A.center(pos);await glide(d,parseFloat(d.style.left),parseFloat(d.style.top),c.x-W()/2,c.y-W()*.55,1350,{hop:sz*.1});continue}
+        await sleep(2700);c=A.center(pos);await glide(d,parseFloat(d.style.left),parseFloat(d.style.top),c.x-W()/2,c.y-W()*.55,2700,{hop:sz*.1});continue}
       const[pf,pr]=fr(pos),[tf,tr]=fr(t);const nx=sqN(pf+Math.sign(tf-pf),pr+Math.sign(tr-pr));
       const a=A.center(pos),b=A.center(nx);d.querySelector('svg').style.transform=b.x<a.x-1?'scaleX(-1)':b.x>a.x+1?'':d.querySelector('svg').style.transform;
-      pos=nx;await glide(d,a.x-W()/2,a.y-W()*.55,b.x-W()/2,b.y-W()*.55,1860,{hop:sz*.12});snd.thud();A.shake(2);await sleep(390)}
+      pos=nx;await glide(d,a.x-W()/2,a.y-W()*.55,b.x-W()/2,b.y-W()*.55,3720,{hop:sz*.12});snd.thud();A.shake(2);await sleep(780)}
     A.threat(null);mark.remove();snd.roar();
     if(A.alive()){const a=A.center(pos),sz=A.sz();const ex=a.x<sz*4?-W()*1.5:sz*8+W()*.5;await glide(d,a.x-W()/2,a.y-W()*.55,ex,a.y-W()*.55,1200,{hop:sz*.2})}
     if(!eaten)A.say('Ти встиг відвести всі фігури. Динозавр пішов голодним!')}},
@@ -102,7 +103,7 @@ fire:{i:'🔥',n:'Пожежа',rar:'l',live:true,omen:'🚬 Пахне димо
     /* two layers: charred ground (multiplied into the board) and the fire itself */
     const layer=css=>{const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;'+css;A.lay.appendChild(c);return c};
     const gc=layer('mix-blend-mode:multiply'),fc=layer('z-index:2'),gx=gc.getContext('2d'),fx=fc.getContext('2d');
-    const dpr=Math.min(devicePixelRatio||1,LOWL?1:1.5);
+    const dpr=Math.min(devicePixelRatio||1,LOWL?1.4:1.5);
     const spr=(stops)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);stops.forEach(([o,k])=>g.addColorStop(o,k));x.fillStyle=g;x.fillRect(0,0,64,64);return c};
     const S_={core:spr([[0,'rgba(255,250,210,.95)'],[.35,'rgba(255,214,90,.7)'],[1,'rgba(255,160,0,0)']]),mid:spr([[0,'rgba(255,190,60,.85)'],[.45,'rgba(255,120,10,.55)'],[1,'rgba(255,70,0,0)']]),
       red:spr([[0,'rgba(255,95,20,.7)'],[.5,'rgba(215,40,5,.4)'],[1,'rgba(150,15,0,0)']]),cold:spr([[0,'rgba(215,240,255,.85)'],[.4,'rgba(90,170,255,.55)'],[1,'rgba(30,90,230,0)']]),coldGlow:spr([[0,'rgba(70,150,255,.5)'],[1,'rgba(40,100,255,0)']]),smoke:spr([[0,'rgba(45,40,38,.5)'],[.6,'rgba(55,50,48,.22)'],[1,'rgba(60,55,50,0)']]),steam:spr([[0,'rgba(235,240,245,.5)'],[1,'rgba(235,240,245,0)']]),glow:spr([[0,'rgba(255,140,30,.55)'],[1,'rgba(255,90,0,0)']])};
@@ -120,7 +121,7 @@ fire:{i:'🔥',n:'Пожежа',rar:'l',live:true,omen:'🚬 Пахне димо
       for(let i=0;i<30*QF;i++)add({k:'ember',x:c.x+R(-.35,.35),y:c.y+R(-.4,.4),vx:R(-1,1),vy:R(-2.8,-.6),max:R(.7,1.6),size:R(.015,.04)})};
     let last=now(),run=true;A.onClean(()=>{run=false});
     const power=o=>{const t=now();return cl((t-o.t)/2200)*(raining?1-cl((t-raining-o.seed*9)/2600):1)};
-    const frame=()=>{if(!run)return;requestAnimationFrame(frame);const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;if(document.hidden)return;
+    const frame=()=>{if(!run)return;requestAnimationFrame(frame);const t=now();if(LOWL&&t-last<23)return;const dt=Math.min(.05,(t-last)/1000);last=t;if(document.hidden)return;
       const s=A.sz(),w=Math.round(s*8*dpr);if(fc.width!==w){fc.width=fc.height=gc.width=gc.height=w}const u=w/8;
       /* ground */
       gx.setTransform(1,0,0,1,0,0);gx.clearRect(0,0,w,w);gx.setTransform(u,0,0,u,0,0);
@@ -141,7 +142,7 @@ fire:{i:'🔥',n:'Пожежа',rar:'l',live:true,omen:'🚬 Пахне димо
         /* glowing cracks in the ground */
         x.save();x.globalCompositeOperation='lighter';x.globalAlpha=p*(.5+.3*Math.sin(t/260+o.seed));x.strokeStyle=heat>.5?'#ff6a00':'#3f8cff';x.lineWidth=.025;x.beginPath();for(let i=0;i<4;i++){const a=o.seed+i*1.7;x.moveTo(o.x+Math.cos(a)*.08,o.y+.25+Math.sin(a)*.05);x.lineTo(o.x+Math.cos(a+.3)*.26,o.y+.25+Math.sin(a+.3)*.14);x.lineTo(o.x+Math.cos(a)*.44,o.y+.22+Math.sin(a)*.2)}x.stroke();x.restore();
         /* tongues of flame: tall at the sides, lower in front of the piece, three colours each */
-        for(let i=0;i<6;i++){const q=i/5*2-1,sd=o.seed*3+i*2.4,n=Math.sin(t/170+sd)*.5*heat+Math.sin(t/83+sd*1.7)*.3*heat+Math.sin(t/47+sd)*.2*heat,bx=o.x+q*.38,by=o.y+.47-Math.abs(q)*.06,hh=(.38+.42*Math.abs(q)+.17*n)*p,bw=(.15+.02*n)*(.5+.5*p),sway=.1*Math.sin(t/(heat<.5?700:210)+sd)+.06*heat*Math.sin(t/90+sd*2);
+        for(let i=0,nt=LOWL?4:6;i<nt;i++){const q=i/(nt-1)*2-1,sd=o.seed*3+i*2.4,n=Math.sin(t/170+sd)*.5*heat+Math.sin(t/83+sd*1.7)*.3*heat+Math.sin(t/47+sd)*.2*heat,bx=o.x+q*.38,by=o.y+.47-Math.abs(q)*.06,hh=(.38+.42*Math.abs(q)+.17*n)*p,bw=((LOWL?.2:.15)+.02*n)*(.5+.5*p),sway=.1*Math.sin(t/(heat<.5?700:210)+sd)+.06*heat*Math.sin(t/90+sd*2);
           for(const[set,al]of[[C_,1-heat],[T_,heat]])if(al>.02)for(const[z,c0,c1]of set){const H=hh*z,w=bw*(.35+.65*z),g=x.createLinearGradient(0,by,0,by-H*1.1);g.addColorStop(0,c0);g.addColorStop(.45,c1);g.addColorStop(1,c1.replace(/[\d.]+\)$/,'0)'));x.globalAlpha=.85*Math.min(1,p*1.8)*al;x.fillStyle=g;x.beginPath();x.moveTo(bx-w,by);x.bezierCurveTo(bx-w*1.35,by-H*.38,bx-w*.25+sway*.4,by-H*.55,bx+sway*z,by-H);x.bezierCurveTo(bx+w*.45+sway*.5,by-H*.6,bx+w*1.35,by-H*.35,bx+w,by);x.quadraticCurveTo(bx,by+.05,bx-w,by);x.fill()}}
         /* emit: flames from the back, the sides and (lower) in front of the piece */
         o.acc+=dt*26*QF*p*(.3+.7*heat);while(o.acc>1){o.acc--;const z=Math.random(),front=z>.62,side=Math.random()<.45;const ex=side?(Math.random()<.5?-1:1)*R(.22,.42):R(-.36,.36),ey=front?R(.3,.46):R(-.05,.3);

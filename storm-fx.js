@@ -10,7 +10,7 @@ const Q=n=>Math.max(1,Math.round(n*(LOWF?.45:1)));
 const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,k)=>a+(b-a)*k;
 const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,easeO=k=>1-Math.pow(1-k,3),easeI=k=>k*k*k;
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
-function loadImg(src){return new Promise(r=>{if(!src)return r(null);const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src})}
+function loadImg(src){return new Promise(r=>{if(!src)return r(null);const im=new Image();im.onload=()=>{if(!/^data:image\/svg/.test(src))return r(im);const c=document.createElement('canvas');c.width=c.height=224;c.getContext('2d').drawImage(im,0,0,224,224);r(c)};im.onerror=()=>r(null);im.src=src})}
 
 /* ---------- drawing helpers ---------- */
 function drawPiece(x,img,cx,cy,s,{rot=0,a=1,dark=0,glow=null,sx=1}={}){if(!img)return;x.save();x.globalAlpha=a;x.translate(cx,cy);x.rotate(rot);x.scale(sx,1);if(glow){x.shadowColor=glow;x.shadowBlur=s*.35}
@@ -60,8 +60,9 @@ async function play(k,X,commit){
   const B=document.getElementById('board');if(!B){commit();return}
   const res=X.res||{ch:[]},H=X.H;
   const cv=document.createElement('canvas');cv.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:950;pointer-events:none';document.body.appendChild(cv);
-  const dpr=Math.min(devicePixelRatio||1,LOWF?1:2);const x=cv.getContext('2d');
+  const dpr=Math.min(devicePixelRatio||1,LOWF?1.6:2);let x=cv.getContext('2d');
   const fit=()=>{cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
+  const noScroll=e=>{if(e.cancelable)e.preventDefault()};addEventListener('touchmove',noScroll,{passive:false});addEventListener('wheel',noScroll,{passive:false});
   const br=()=>B.getBoundingClientRect();
   const sqEl=sq=>{for(let i=0;i<64;i++)if(X.board.idxToSq(i)===sq)return X.board.sqs[i];return null};
   const C=sq=>{const r=sqEl(sq).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}};
@@ -352,8 +353,10 @@ async function play(k,X,commit){
       if(i===0){x.fillStyle='#263238';rr(-.44,.05,.88,2.1,.07);x.fill();x.stroke();x.fillStyle='#0d0d0d';rr(-.36,.14,.72,1.92,.05);x.fill();for(let k=0;k<26;k++){x.fillStyle=k%3?'#212121':'#424242';x.beginPath();x.arc(((k*37)%66)/100-.33,.22+((k*53)%176)/100,.07,0,TAU);x.fill()}}
       else{const c=['#1b5e20','#0d47a1','#4a148c','#1b5e20'][i-1],l=['#43a047','#1e88e5','#8e24aa','#43a047'][i-1];const g=x.createLinearGradient(-.45,0,.45,0);g.addColorStop(0,c);g.addColorStop(.5,l);g.addColorStop(1,c);x.fillStyle=g;rr(-.45,.05,.9,2.15,.1);x.fill();x.stroke();x.fillStyle='#ffe082';x.fillRect(-.4,.14,.8,.04);x.fillRect(-.4,2.06,.8,.04);x.fillStyle='rgba(255,255,255,.18)';x.fillRect(-.06,.2,.12,1.85);for(const y of[.5,1.1,1.7]){x.fillStyle='#37474f';rr(-.16,y-.09,.32,.18,.04);x.fill();x.stroke()}
         x.fillStyle='#ffe9a8';for(const q of[-1,1])for(let k=0;k<5;k++)x.fillRect(q*.445-.025,.3+k*.36,.05,.2)}};
-    const drawTrain=(front,t)=>{x.save();x.translate(X0+Math.sin(t*60)*s*.008,front);if(up>0)x.rotate(Math.PI);x.scale(s,s);x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=s*.18;
-      for(let i=N-1;i>=0;i--){x.save();x.translate(Math.sin(t*50+i)*.012,LOCO+i*CAR);drawCar(i,t);x.restore()}drawLoco(t);x.restore()};
+    let TB=null;
+    const bake=()=>{const u=s*dpr,px=Math.ceil(u*1.5),py=Math.ceil(u*(LEN+.9));const one=t=>{const c=document.createElement('canvas');c.width=px;c.height=py;const x0=x;x=c.getContext('2d');x.setTransform(u,0,0,u,px/2,u*.35);x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=u*.14;
+        for(let i=N-1;i>=0;i--){x.save();x.translate(0,LOCO+i*CAR);drawCar(i,t);x.restore()}drawLoco(t);x=x0;return c};TB=[one(0),one(.0413)]};
+    const drawTrain=(front,t)=>{if(!TB)bake();x.save();x.translate(X0+Math.sin(t*60)*s*.012,front);if(up>0)x.rotate(Math.PI);const c=TB[Math.floor(t*24)%2],k2=s/(s*dpr);x.drawImage(c,-c.width*k2/2,-s*.35,c.width*k2,c.height*k2);x.restore()};
     if(!go){
       /* ---- the rails are laid ---- */
       const D=4.4,far=up<0?[innerHeight+s,-s]:[-s,innerHeight+s];
@@ -468,7 +471,7 @@ async function play(k,X,commit){
       x.font=`900 ${s*.58}px Arial`;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffd54f';x.shadowColor='#ff4081';x.shadowBlur=s*.25;x.fillText('ДЕП',0,-Hh/2+s*.4);x.shadowBlur=0;
       /* running lights */
       for(let i=0;i<26;i++){const u=i/26,P_=(W+Hh-s*.5)*2,d=u*P_;let px,py;const w=W-s*.28,h=Hh-s*.78,per=d%((w+h)*2);const pd=u*(w+h)*2;if(pd<w){px=-w/2+pd;py=-h/2+s*.25}else if(pd<w+h){px=w/2;py=-h/2+s*.25+pd-w}else if(pd<2*w+h){px=w/2-(pd-w-h);py=h/2+s*.25}else{px=-w/2;py=h/2+s*.25-(pd-2*w-h)}
-        const on=(Math.floor(t*(win||bad?14:6))+i)%3===0;x.fillStyle=on?(bad?'#ff1744':'#fff59d'):'#6a1b4d';if(on){x.shadowColor=bad?'#ff1744':'#ffd54f';x.shadowBlur=s*.12}x.beginPath();x.arc(px,py,s*.055,0,TAU);x.fill();x.shadowBlur=0}
+        const on=(Math.floor(t*(win||bad?14:6))+i)%3===0;x.fillStyle=on?(bad?'#ff1744':'#fff59d'):'#6a1b4d';if(on&&!LOWF){x.shadowColor=bad?'#ff1744':'#ffd54f';x.shadowBlur=s*.12}x.beginPath();x.arc(px,py,s*.055,0,TAU);x.fill();x.shadowBlur=0}
       /* the slot for the piece */
       x.fillStyle='#000';rr(-s*.62,-Hh/2+s*.98,s*1.24,s*.2,s*.1);x.fill();x.strokeStyle='#ffd54f';x.lineWidth=s*.035;x.stroke();
       /* reels */
@@ -508,7 +511,7 @@ async function play(k,X,commit){
   await new Promise(res2=>{let t0=null,last=0;const f=now=>{if(t0===null){t0=now;last=now}const sp=(X.speed||1)*(window.FX_SPEED||1);const t=(now-t0)/1000*sp+(window.FX_SEEK||0),dt=Math.min(.05,(now-last)/1000)*sp;last=now;
       x.clearRect(0,0,innerWidth,innerHeight);try{E.frame(t,dt)}catch(e){console.warn('fx',e);doCommit();return res2()}
       if(t>=E.dur){doCommit();return res2()}next(f)};next(f)});
-  removeEventListener('resize',fit);cv.remove();hidden.forEach(e=>e.style.visibility='');doCommit();
+  removeEventListener('resize',fit);removeEventListener('touchmove',noScroll);removeEventListener('wheel',noScroll);cv.remove();hidden.forEach(e=>e.style.visibility='');doCommit();
 }
 window.STORM_FX={play};
 })();
