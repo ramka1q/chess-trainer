@@ -83,7 +83,7 @@ const EVENTS={
         if(fen)return{fen,ch:[{t:'kill',sq:a,p:m0[a],how:'burn'},{t:'kill',sq:b,p:m0[b],how:'burn'}],note:`Блискавка спалила ${PACC[ty]} на ${a} і ${PACC[ty]} на ${b}.`};
       }
       return null}},
-  crow:{i:'🐦‍⬛',n:'Ворона',rar:'r',omen:'🐦 На підвіконня сіла ворона й дивиться на пішаків…',
+  crow:{i:'🐦‍⬛',n:'Ворона',rar:'c',omen:'🐦 На підвіконня сіла ворона й дивиться на пішаків…',
     d:'Краде пішака в того, в кого їх більше, і кидає його в іншому місці дошки.',
     apply(m0,X){
       const pw=c=>Object.keys(m0).filter(s=>m0[s].type==='p'&&m0[s].color===c);
