@@ -211,7 +211,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
     const disk=[];for(let i=0;i<(LOWH?320:800);i++){const r=Math.pow(Math.random(),.65);disk.push({r:.78+r*2.1,a:R(0,TAU),s:R(.6,1.3),h:R(-.05,.05),c:Math.random()})}
     const fall=[],eats=[],drags=[],rings=[],flights=[],shakes=new Map();
     /* forget whatever was drawn for the piece now standing on sq (its last flight or its trembling) */
-    const drop=sq=>{shakes.delete(sq);for(let i2=flights.length-1;i2>=0;i2--)if(flights[i2].to===sq)flights.splice(i2,1)};
+    const drop=sq=>{shakes.delete(sq);for(let i2=flights.length-1;i2>=0;i2--)if(flights[i2].to===sq||flights[i2].from===sq)flights.splice(i2,1)};
     const col=c=>c<.18?'255,250,235':c<.45?'255,196,110':c<.75?'255,120,60':'180,90,255';
     const imgs={};const img=k=>{if(!imgs[k]){const im=new Image();im.src=PIC(k[0],k[1]);imgs[k]=im}return imgs[k]};
     const C=sq=>{const c=A.center(sq),s=A.sz();return{x:c.x/s,y:c.y/s}};
@@ -295,7 +295,8 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
         const d=cheb(s,at),delay=.4+(d-1)*.8;P.set(s,{key:m[s].color+m[s].type,start:t+delay*1000,fly:null,steps:0});A.fx('hold',s,m[s].color+m[s].type,delay)}
       A.threat([...P.keys()]);
       for(const[s,p]of[...P]){
-        const cur=m[s];if(!cur||cur.color+cur.type!==p.key){P.delete(s);A.fx('free',s);continue}   /* moved away by a player meanwhile */
+        /* the player moved it away in time: it escapes (if it is still close, the hole catches it again) */
+        const cur=m[s];if(!cur||cur.color+cur.type!==p.key){P.delete(s);A.fx('free',s);if(p.fly)A.fx('free',p.fly.to);continue}
         let sq=s;
         if(p.fly){if(t<p.fly.end)continue;const to=p.fly.to;P.delete(s);p.fly=null;
           if(!A.move(s,to,null)){A.fx('free',to);A.fx('free',s);continue}sq=to;P.set(to,p)}

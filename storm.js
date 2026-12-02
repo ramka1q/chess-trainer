@@ -205,7 +205,7 @@ const EVENTS={
       const opts=[];for(const axis of['r','f'])for(let i=2;i<=5;i++){const sq=[0,1,2,3,4,5,6,7].map(j=>axis==='r'?sqN(j,i):sqN(i,j));const w=sq.filter(q=>m0[q]&&m0[q].type!=='k'&&m0[q].color==='w').length,b=sq.filter(q=>m0[q]&&m0[q].type!=='k'&&m0[q].color==='b').length;opts.push({axis,idx:i,sc:Math.min(w,b)*2+Math.min(1,w+b)+Math.random()*1.5})}
       opts.sort((a,b)=>b.sc-a.sc);const L=opts[0];
       return{fen:X.fen,ch:[],lane:{axis:L.axis,idx:L.idx},note:`Райдуга лягла ${L.axis==='r'?`уздовж ${L.idx+1}-ї горизонталі`:`уздовж вертикалі ${FILES[L.idx]}`} на 3 ходи: по ній можна їхати, як тура.`}}},
-  bubble:{i:'🫧',n:'Бульбашки',rar:'c',omen:'🫧 Пахне милом…',
+  bubble:{i:'🫧',n:'Бульбашки',rar:'e',omen:'🫧 Пахне милом…',
     d:'Дві фігури кожного опиняються в бульбашках на 10 ходів. Перший удар по такій фігурі не рахується: бульбашка лусне, а нападник відскочить назад, і хід перейде далі.',
     apply(m0,X){
       const pick=c=>shuffleA(nonKings(m0,c)).slice(0,2);const all=[...pick('w'),...pick('b')];if(!all.length)return null;
@@ -963,7 +963,7 @@ function StormRun(opt){
         const im=d.querySelector('img.pc'),bw=d.lastElementChild;if(im&&im.style.transition&&im.style.transition!=='none'){bw.style.transform=getComputedStyle(im).transform;bw.style.transition='none';bw.getBoundingClientRect();bw.style.transition=im.style.transition;bw.style.transform='none'}}
       if(st.dep&&st.dep.sq===sq)d.insertAdjacentHTML('beforeend',`<span class="wxDep">${DEP_SVG}</span>`);
       /* pieces that castle or promote are drawn by moves.js meanwhile */
-      if(st.hide&&st.hide.includes(sq)){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
+      if((st.hide&&st.hide.includes(sq))||(st.liveHide&&st.liveHide.includes(sq))){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
   }
   const names=()=>{
     if(opt.mode==='friend'){const top=board.flip?'w':'b',bot=board.flip?'b':'w';players(plHtml(top==='w'?'Білі':'Чорні','друг',top),plHtml(bot==='w'?'Білі':'Чорні','друг',bot))}
@@ -1372,7 +1372,8 @@ function StormRun(opt){
       pageCenter(sq){const r=sqEl(sq).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}},
       onMove(f){A.moveFns.push(f)},onClean(f){A._clean.push(f)},
       threat(list){st.threat=list&&list.length?list:null},
-      hide(list){st.hide=list&&list.length?list:null;A.hid=!!st.hide;board.skipAnim=true;board.render()},
+      /* pieces a live event draws itself (kept apart from st.hide, which belongs to castling / promotion) */
+      hide(list){st.liveHide=list&&list.length?list:null;A.hid=!!st.liveHide;board.skipAnim=true;board.render()},
       stopProp(el){['pointerdown','mousedown','touchstart','click'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation()))},
       fx(c,...a){tell(c,a);const f=A.v&&A.v[c];try{return f?f(...a):undefined}catch(e){console.warn('live fx',e)}},
       poke(){if(NETM&&!HOST)netSend({t:'lvc'});else A._poke.forEach(f=>f())},onPoke(f){A._poke.push(f)},
@@ -1399,7 +1400,7 @@ function StormRun(opt){
       move(from,to,note,o){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note,o)},
       add(sq,p,note){const m=mapOf(g);if(m[sq])return false;m[sq]=p;return A.set(m,[{t:'add',sq}],note)},
       randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
-      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;if(A.hid){st.hide=null;A.hid=false}lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
+      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;if(A.hid){st.liveHide=null;A.hid=false}lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
     return A;
   }
   async function botMove(){
