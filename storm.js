@@ -883,7 +883,7 @@ function relay(url,code,role,onOpen){
   const H={},Qd=[],R={open:false,kind:'relay',url,on(ev,f){H[ev]=f;if(ev==='data'){Qd.splice(0).forEach(d=>f(d))}},send(d){if(!R.cli)return;R.seq=(R.seq||0)+1;try{R.cli.publish(`chstorm/${code}/${role==='h'?'g':'h'}`,JSON.stringify({s:R.seq,d}),{qos:1})}catch(e){}},
     close(){if(R.closed)return;R.closed=true;try{if(R.open)R.cli.publish(`chstorm/${code}/${role==='h'?'g':'h'}`,JSON.stringify({bye:1}),{qos:0})}catch(e){}clearInterval(R.hi);setTimeout(()=>{try{R.cli&&R.cli.end(true)}catch(e){}},200)}};
   let last=0;
-  try{R.cli=window.mqtt.connect(url,{clientId:'chs_'+role+'_'+Math.random().toString(36).slice(2,10),keepalive:25,reconnectPeriod:2500,connectTimeout:8000,clean:true})}catch(e){return R}
+  try{R.cli=window.mqtt.connect(url,{clientId:'chs_'+role+'_'+Math.random().toString(36).slice(2,10),keepalive:25,reconnectPeriod:2000,connectTimeout:8000,clean:false})}catch(e){return R}
   const mine=`chstorm/${code}/${role}`,theirs=`chstorm/${code}/${role==='h'?'g':'h'}`;
   R.cli.on('connect',()=>{if(R.closed)return;R.cli.subscribe(mine,{qos:1});if(role==='g'&&!R.open){const hi=()=>{try{R.cli.publish(theirs,JSON.stringify({hello:1}),{qos:0})}catch(e){}};hi();clearInterval(R.hi);R.hi=setInterval(()=>{if(R.open||R.closed)return clearInterval(R.hi);hi()},1200)}});
   R.cli.on('message',(t,buf)=>{if(R.closed)return;let m;try{m=JSON.parse(buf.toString())}catch(e){return}
@@ -932,7 +932,7 @@ function StormRun(opt){
   const me={alive:true,stop};
   const NETM=opt.mode==='net',HOST=NETM&&opt.host;
   const human=opt.mode==='bot'||NETM?(opt.color==='r'?(Math.random()<.5?'w':'b'):opt.color):null;
-  let waitHost=false,q=Promise.resolve(),lastOut=null,hbT=null;
+  let waitHost=false,q=Promise.resolve(),lastOut=null,hbT=null,peerV=null,lastIn=Date.now(),netT0=Date.now(),oldWarned=false,resends=0,outAt=0;
   const L=LEVELS[opt.level]||LEVELS[1];
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
@@ -977,19 +977,32 @@ function StormRun(opt){
   names();
   board.canMove=()=>VW==null&&!busy&&!over&&me.alive&&!waitHost&&(opt.mode==='friend'||g.turn()===human);
   board.onMove=(m,noAnim)=>{if(!board.canMove())return;const mv=playMove(m);if(!mv)return;
-    if(NETM){const o={t:'mv',u:mUci(mv),p:ply};lastOut=o;netSend(o);if(!HOST)waitHost=true}
+    if(NETM){const o={t:'mv',u:mUci(mv),p:ply};lastOut=o;resends=0;outAt=Date.now();netSend(o);if(!HOST)waitHost=true}
     afterMove(mv,noAnim)};
   /* online: messages are processed strictly one after another */
   if(NETM){
-    NET.handler=d=>{if(d.t==='hb'){onHb(d);return}if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
+    NET.handler=d=>{lastIn=Date.now();if(d.t==='hb'){onHb(d);return}if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
     NET.onClose=()=>{if(!me.alive)return;if(!over){over=true;busy=false;render({h:'🔌 Друг відключився. Партію зупинено.',k:'bad'})}else foot()};
     /* heartbeat every 2.5 s: each side says how many moves it has. If the friend is one move behind and that move
        was mine, it got lost on the way (phone asleep, connection switched): send it again. */
-    const hb=()=>{if(!me.alive){clearInterval(hbT);document.removeEventListener('visibilitychange',hbVis);return}if(!document.hidden)netSend({t:'hb',ply,busy:!!busy})};
+    const hb=()=>{if(!me.alive){clearInterval(hbT);document.removeEventListener('visibilitychange',hbVis);return}if(document.hidden)return;/* (debug: sessionStorage.wxOld acts like an old version without heartbeat) */if(sessionStorage.wxOld)return;netSend({t:'hb',ply,busy:!!busy,v:MYV()});oldPeer()};
     const hbVis=()=>{if(!document.hidden)hb()};
     hbT=setInterval(hb,2500);document.addEventListener('visibilitychange',hbVis);
   }
+  /* a friend on an old version sends no heartbeat: warn once, and keep the game going without its help */
+  const MYV=()=>typeof APP_VERSION==='string'?APP_VERSION:'';
+  const verLess=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false};
+  function oldPeer(){
+    if(!me.alive||over||peerV)return;const now=Date.now();
+    if(!oldWarned&&now-netT0>9000){oldWarned=true;toast('⚠️ У друга стара версія тренера, тому ходи можуть губитися. Хай закриє сайт і відкриє його знову (або натисне Ctrl+F5).',9000)}
+    if(busy)return;const peersTurn=g.turn()!==human;
+    /* my move may have got lost: send it again a few times (an old version just answers with a sync) */
+    if(lastOut&&peersTurn&&ply===lastOut.p+1&&resends<3&&now-outAt>[5000,10000,20000][resends]){resends++;netSend(lastOut)}
+    /* guest waiting for the host's move for a long time: ask the host for the position */
+    if(!HOST&&peersTurn&&now-lastIn>6000){lastIn=now;netSend({t:'sync?'})}
+  }
   function onHb(d){
+    if(typeof d.v==='string'&&d.v){if(!peerV&&d.v!==(MYV())){const mine=MYV();toast(`⚠️ У вас різні версії тренера (у тебе ${mine}, у друга ${d.v}). ${verLess(d.v,mine)?'Хай друг':'Ти'} закриє сайт і відкриє знову, щоб ходи не губилися.`,9000)}peerV=d.v}
     if(!me.alive||over||busy||typeof d.ply!=='number')return;
     if(lastOut&&d.ply===lastOut.p&&ply===lastOut.p+1){netSend(lastOut);return}
     if(!HOST&&waitHost&&d.ply===ply&&!d.busy)netSend({t:'sync?'});
