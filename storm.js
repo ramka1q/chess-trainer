@@ -893,7 +893,7 @@ function relay(url,code,role,onOpen){
     if(m.s!=null){if(m.s<=last)return;last=m.s;if(H.data)H.data(m.d);else Qd.push(m.d)}});
   R.cli.on('error',()=>{});
   return R}
-function netSend(d){try{if(NET.conn&&NET.conn.open)NET.conn.send(d)}catch(e){}}
+function netSend(d){/* (debug: localStorage.wxDropNext='mv' loses the next message of that type, to test the resend) */if(localStorage.wxDropNext&&d&&d.t===localStorage.wxDropNext){delete localStorage.wxDropNext;return}try{if(NET.conn&&NET.conn.open)NET.conn.send(d)}catch(e){}}
 function bindConn(c){NET.conn=c;c.on('data',d=>{if(!d||typeof d!=='object')return;if(d.t==='start'&&!NET.isHost){guestStart(d);return}NET.handler&&NET.handler(d)});c.on('close',()=>{if(NET.conn===c){NET.onClose&&NET.onClose()}});c.on('error',()=>{})}
 const netErr=e=>{const t=e&&e.type;return t==='peer-unavailable'?'Запрошення не знайдено. Можливо, друг закрив сторінку або посилання старе.':t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'?'Немає зв’язку з сервером з’єднання. Перевір інтернет і спробуй ще раз.':t==='browser-incompatible'?'Цей браузер не підтримує гру по мережі.':'Не вдалося з’єднатися ('+(t||e&&e.message||'помилка')+').'};
 async function netHost(onReady,onConn,onErr){
@@ -932,7 +932,7 @@ function StormRun(opt){
   const me={alive:true,stop};
   const NETM=opt.mode==='net',HOST=NETM&&opt.host;
   const human=opt.mode==='bot'||NETM?(opt.color==='r'?(Math.random()<.5?'w':'b'):opt.color):null;
-  let waitHost=false,q=Promise.resolve();
+  let waitHost=false,q=Promise.resolve(),lastOut=null,hbT=null;
   const L=LEVELS[opt.level]||LEVELS[1];
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
@@ -977,18 +977,28 @@ function StormRun(opt){
   names();
   board.canMove=()=>VW==null&&!busy&&!over&&me.alive&&!waitHost&&(opt.mode==='friend'||g.turn()===human);
   board.onMove=(m,noAnim)=>{if(!board.canMove())return;const mv=playMove(m);if(!mv)return;
-    if(NETM){netSend({t:'mv',u:mUci(mv)});if(!HOST)waitHost=true}
+    if(NETM){const o={t:'mv',u:mUci(mv),p:ply};lastOut=o;netSend(o);if(!HOST)waitHost=true}
     afterMove(mv,noAnim)};
   /* online: messages are processed strictly one after another */
   if(NETM){
-    NET.handler=d=>{if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
+    NET.handler=d=>{if(d.t==='hb'){onHb(d);return}if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
     NET.onClose=()=>{if(!me.alive)return;if(!over){over=true;busy=false;render({h:'🔌 Друг відключився. Партію зупинено.',k:'bad'})}else foot()};
+    /* heartbeat every 2.5 s: each side says how many moves it has. If the friend is one move behind and that move
+       was mine, it got lost on the way (phone asleep, connection switched): send it again. */
+    const hb=()=>{if(!me.alive){clearInterval(hbT);document.removeEventListener('visibilitychange',hbVis);return}if(!document.hidden)netSend({t:'hb',ply,busy:!!busy})};
+    const hbVis=()=>{if(!document.hidden)hb()};
+    hbT=setInterval(hb,2500);document.addEventListener('visibilitychange',hbVis);
+  }
+  function onHb(d){
+    if(!me.alive||over||busy||typeof d.ply!=='number')return;
+    if(lastOut&&d.ply===lastOut.p&&ply===lastOut.p+1){netSend(lastOut);return}
+    if(!HOST&&waitHost&&d.ply===ply&&!d.busy)netSend({t:'sync?'});
   }
   async function onNet(d){
     if(!me.alive)return;
-    if(d.t==='mv'){if(over)return;const mv=playMove(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
+    if(d.t==='mv'){if(over)return;if(typeof d.p==='number'&&d.p!==ply){if(d.p<ply)return;if(!HOST)netSend({t:'sync?'});else sendReady();return}const mv=playMove(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
     else if(d.t==='ev'&&!HOST){await showEvent(d.k,d.res)}
-    else if(d.t==='ready'&&!HOST){if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
+    else if(d.t==='ready'&&!HOST){/* the host's move itself got lost: play it from here, so the board and history stay right */if(d.lm&&d.ply===ply+1&&!over){const mv=playMove(uciObj(d.lm));if(mv){await afterMove(mv);if(!me.alive)return}}if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}if(typeof d.ply==='number')ply=d.ply;nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
     else if(d.t==='sync?'&&HOST){sendReady()}
     else if(d.t==='resign'){finish(human,'Друг здався. Ти переміг!')}
     else if(d.t==='bye'){if(!over){over=true;busy=false;render({h:'Друг вийшов з партії.',k:'bad'})}}
@@ -1039,7 +1049,7 @@ function StormRun(opt){
     q.querySelector('.send').onclick=()=>send(inp.value);q.querySelector('.x').onclick=done;
     q.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const[g2,t]=QUICK[+b.dataset.q];send(g2+' '+t)});
     me.closeQuill=done;setTimeout(()=>inp.focus(),300)}
-  function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming,forecast})}
+  function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming,forecast,lm:lastOut&&lastOut.p===ply-1?lastOut.u:null})}
 
   /* ---- looking back through the game: every move and every weather event is a step ---- */
   function timeline(){
