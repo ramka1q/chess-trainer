@@ -201,7 +201,7 @@ fire:{i:'🔥',n:'Пожежа',rar:'l',live:true,omen:'🚬 Пахне димо
     if(!burned&&A.alive())A.say('Жодна фігура не згоріла. Чудова реакція!')}},
 /* 3 ─ a black hole: an accretion disk, a photon ring, bent space; it pulls pieces in and spaghettifies them */
 hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілки годинника крутяться назад…',
-  d:'Посеред дошки відкривається чорна діра. 10 секунд вона щодві секунди підтягує на клітинку до себе фігури, що стоять не далі ніж за 2 клітинки. Хто потрапить у центр — зникає. Королі занадто важкі.',
+  d:'Посеред дошки відкривається чорна діра на 17 секунд. Фігури, що стоять не далі ніж за 2 клітинки, спершу тремтять, а потім повільно пливуть до неї. Хто долетить до центру — зникає. Королі занадто важкі.',
   view(A){
     const LOWH=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||innerWidth<760||(navigator.hardwareConcurrency||8)<=4;
     const R=R_,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),TAU=Math.PI*2;
@@ -248,10 +248,10 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
         const a=C(fl.from),b=C(fl.to),k=cl((t-fl.t)/(fl.dur*1000)),q=fl.first?k*k:k,dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1;
         const px=a.x+(b.x-a.x)*q,py=a.y+(b.y-a.y)*q,ang=Math.atan2(dy,dx)+Math.PI/2,st2=.06+.18*(1-Math.min(1,dl/2.5));
         x.save();x.globalAlpha=.3;x.strokeStyle='#d1b3ff';x.lineWidth=.07;x.lineCap='round';x.beginPath();x.moveTo(px-(b.x-a.x)*.35,py-(b.y-a.y)*.35);x.lineTo(px,py);x.stroke();x.restore();
-        x.save();x.translate(px,py);x.rotate(ang);x.scale(1-st2*.5,1+st2);x.rotate(-ang);x.drawImage(im,-.5,-.5,1,1);x.restore()}
+        x.save();x.globalAlpha=1;x.globalCompositeOperation='source-over';x.translate(px,py);x.rotate(ang);x.scale(1-st2*.5,1+st2);x.rotate(-ang);x.drawImage(im,-.5,-.5,1,1);x.restore()}
       /* pieces held by the pull before they start moving: they tremble and lean towards the hole */
       for(const [sq,m0] of shakes){const im=img(m0.key);if(!im.complete||!im.naturalWidth)continue;const a=C(sq),dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1,pre=cl((t-m0.t)/(m0.delay*1000+1)),sh=Math.sin(t/22+m0.ph)*.03*(.4+pre),ln=pre*.1;
-        x.drawImage(im,a.x-.5+dx/dl*(ln+sh),a.y-.5+dy/dl*(ln+sh),1,1)}
+        x.globalAlpha=1;x.drawImage(im,a.x-.5+dx/dl*(ln+sh),a.y-.5+dy/dl*(ln+sh),1,1)}
       /* pieces dragged one square closer */
       for(let i=drags.length-1;i>=0;i--){const d=drags[i],k=(t-d.t)/450;if(k>=1){drags.splice(i,1);continue}const a=C(d.from),b=C(d.to);x.globalAlpha=(1-k)*.7;x.strokeStyle='#d1b3ff';x.lineCap='round';x.lineWidth=.07*(1-k);
         for(const off of[-.18,0,.18]){x.beginPath();x.moveTo(a.x+off*(b.y-a.y),a.y-off*(b.x-a.x));x.lineTo(lerpN(a.x,b.x,.6+k*.4)+off*(b.y-a.y),lerpN(a.y,b.y,.6+k*.4)-off*(b.x-a.x));x.stroke()}}
@@ -285,7 +285,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
     await A.banner('Чорна діра!','Тримай фігури подалі від неї');await A.fx('open',at);
     /* every piece within two squares is caught: it trembles (longer when farther), then floats towards the hole,
        one square at a time and without stopping, 1.7 s per square, until it falls in or the hole closes */
-    let eaten=0;const T0=now(),LEN=11000,STEP=1700;const P=new Map();let lastPulse=0,lastHid='';
+    let eaten=0;const T0=now(),LEN=17000,STEP=5100;const P=new Map();let lastPulse=0,lastHid='';
     const hide=()=>{const l=[...P.keys()].sort().join(',');if(l!==lastHid){lastHid=l;A.fx('hidden',l?l.split(','):null)}};
     while(A.alive()&&(now()-T0<LEN||[...P.values()].some(p=>p.fly))){
       await sleep(50);if(!A.alive())break;const t=now(),m=A.map(),open=t-T0<LEN;
