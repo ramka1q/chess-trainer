@@ -1282,7 +1282,10 @@ function StormRun(opt){
     if(!b||!a)return h.R=null;
     const cb=b.cp;let ca=mUci(h.mv)===b.best?cb:-a.cp;
     const drop=cb-ca;const caN=drop>45?ca+45:cb;
-    let c;try{c=classifyMove(h.fenB,h.mv,cb,mUci(h.mv)===b.best?cb:caN,b.best,b.second)}catch(e){c=null}
+    /* opening theory: the first moves of the game, still level and sound, count as book (same rule as the game review) */
+    const ms=H.filter(x=>x.mv),i=ms.indexOf(h),prev=i>0&&i<10?await rateMove(ms[i-1]):null;
+    const book=i>=0&&i<10&&!h.mv.special&&(i===0||(prev&&prev.c==='book'))&&drop<70&&Math.abs(cb)<120&&(!h.mv.captured||h.mv.captured==='p');
+    let c;try{c=book?'book':classifyMove(h.fenB,h.mv,cb,mUci(h.mv)===b.best?cb:caN,b.best,b.second)}catch(e){c=null}
     return h.R={cb,s:ca,e:h.mv.color==='w'?ca:-ca,b:b.best,sc:b.second,c};
   }
   async function liveRate(h){
