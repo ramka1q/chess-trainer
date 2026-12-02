@@ -999,7 +999,7 @@ function StormRun(opt){
     if(d.t==='lvx'){const a=d.a||[];
       if(d.c==='@say')return A.sayL(...a);if(d.c==='@log')return A.logL(a[0]);if(d.c==='@flash')return A.flashL(...a);if(d.c==='@banner'){A.bannerL(...a);return}
       const f=A.v&&A.v[d.c];if(!f)return;if(f.now){try{f(...a)}catch(e){console.warn(e)}return}A.q=A.q.then(()=>f(...a)).catch(e=>console.warn('live view',e))}
-    else if(d.t==='lvs'){if(VW!=null)exitView();if(A.hid){st.hide=null;A.hid=false}if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=!d.slide;board.animDur=d.slide||null;board.set(g);board.animDur=null}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
+    else if(d.t==='lvs'){if(VW!=null)exitView();if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=!d.slide;board.animDur=d.slide||null;board.set(g);board.animDur=null}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
     else if(d.t==='lve'){A.q.then(()=>{A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}})}
   }
   /* ---- letters: the chat of an online game, delivered as sealed scrolls ---- */
@@ -1389,7 +1389,7 @@ function StormRun(opt){
         g=new Chess(fen);
         followCh(ch);for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
           if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
-        board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;if(A.hid){st.hide=null;A.hid=false}board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
+        board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
         A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null,slide:sl||0});if(note&&!busy&&!RV)render();
         if(checkOver()){A.ended=true;return true}
         unstick();if(g.in_check())snd&&snd('check');

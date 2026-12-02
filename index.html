@@ -274,9 +274,9 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.12.1" defer></script>
+<script src="storm-live.js?v=2.12.2" defer></script>
 <script src="storm-fx.js?v=2.12.0" defer></script>
-<script src="storm.js?v=2.12.1" defer></script>
+<script src="storm.js?v=2.12.2" defer></script>
 <script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -885,7 +885,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.12.1';
+const APP_VERSION='2.12.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3475,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.12.2':['🕳 Чорна діра: фігури пливуть до неї без зупинок, утричі повільніше, а далекі спершу довше тремтять'],
   '2.12.1':['🫧 Бульбашка тепер плавно їде разом зі своєю фігурою','🕳 Чорна діра: фігури плавно летять до неї, а далекі спершу довше тремтять і тягнуться','☀ Сонячний промінь більше не падає на ферзя'],
   '2.12.0':['☀ Новий звичайний івент «Сонячний промінь»: одна фігура кожного наступним ходом може піти ще й як король','🌈 Новий рідкісний івент «Райдужна доріжка»: по ній фігури 3 ходи їздять, як тура','🫧 Новий звичайний івент «Бульбашки»: перший удар по фігурі в бульбашці не рахується','✒ Чат у грі по мережі: листи-сувої з восковою печаткою й швидкі шахові фрази','🕳 У чорній дірі фігури тепер плавно пливуть до неї'],
   '2.11.1':['🕳 Нова чорна діра: акреційний диск, світне кільце, викривлений простір, фігури розтягує й затягує по спіралі. Справжні записані звуки космосу','🕳 Чорна діра тепер міфічна й трохи слабша: тягне фігури лише з відстані до 2 клітинок','🎲 Виправлено шанси: подія з прогнозу тепер обирається рівно, тому рідкісні, епічні й легендарні трапляються так, як задумано'],

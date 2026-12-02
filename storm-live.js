@@ -209,7 +209,9 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
     const dpr=Math.min(devicePixelRatio||1,LOWH?1.4:1.6);
     let at=null,born=0,closing=0,run=true,last=now(),pulseT=-9;
     const disk=[];for(let i=0;i<(LOWH?320:800);i++){const r=Math.pow(Math.random(),.65);disk.push({r:.78+r*2.1,a:R(0,TAU),s:R(.6,1.3),h:R(-.05,.05),c:Math.random()})}
-    const fall=[],eats=[],drags=[],rings=[],flights=[];
+    const fall=[],eats=[],drags=[],rings=[],flights=[],shakes=new Map();
+    /* forget whatever was drawn for the piece now standing on sq (its last flight or its trembling) */
+    const drop=sq=>{shakes.delete(sq);for(let i2=flights.length-1;i2>=0;i2--)if(flights[i2].to===sq)flights.splice(i2,1)};
     const col=c=>c<.18?'255,250,235':c<.45?'255,196,110':c<.75?'255,120,60':'180,90,255';
     const imgs={};const img=k=>{if(!imgs[k]){const im=new Image();im.src=PIC(k[0],k[1]);imgs[k]=im}return imgs[k]};
     const C=sq=>{const c=A.center(sq),s=A.sz();return{x:c.x/s,y:c.y/s}};
@@ -242,11 +244,14 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
         x.strokeStyle=`rgba(190,130,255,${.5*G})`;x.lineWidth=.02;x.beginPath();x.ellipse(o.x,o.y,core*1.2,core*1.14,0,0,TAU);x.stroke();x.globalCompositeOperation='source-over'}
       x.globalCompositeOperation='lighter';drawDisk(true);x.globalCompositeOperation='source-over';
       /* pieces pulled one square closer: they tremble (longer when farther), then slide in, faster and faster */
-      for(const fl of flights){const im=img(fl.key);if(!im.complete||!im.naturalWidth)continue;const a=C(fl.from),b=C(fl.to),st0=fl.t+fl.delay*1000,k=cl((t-st0)/560),q=k*k*k,pre=cl((t-fl.t)/(fl.delay*1000+1));
-        const dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1,shiv=k<=0?Math.sin(t/22+fl.ph)*.035*(.4+pre):0,lean=k<=0?pre*.08:0;
-        const px=a.x+(b.x-a.x)*q+dx/dl*(lean+shiv),py=a.y+(b.y-a.y)*q+dy/dl*(lean+shiv);
-        if(k>0&&k<1){x.save();x.globalAlpha=.35*(1-k);x.strokeStyle='#d1b3ff';x.lineWidth=.08;x.lineCap='round';x.beginPath();x.moveTo(a.x+(b.x-a.x)*Math.max(0,q-.25),a.y+(b.y-a.y)*Math.max(0,q-.25));x.lineTo(px,py);x.stroke();x.restore()}
-        x.save();x.translate(px,py);x.rotate(Math.atan2(dy,dx)+Math.PI/2);x.scale(1-.12*q*(1-q)*4,1+.25*q*(1-q)*4);x.rotate(-(Math.atan2(dy,dx)+Math.PI/2));x.globalAlpha=1;x.drawImage(im,-.5,-.5,1,1);x.restore()}
+      for(let i2=flights.length-1;i2>=0;i2--){const fl=flights[i2],im=img(fl.key);if(t-fl.t>fl.dur*1000+3000){flights.splice(i2,1);continue}if(!im.complete||!im.naturalWidth)continue;
+        const a=C(fl.from),b=C(fl.to),k=cl((t-fl.t)/(fl.dur*1000)),q=fl.first?k*k:k,dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1;
+        const px=a.x+(b.x-a.x)*q,py=a.y+(b.y-a.y)*q,ang=Math.atan2(dy,dx)+Math.PI/2,st2=.06+.18*(1-Math.min(1,dl/2.5));
+        x.save();x.globalAlpha=.3;x.strokeStyle='#d1b3ff';x.lineWidth=.07;x.lineCap='round';x.beginPath();x.moveTo(px-(b.x-a.x)*.35,py-(b.y-a.y)*.35);x.lineTo(px,py);x.stroke();x.restore();
+        x.save();x.translate(px,py);x.rotate(ang);x.scale(1-st2*.5,1+st2);x.rotate(-ang);x.drawImage(im,-.5,-.5,1,1);x.restore()}
+      /* pieces held by the pull before they start moving: they tremble and lean towards the hole */
+      for(const [sq,m0] of shakes){const im=img(m0.key);if(!im.complete||!im.naturalWidth)continue;const a=C(sq),dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1,pre=cl((t-m0.t)/(m0.delay*1000+1)),sh=Math.sin(t/22+m0.ph)*.03*(.4+pre),ln=pre*.1;
+        x.drawImage(im,a.x-.5+dx/dl*(ln+sh),a.y-.5+dy/dl*(ln+sh),1,1)}
       /* pieces dragged one square closer */
       for(let i=drags.length-1;i>=0;i--){const d=drags[i],k=(t-d.t)/450;if(k>=1){drags.splice(i,1);continue}const a=C(d.from),b=C(d.to);x.globalAlpha=(1-k)*.7;x.strokeStyle='#d1b3ff';x.lineCap='round';x.lineWidth=.07*(1-k);
         for(const off of[-.18,0,.18]){x.beginPath();x.moveTo(a.x+off*(b.y-a.y),a.y-off*(b.x-a.x));x.lineTo(lerpN(a.x,b.x,.6+k*.4)+off*(b.y-a.y),lerpN(a.y,b.y,.6+k*.4)-off*(b.x-a.x));x.stroke()}}
@@ -268,31 +273,40 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
       pulse(){pulseT=now();rings.push({t:now(),dir:-1});rec('bh_pulse',.9);A.shake(4)},
       drag(from,to){drags.push({from,to,t:now()});rec('bh_drag',.45,R(.9,1.15))},
       eat(sq,key,delay=0){eats.push({sq,key,t:now(),delay});setTimeout(()=>rec('bh_eat',.8,R(.85,1.1)),delay*1000)},
-      /* one pull: every piece flies on the canvas; the real ones stay hidden until the board is updated */
-      pull(list){A.hide(list.map(x=>x[0]));const n=now();let end=0;
-        for(const[from,to,key,d,eat]of list){const delay=Math.max(0,d-1)*.28;end=Math.max(end,delay+(eat?1.5:.6));
-          if(eat)eats.push({sq:from,key,t:n,delay});else{flights.push({from,to,key,t:n,delay,ph:R(0,6)});setTimeout(()=>rec('bh_drag',.4,R(.9,1.15)),delay*1000)}}
-        setTimeout(()=>{flights.length=0},end*1000+900);return sleep(end*1000+60)},
+      /* the pull, step by step: a piece trembles, then floats square after square without stopping */
+      hold(sq,key,delay){drop(sq);shakes.set(sq,{key,delay,t:now(),ph:R(0,6)})},
+      fly(from,to,key,dur,first){drop(from);flights.push({from,to,key,dur,first,t:now()});if(first)rec('bh_drag',.4,R(.85,1.1))},
+      free(sq){drop(sq)},
+      hidden(list){A.hide(list)},
       async close(){closing=now();rec('bh_close',.85);await sleep(1000);at=null},
       cleanup(){run=false;cv.remove()}}},
   async run(A){
     const m=A.map();const cand=['d4','e4','d5','e5','c4','f4','c5','f5'].filter(s=>!m[s]||m[s].type!=='k');const at=rnd(cand.length?cand:['d4']);
     await A.banner('Чорна діра!','Тримай фігури подалі від неї');await A.fx('open',at);
-    let eaten=0;const T0=now();let pulls=0;
-    while(A.alive()&&pulls<5){
-      const mm=A.map();A.threat(near(at).filter(s=>mm[s]&&mm[s].type!=='k'));
-      await sleep(Math.max(0,T0+2000*(pulls+1)-now()));if(!A.alive())break;pulls++;A.fx('pulse');
-      /* only pieces up to two squares away feel it */
-      const mp=A.map();const list=Object.keys(mp).filter(s=>mp[s].type!=='k'&&s!==at&&cheb(s,at)<=2).sort((a,b)=>cheb(a,at)-cheb(b,at));
-      /* work out the whole pull on a copy first, then animate it, then change the board once */
-      const m2=A.map(),plan=[],ch=[],notes=[];
-      for(const s of list){const p=m2[s];if(!p)continue;const[f,r]=fr(s),[af,ar]=fr(at);const to=sqN(f+Math.sign(af-f),r+Math.sign(ar-r)),d=cheb(s,at);
-        if(to===at){plan.push([s,to,p.color+p.type,d,1]);ch.push({t:'kill',sq:s});notes.push(`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`);delete m2[s]}
-        else if(!m2[to]){plan.push([s,to,p.color+p.type,d,0]);ch.push({t:'move',from:s,to});m2[to]=p;delete m2[s]}}
-      if(plan.length){await A.fx('pull',plan);if(!A.alive())break;
-        if(A.set(m2,ch,null,{keepHidden:false})){eaten+=ch.filter(c=>c.t==='kill').length;notes.forEach(n=>A.log(n))}
-        else{A.hide(null);for(const[s,to,,,e]of plan){const p=A.map()[s];if(!p)continue;if(e){if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`))eaten++}else if(!A.map()[to])A.move(s,to,null)}}}
-      await sleep(150)}
+    /* every piece within two squares is caught: it trembles (longer when farther), then floats towards the hole,
+       one square at a time and without stopping, 1.7 s per square, until it falls in or the hole closes */
+    let eaten=0;const T0=now(),LEN=11000,STEP=1700;const P=new Map();let lastPulse=0,lastHid='';
+    const hide=()=>{const l=[...P.keys()].sort().join(',');if(l!==lastHid){lastHid=l;A.fx('hidden',l?l.split(','):null)}};
+    while(A.alive()&&(now()-T0<LEN||[...P.values()].some(p=>p.fly))){
+      await sleep(50);if(!A.alive())break;const t=now(),m=A.map(),open=t-T0<LEN;
+      if(open&&t-lastPulse>2000){lastPulse=t;A.fx('pulse')}
+      /* new pieces in reach */
+      if(open)for(const s of Object.keys(m)){if(m[s].type==='k'||s===at||P.has(s)||cheb(s,at)>2)continue;if([...P.values()].some(p=>p.fly&&p.fly.to===s))continue;
+        const d=cheb(s,at),delay=.4+(d-1)*.8;P.set(s,{key:m[s].color+m[s].type,start:t+delay*1000,fly:null,steps:0});A.fx('hold',s,m[s].color+m[s].type,delay)}
+      A.threat([...P.keys()]);
+      for(const[s,p]of[...P]){
+        const cur=m[s];if(!cur||cur.color+cur.type!==p.key){P.delete(s);A.fx('free',s);continue}   /* moved away by a player meanwhile */
+        let sq=s;
+        if(p.fly){if(t<p.fly.end)continue;const to=p.fly.to;P.delete(s);p.fly=null;
+          if(!A.move(s,to,null)){A.fx('free',to);A.fx('free',s);continue}sq=to;P.set(to,p)}
+        if(t<p.start)continue;if(!open){P.delete(sq);A.fx('free',sq);continue}
+        if(sq!==s){/* just landed: go on at once */}
+        const mm=sq===s?m:A.map(),[f2,r2]=fr(sq),[af,ar]=fr(at),to=sqN(f2+Math.sign(af-f2),r2+Math.sign(ar-r2)),pc=mm[sq];
+        if(to===at){P.delete(sq);A.fx('free',sq);A.fx('eat',sq,p.key);if(A.kill(sq,`Чорна діра поглинула ${colName(pc.color)} ${PACC[pc.type]}.`))eaten++;continue}
+        if(mm[to]||[...P.values()].some(q=>q.fly&&q.fly.to===to)){if(sq!==s)A.fx('hold',sq,p.key,.3);continue}   /* blocked: it waits, trembling */
+        p.fly={to,end:t+STEP};A.fx('fly',sq,to,p.key,STEP/1000,p.steps===0);p.steps++}
+      hide()}
+    P.clear();hide();
     A.threat(null);await sleep(900);await A.fx('close');
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},
 /* 4 ─ FOURTH WALL: somebody else's mouse. Online both players see it, and either of them may scare it */
