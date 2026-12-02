@@ -55,10 +55,12 @@ function depResolve(m0,X,sq){
 const RING=(()=>{const a=[];for(let f=0;f<8;f++)a.push(sqN(f,7));for(let r=6;r>=0;r--)a.push(sqN(7,r));for(let f=6;f>=0;f--)a.push(sqN(f,0));for(let r=1;r<7;r++)a.push(sqN(0,r));return a})();
 /* the second ring, b2..g7 */
 const RING2=(()=>{const a=[];for(let f=1;f<7;f++)a.push(sqN(f,6));for(let r=5;r>=1;r--)a.push(sqN(6,r));for(let f=5;f>=1;f--)a.push(sqN(f,1));for(let r=2;r<6;r++)a.push(sqN(1,r));return a})();
-const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.5,col:'#749BBF'},e:{n:'епічна',w:.7,col:'#B388FF'},l:{n:'легендарна',w:.3,col:'#F7C631'}};
+/* the tornado starts mythic and becomes epic after about 20 moves of the game */
+const TORNADO={epic:false};
+const RAR={c:{n:'звичайна',w:3,col:'#8b8987'},r:{n:'рідкісна',w:1.5,col:'#749BBF'},e:{n:'епічна',w:.7,col:'#B388FF'},m:{n:'міфічна',w:.12,col:'#FF4081'},l:{n:'легендарна',w:.3,col:'#F7C631'}};
 
 const EVENTS={
-  tornado:{i:'🌪',n:'Торнадо',rar:'e',omen:'🍃 Вітер завиває, фіранки здуваються…',
+  tornado:{i:'🌪',n:'Торнадо',get rar(){return TORNADO.epic?'e':'m'},omen:'🍃 Вітер завиває, фіранки здуваються…',
     d:'Край дошки прокручується на 2 клітинки, а друге коло всередині на 1 клітинку в інший бік. Пішаків, яких занесло на перший чи останній ряд, здуває. Королі стоять.',
     apply(m0,X){
       const spin=(m,ring,n,ch)=>{const slots=ring.filter(q=>!(m0[q]&&m0[q].type==='k')),pcs=slots.map(q=>m0[q]||null);slots.forEach(q=>delete m[q]);
@@ -68,7 +70,7 @@ const EVENTS={
       /* the strongest spin that leaves a legal position */
       const tries=[];for(const[a,b]of[[2,1],[2,0],[1,1],[1,0],[0,1]])for(const d of shuffleA([1,-1]))tries.push([a*d,-b*d]);
       for(const[a,b]of tries){const m={...m0},ch=[];if(a)spin(m,RING,a,ch);if(b)spin(m,RING2,b,ch);const fen=ch.length&&valid(m,X.turn,X.fen);
-        if(fen){const k=ch.filter(c=>c.t==='kill').length;return{fen,ch,note:`Торнадо розкрутило дошку: ${[a?`край на ${Math.abs(a)}`:'',b?`друге коло на ${Math.abs(b)}${a?' в інший бік':''}`:''].filter(Boolean).join(', ')}${k?`. Здуло пішаків: ${k}`:''}.`}}}
+        if(fen){const k=ch.filter(c=>c.t==='kill').length;return{fen,ch,spin:{a,b},note:`Торнадо розкрутило дошку: ${[a?`край на ${Math.abs(a)}`:'',b?`друге коло на ${Math.abs(b)}${a?' в інший бік':''}`:''].filter(Boolean).join(', ')}${k?`. Здуло пішаків: ${k}`:''}.`}}}
       return null}},
   lightning:{i:'⚡',n:'Блискавка',rar:'r',omen:'⚡ Десь далеко гримить…',
     d:'Б’є двічі: спалює по одній однаковій фігурі в кожного.',
@@ -849,14 +851,15 @@ function StormRun(opt){
   let g=opt.fen?new Chess(opt.fen):new Chess(),busy=false,over=false,ply=0;
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
+  const tornadoAt=36+Math.floor(Math.random()*9);TORNADO.epic=false;
   const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
   let RV=null;           /* review state while the post-game review is open */
   $('#evalbar').style.visibility=showQ?'':'hidden';
-  const log=[];const okFc=a=>a.filter(k=>EVENTS[k]&&!(NETM&&EVENTS[k].live));
-  let forecast=okFc(opt.forecast||[]);if(!forecast.length)forecast=makeForecast(NETM);
+  const log=[];const okFc=a=>a.filter(k=>EVENTS[k]);
+  let forecast=okFc(opt.forecast||[]);if(!forecast.length)forecast=makeForecast(false);
   function setForecast(a){a=okFc(a);if(!a.length||a.join()===forecast.join())return;forecast=a;log.push({e:'📻 Прогноз погоди змінився: '+a.map(k=>EVENTS[k].n).join(', ')});toast('📻 Прогноз погоди змінився!',2600);snd&&snd('click')}
   board.clear();board.flip=human==='b';board.set(g);board.showDots=true;
   /* board hooks: frozen pieces cannot move, ice / ufo marks drawn after every render */
@@ -886,17 +889,30 @@ function StormRun(opt){
     afterMove(mv,noAnim)};
   /* online: messages are processed strictly one after another */
   if(NETM){
-    NET.handler=d=>{q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
+    NET.handler=d=>{if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
     NET.onClose=()=>{if(!me.alive)return;if(!over){over=true;busy=false;render({h:'🔌 Друг відключився. Партію зупинено.',k:'bad'})}else foot()};
   }
   async function onNet(d){
     if(!me.alive)return;
-    if(d.t==='mv'){if(over)return;const mv=g.move(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});return}if(!HOST)waitHost=true;await afterMove(mv)}
+    if(d.t==='mv'){if(over)return;const mv=g.move(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
     else if(d.t==='ev'&&!HOST){await showEvent(d.k,d.res)}
     else if(d.t==='ready'&&!HOST){if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
     else if(d.t==='sync?'&&HOST){sendReady()}
     else if(d.t==='resign'){finish(human,'Друг здався. Ти переміг!')}
     else if(d.t==='bye'){if(!over){over=true;busy=false;render({h:'Друг вийшов з партії.',k:'bad'})}}
+  }
+  /* online guest: the host runs the live event, this side only draws it */
+  function liveRemote(d){
+    if(!me.alive||RV)return;
+    if(d.t==='live'){const ev=EVENTS[d.k];if(!ev||!ev.live||!ev.view)return;if(st.live)try{st.live.cleanup()}catch(e){}
+      const A=liveApi(d.k);st.live=A;A.v=ev.view(A);S.storm.seen[d.k]=(S.storm.seen[d.k]||0)+1;save();
+      log.push({e:`${ev.i} ${esc(ev.n)}`,h:H.length});H.push({ev:d.k,i:ev.i,note:ev.n,fen:g.fen()});render({h:`${ev.i} <b>${ev.n}</b><br>${esc(ev.d)}`,k:'warn'});return}
+    const A=st.live;if(!A)return;
+    if(d.t==='lvx'){const a=d.a||[];
+      if(d.c==='@say')return A.sayL(...a);if(d.c==='@log')return A.logL(a[0]);if(d.c==='@flash')return A.flashL(...a);if(d.c==='@banner'){A.bannerL(...a);return}
+      const f=A.v&&A.v[d.c];if(!f)return;if(f.now){try{f(...a)}catch(e){console.warn(e)}return}A.q=A.q.then(()=>f(...a)).catch(e=>console.warn('live view',e))}
+    else if(d.t==='lvs'){if(VW!=null)exitView();if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=true;board.set(g)}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
+    else if(d.t==='lve'){A.q.then(()=>{A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}})}
   }
   function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming,forecast})}
 
@@ -942,7 +958,7 @@ function StormRun(opt){
     if(over&&NETM){
       const alive=!!(NET.conn&&NET.conn.open);
       $('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір</button>`+(HOST&&alive?`<button class="btn" id="wxAgain">↻ Реванш (кольори міняються)</button>`:alive?`<div class="small mut" style="flex:1;align-self:center">Чекаємо, поки друг почне реванш…</div>`:'')+`<button class="btn g" id="wxMenu">Вийти</button>`;$('#pf').style.display='flex';
-      if($('#wxAgain'))$('#wxAgain').onclick=()=>{const fc=makeForecast(true),na=Math.max(6,gap());netSend({t:'start',color:human,freq:opt.freq,forecast:fc,nextAt:na,showQ:opt.showQ});stop(true);CUR=StormRun({...opt,color:other(human),forecast:fc,nextAt:na})};
+      if($('#wxAgain'))$('#wxAgain').onclick=()=>{const fc=makeForecast(false),na=Math.max(6,gap());netSend({t:'start',color:human,freq:opt.freq,forecast:fc,nextAt:na,showQ:opt.showQ});stop(true);CUR=StormRun({...opt,color:other(human),forecast:fc,nextAt:na})};
       $('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(over&&!opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір партії</button><button class="btn g" id="wxAgain">↻ Ще раз</button><button class="btn g" id="wxMenu">Налаштування</button>`;$('#pf').style.display='flex';$('#wxAgain').onclick=()=>{stopCur();CUR=StormRun(opt)};$('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxGal">🎬 Обрати анімацію</button><button class="btn g sm" id="wxGalX">Вийти</button>`;$('#pf').style.display='flex';$('#wxGal').onclick=()=>galleryPick();$('#wxGalX').onclick=()=>showView('storm');return}
@@ -973,6 +989,7 @@ function StormRun(opt){
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
     ply++;
+    if(!TORNADO.epic&&ply>=tornadoAt){TORNADO.epic=true;log.push({e:'🌪 Торнадо стало епічним: тепер воно випадає частіше.'})}
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
     /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
@@ -1013,7 +1030,7 @@ function StormRun(opt){
 
   async function weather(){
     if(NETM&&!HOST)return; /* the host decides the weather */
-    if(!opt.gallery&&ply%FC_EVERY===0)setForecast(makeForecast(NETM,forecast));
+    if(!opt.gallery&&ply%FC_EVERY===0)setForecast(makeForecast(false,forecast));
     /* a piece stepped on the machine */
     if(st.dep&&st.lastTo===st.dep.sq&&g.get(st.dep.sq)){await runEvent('depSpin',{depSq:st.dep.sq});if(over||!me.alive)return}
     /* UFO brings its passenger back */
@@ -1027,7 +1044,7 @@ function StormRun(opt){
   }
   async function runEvent(k,extra){
     if(!me.alive)return;busy=true;const ev=EVENTS[k];
-    if(ev.live){if(NETM||st.live)return;return startLive(k)}
+    if(ev.live){if(st.live)return;return startLive(k)}
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
     const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP,train:extra.train||st.train,depSq:extra.depSq};
     let res;
@@ -1171,8 +1188,8 @@ function StormRun(opt){
     S.storm.seen[k]=(S.storm.seen[k]||0)+1;save();
     log.push({e:`${ev.i} ${esc(ev.n)}`,h:H.length});H.push({ev:k,i:ev.i,note:ev.n,fen:g.fen()});
     render({h:`${ev.i} <b>${ev.n}</b><br>${esc(ev.d)}`,k:'warn'});
-    const A=liveApi(k);st.live=A;
-    ev.run(A).catch(e=>console.warn('live',e)).finally(()=>{A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}});
+    const A=liveApi(k);st.live=A;A.v=ev.view?ev.view(A):{};if(NETM)netSend({t:'live',k});
+    ev.run(A).catch(e=>console.warn('live',e)).finally(()=>{if(NETM)netSend({t:'lve'});A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}});
     await sleep(1500);   /* let the intro play before the turn continues */
   }
   function liveApi(k){
@@ -1180,7 +1197,8 @@ function StormRun(opt){
     const lay=document.createElement('div');lay.className='wxMini';lay.style.zIndex='31';B.appendChild(lay);
     const page=document.createElement('div');page.style.cssText='position:fixed;inset:0;z-index:940;pointer-events:none;overflow:hidden';document.body.appendChild(page);
     const sqEl=sq=>{for(let i=0;i<64;i++)if(board.idxToSq(i)===sq)return board.sqs[i];return null};
-    const A={k,lay,page,human,mode:opt.mode,moveFns:[],_clean:[],ended:false,
+    const NH=NETM&&HOST,tell=(c,a)=>{if(NH)netSend({t:'lvx',c,a})};
+    const A={k,lay,page,human,mode:opt.mode,moveFns:[],_clean:[],_poke:[],ended:false,q:Promise.resolve(),
       alive:()=>me.alive&&!over&&!RV&&!A.ended,
       g:()=>g,map:()=>mapOf(g),busy:()=>busy,
       rect:()=>B.getBoundingClientRect(),sz:()=>B.getBoundingClientRect().width/8,
@@ -1189,10 +1207,15 @@ function StormRun(opt){
       onMove(f){A.moveFns.push(f)},onClean(f){A._clean.push(f)},
       threat(list){st.threat=list&&list.length?list:null},
       stopProp(el){['pointerdown','mousedown','touchstart','click'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation()))},
-      say(h){if(me.alive&&!over&&!RV)render({h:`${ev.i} <b>${ev.n}</b><br>${h}`,k:'warn'})},
-      log(note){if(!note)return;if(VW!=null)exitView();log.push({e:`${ev.i} ${esc(note)}`,h:H.length});H.push({ev:k,i:ev.i,note,fen:g.fen()})},
-      banner(title,sub){if(!A.alive())return Promise.resolve();const K=fxLayer();fxBanner(K,{icon:ev.i,title,sub,col:'#ff4d6d',dur:1300});return K.finish()},
-      flash(sq,col){const e=sqEl(sq);if(!e)return;const d=document.createElement('div');d.style.cssText=`position:absolute;inset:0;background:${col};pointer-events:none;z-index:5`;e.appendChild(d);d.animate([{opacity:.85},{opacity:0}],{duration:700,fill:'forwards'});setTimeout(()=>d.remove(),720)},
+      fx(c,...a){tell(c,a);const f=A.v&&A.v[c];try{return f?f(...a):undefined}catch(e){console.warn('live fx',e)}},
+      poke(){if(NETM&&!HOST)netSend({t:'lvc'});else A._poke.forEach(f=>f())},onPoke(f){A._poke.push(f)},
+      say(h){tell('@say',[h]);A.sayL(h)},sayL(h){if(me.alive&&!over&&!RV)render({h:`${ev.i} <b>${ev.n}</b><br>${h}`,k:'warn'})},
+      log(note){tell('@log',[note]);A.logL(note)},
+      logL(note){if(!note)return;if(VW!=null)exitView();log.push({e:`${ev.i} ${esc(note)}`,h:H.length});H.push({ev:k,i:ev.i,note,fen:g.fen()})},
+      banner(title,sub){tell('@banner',[title,sub]);return A.bannerL(title,sub)},
+      bannerL(title,sub){if(!A.alive())return Promise.resolve();const K=fxLayer();fxBanner(K,{icon:ev.i,title,sub,col:'#ff4d6d',dur:1300});return K.finish()},
+      flash(sq,col){tell('@flash',[sq,col]);A.flashL(sq,col)},
+      flashL(sq,col){const e=sqEl(sq);if(!e)return;const d=document.createElement('div');d.style.cssText=`position:absolute;inset:0;background:${col};pointer-events:none;z-index:5`;e.appendChild(d);d.animate([{opacity:.85},{opacity:0}],{duration:700,fill:'forwards'});setTimeout(()=>d.remove(),720)},
       shake(px){B.animate([{transform:'translate(0,0)'},{transform:`translate(${px}px,${-px/2}px)`},{transform:`translate(${-px}px,${px/2}px)`},{transform:'translate(0,0)'}],{duration:180})},
       set(m,ch,note){
         if(!A.alive())return false;const fen=valid(m,g.turn(),g.fen());if(!fen)return false;if(VW!=null)exitView();
@@ -1200,7 +1223,7 @@ function StormRun(opt){
         for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
           if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
         board.last=null;board.arrows=[];board.badge=null;board.skipAnim=true;board.set(g);
-        A.log(note);
+        A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null});if(note&&!busy&&!RV)render();
         if(checkOver()){A.ended=true;return true}
         unstick();if(g.in_check())snd&&snd('check');
         if(opt.mode==='bot'&&g.turn()!==human&&!busy)botMove();
@@ -1209,7 +1232,7 @@ function StormRun(opt){
       move(from,to,note){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note)},
       add(sq,p,note){const m=mapOf(g);if(m[sq])return false;m[sq]=p;return A.set(m,[{t:'add',sq}],note)},
       randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
-      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;lay.remove();page.remove();A._clean.forEach(f=>{try{f()}catch(e){}})}};
+      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
     return A;
   }
   async function botMove(){
@@ -1307,7 +1330,7 @@ function hostWait(col,freq,showQ){
     $('#wxCopy').onclick=()=>{const t=$('#wxLink');t.select();(navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>toast('Посилання скопійовано')).catch(()=>{document.execCommand('copy');toast('Посилання скопійовано')})};
     if($('#wxShare'))$('#wxShare').onclick=()=>navigator.share({title:'Шахи-Буря',text:'Зіграймо в Шахи-Бурю! 🌪',url:link}).catch(()=>{});
   },()=>{
-    const fc=makeForecast(true),na=Math.max(6,FREQ[freq][1][0]+Math.floor(Math.random()*(FREQ[freq][1][1]-FREQ[freq][1][0]+1)));
+    const fc=makeForecast(false),na=Math.max(6,FREQ[freq][1][0]+Math.floor(Math.random()*(FREQ[freq][1][1]-FREQ[freq][1][0]+1)));
     netSend({t:'start',color:other(myC),freq,forecast:fc,nextAt:na,showQ});
     snd&&snd('good');
     if(CUR&&CUR.stop)CUR.stop(true);CUR=null;panel('🌪 Шахи-Буря','','');
@@ -1390,6 +1413,6 @@ function joinInvite(code,tries=0){
     if(document.readyState==='complete')go();else window.addEventListener('load',go);
   }
 }
-window.STORM_DEP_SVG=DEP_SVG;window.STORM_EVENTS=EVENTS; /* for debugging */
+window.STORM_DEP_SVG=DEP_SVG;window.STORM_RINGS={r1:RING,r2:RING2};window.STORM_EVENTS=EVENTS; /* for debugging */
 window.stormDebug={run:(k,p)=>CUR&&CUR._ev&&CUR._ev(k,p),W3};
 })();

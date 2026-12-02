@@ -92,46 +92,88 @@ async function play(k,X,commit){
   const arcPiece=(img,a,b,t,t0,t1,h,spin=0,s=S())=>{const k=clamp((t-t0)/(t1-t0));const e=ease(k);drawPiece(x,img,lerp(a.x,b.x,e),lerp(a.y,b.y,e)-Math.sin(k*Math.PI)*h,s,{rot:spin*k})};
 
   if(k==='tornado'){
-    H.SFX.wind&&H.SFX.wind(5);H.noise(5,{type:'bandpass',f:300,f2:900,q:.6,g:.25,att:1.2});
-    const D=5.2,X0=b0.left-sz0*3,X1=b0.right+sz0*3,H0=Math.min(innerHeight*1.05,sz0*8.5);
-    const cxAt=t=>lerp(X0,X1,ease(seg(t,.4,4.6)));const baseY=()=>br().top+br().height*.86;
-    const N=Q(900);const pts=[];for(let i=0;i<N;i++)pts.push({h:Math.pow(Math.random(),.8),a:Math.random()*TAU,w:rand(2.5,5),s:rand(1.6,4.2),c:Math.random()<.15?'#5d4a3a':'#8d8478'});
-    const deb=[];for(let i=0;i<Q(40);i++)deb.push({h:Math.random(),a:Math.random()*TAU,w:rand(2,3.5),s:rand(3,7),kind:Math.random()<.6?'leaf':'rock',col:['#6b8e23','#8d6e63','#a1887f','#558b2f'][i%4]});
-    const R=h=>sz0*(.5+2.9*Math.pow(h,1.3));
-    /* when does the funnel pass each piece? */
-    const passT=px=>{for(let t=.4;t<4.6;t+=.02)if(cxAt(t)>=px-sz0*.3)return t;return 4.4};
-    const fly=[...moves.map(c=>({c,from:C(c.from),to:C(c.to),img:im(c.p),kill:false})),...kills.map(c=>({c,from:C(c.sq),to:null,img:im(c.p),kill:true}))];
-    fly.forEach(f=>{hide(f.kill?f.c.sq:f.c.from);f.t0=passT(f.from.x);f.t1=f.t0+1.2});
-    const commitT=Math.min(D-.3,Math.max(...fly.map(f=>f.t1),1)+.05);
+    /* The storm comes down in the middle of the board: a rope funnel touches down, widens into a huge
+       spinning tornado, and the two rings of pieces ride around it along their squares; pawns blown off the
+       board spiral up into the cloud. Then the funnel ropes out and lifts back into the sky. */
+    const s=sz0,D=7,TD=1.5,FULL=2.3,MV0=2.5,MV1=4.6,ROPE=5.2,UP=6.1;
+    const cx0=b0.left+b0.width/2,gy=b0.top+b0.height/2+s*.15,cloudY=Math.max(s*.35,b0.top-s*1.9),Hh=gy-cloudY;
+    const LOWT=LOWF,NS=LOWT?30:52;
+    H.SFX.wind&&H.SFX.wind(6);H.noise(6.4,{type:'bandpass',f:180,f2:520,q:.5,g:.3,att:1.4});H.noise(6,{type:'lowpass',f:90,g:.45,att:2});
+    /* the board under it */
+    const g0=X.board.g,RG=window.STORM_RINGS||{},spin=res.spin||{a:0,b:0};
+    const slotsOf=R=>(R||[]).filter(q=>{const p=g0.get(q);return!(p&&p.type==='k')});
+    const S1=slotsOf(RG.r1),S2=slotsOf(RG.r2);
+    const along=(S,i,n,u)=>{const L=S.length,v=i+n*u,a=Math.floor(v),f=v-a,A=C(S[((a%L)+L)%L]),B=C(S[(((a+1)%L)+L)%L]);return{x:lerp(A.x,B.x,f),y:lerp(A.y,B.y,f)}};
+    const riders=moves.map(c=>{const in1=S1.indexOf(c.from)>=0,S=in1?S1:S2,n=in1?spin.a:spin.b;return{c,S,i:S.indexOf(c.from),n:n||1,img:im(c.p),d:rand(0,.25),sp:rand(-1,1)}}).filter(r=>r.i>=0);
+    riders.forEach(r=>hide(r.c.from));
+    const sucked=kills.map((c,i)=>({c,p:C(c.sq),img:im(c.p),t0:MV0+.2+i*.18,a0:rand(0,TAU)}));sucked.forEach(d=>hide(d.c.sq));
+    /* shape of the funnel at the moment t: how far down it reaches, how wide it is */
+    const reach=t=>t<TD?0:t<FULL?easeO(seg(t,TD,FULL)):t<ROPE?1:1-easeI(seg(t,ROPE+.35,UP+.2));
+    const fat=t=>t<FULL?seg(t,TD+.3,FULL)*.55:t<ROPE?.55+.45*easeO(seg(t,FULL,FULL+.6)):1-easeO(seg(t,ROPE,ROPE+.6))*.88;
+    const bend=(h,t)=>s*(.75*Math.sin(h*2.3-t*1.25)*Math.pow(h,.8)+.25*Math.sin(h*7-t*3.1)*h)*(t>ROPE?1+2.2*seg(t,ROPE,UP):1);
+    const rad=(h,t)=>{const f=fat(t);return s*((.16+.5*f)+(.35+2.4*f)*Math.pow(h,1.55))*(1+.06*Math.sin(h*13-t*9))};
+    const fy=(h,t)=>{const r=reach(t);return lerp(cloudY,gy,1-h)*1+(1-r)*0};
+    /* where a point at height h (0 = ground, 1 = cloud) is, if the funnel only reaches down to r */
+    const yAt=(h,t)=>{const lo=lerp(cloudY,gy,reach(t));return lerp(lo,cloudY,h)};
+    const xAt=(h,t)=>cx0+bend(h,t);
+    /* things that orbit the funnel: dust, leaves, stones */
+    const orb=[];for(let i=0;i<(LOWT?90:200);i++)orb.push({h:Math.pow(Math.random(),.7),a:rand(0,TAU),w:rand(2.2,4.2),r:rand(.9,1.35),s:rand(1.2,3.6),k:Math.random()<.16?(Math.random()<.5?'leaf':'rock'):'dust',col:['#6d8f2f','#8d6e63','#a1887f','#5d4037'][i%4],sh:rand(.5,1)});
+    const clouds=[];for(let i=0;i<(LOWT?12:22);i++){const a=rand(0,TAU);clouds.push({a,r:rand(.4,1)*Math.max(innerWidth,b0.width)*.62,y:rand(-.5,.7)*s,size:s*rand(1.6,3.2),c:rand(26,58)|0,sp:rand(.08,.2)})}
+    const rain=[];for(let i=0;i<(LOWT?70:150);i++)rain.push({x:rand(-.2,1.2)*innerWidth,y:rand(0,innerHeight),v:rand(900,1400),l:rand(14,26)});
+    let flash=0,bolt=null,lastBolt=0;
+    const bolt3=(x0,y0,x1,y1)=>{const p=[[x0,y0]];const n=14;for(let i=1;i<=n;i++){const k=i/n;p.push([lerp(x0,x1,k)+(i<n?rand(-1,1)*s*.45:0),lerp(y0,y1,k)])}return p};
     E={dur:D,frame(t,dt){
-      const cx=cxAt(t),by=baseY(),sway=h=>Math.sin(t*1.7+h*3)*sz0*.6*h;const env=clamp(t/.6)*clamp((D-t)/.6);
-      /* darker sky */
-      x.fillStyle=`rgba(20,24,30,${.42*env})`;x.fillRect(0,0,innerWidth,innerHeight);
-      /* body of the funnel */
-      {const n=28,L=[],Rr=[];for(let i=0;i<=n;i++){const h=i/n,r=R(h),yy=by-h*H0;L.push([cx+sway(h)-r,yy]);Rr.push([cx+sway(h)+r,yy])}
-        const gb=x.createLinearGradient(cx-R(1),0,cx+R(1),0);gb.addColorStop(0,'rgba(70,64,58,0)');gb.addColorStop(.18,'rgba(95,88,80,.55)');gb.addColorStop(.5,'rgba(60,55,50,.8)');gb.addColorStop(.82,'rgba(110,102,92,.55)');gb.addColorStop(1,'rgba(70,64,58,0)');
-        x.save();x.globalAlpha=env;x.fillStyle=gb;x.beginPath();L.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));for(let i=Rr.length-1;i>=0;i--)x.lineTo(Rr[i][0],Rr[i][1]);x.closePath();x.fill();
-        /* rotating wind bands on the front of the funnel */
-        x.lineWidth=Math.max(1.5,sz0*.05);for(let i=0;i<22;i++){const h=((i/22)+t*.18)%1;const r=R(h),yy=by-h*H0;x.strokeStyle=`rgba(${i%2?'170,160,148':'45,40,36'},${.45*(1-h*.5)})`;const a0=(t*6+i*1.7)%TAU;x.beginPath();x.ellipse(cx+sway(h),yy,r*.98,r*.24,0,a0*.15,a0*.15+Math.PI*.9);x.stroke()}
-        /* dark cloud wall at the top */
-        for(let i=0;i<8;i++)softBlob(x,cx+sway(1)+(i-3.5)*R(1)*.45,by-H0+Math.sin(t+i)*8,R(1)*.7,'rgba(45,45,50,A)',.55);x.restore()}
-      /* back half of the dust, then pieces, then the front half */
-      const drawPts=front=>{for(const p of pts){p.a+=dt*p.w*(1.4-p.h*.6);const s=Math.sin(p.a);if((s>0)!==front)continue;const r=R(p.h)*(.85+.15*Math.sin(p.a*3));
-          x.globalAlpha=env*(front?.85:.4)*(.4+.6*(1-p.h));x.fillStyle=p.c;x.beginPath();x.arc(cx+sway(p.h)+Math.cos(p.a)*r,by-p.h*H0+s*r*.24,p.s*(front?1.2:.8),0,TAU);x.fill()}
-        for(const d of deb){d.a+=dt*d.w*.5;const s=Math.sin(d.a);if((s>0)!==front)continue;const r=R(d.h)*1.15;x.globalAlpha=env;x.save();x.translate(cx+sway(d.h)+Math.cos(d.a)*r,by-d.h*H0+s*r*.24);x.rotate(d.a*3);x.fillStyle=d.col;
-          if(d.kind==='leaf'){x.beginPath();x.ellipse(0,0,d.s,d.s*.45,0,0,TAU);x.fill()}else x.fillRect(-d.s/2,-d.s/2,d.s,d.s*.6);x.restore()}x.globalAlpha=1};
-      drawPts(false);
-      for(const f of fly){if(t<f.t0){drawPiece(x,f.img,f.from.x,f.from.y,S(),{rot:Math.sin(t*20)*clamp(1-(f.t0-t)/.6)*.15});continue}
-        const k=clamp((t-f.t0)/(f.t1-f.t0));const up=Math.sin(k*Math.PI);const a=t*9;
-        if(f.kill){drawPiece(x,f.img,f.from.x+Math.cos(a)*S()*k*2+k*S()*4,f.from.y-k*k*S()*9,S()*(1-k*.4),{rot:a,a:1-k*.6});continue}
-        if(k>=1){if(!committed)drawPiece(x,f.img,f.to.x,f.to.y,S());continue}
-        drawPiece(x,f.img,lerp(f.from.x,f.to.x,ease(k))+Math.cos(a)*S()*.6*up,lerp(f.from.y,f.to.y,ease(k))-up*S()*1.6,S()*(1+up*.25),{rot:a*.7*up})}
-      drawPts(true);
-      if(Math.random()<dt*50*env)add({kind:'soft',x:cx+rand(-sz0,sz0),y:by+rand(-5,10),vx:rand(-60,60),vy:rand(-40,-10),size:sz0*.5,grow:2,max:1.3,col:'rgba(150,135,115,.45)',drag:.03});
-      if(Math.random()<dt*20*env)add({kind:'leaf',x:cx,y:by-rand(0,H0*.6),vx:rand(-300,300),vy:rand(-200,50),g:200,size:rand(3,6),max:2,rot:rand(0,6),vr:rand(-8,8),col:'#7cb342'});
+      const dark=ease(seg(t,0,1.1))*(1-ease(seg(t,UP-.1,D-.1)));
+      /* storm light */
+      x.fillStyle=`rgba(14,18,26,${.55*dark})`;x.fillRect(0,0,innerWidth,innerHeight);
+      {const g=x.createRadialGradient(cx0,gy,s*.5,cx0,gy,s*7);g.addColorStop(0,'rgba(90,110,80,0)');g.addColorStop(1,`rgba(20,30,20,${.35*dark})`);x.fillStyle=g;x.fillRect(0,0,innerWidth,innerHeight)}
+      /* lightning inside the cloud */
+      if(t>.9&&t<ROPE+.4&&t-lastBolt>1.25&&Math.random()<dt*1.6){lastBolt=t;flash=1;const bx=cx0+rand(-2.5,2.5)*s;bolt={p:bolt3(bx,cloudY-s*.8,bx+rand(-1.5,1.5)*s,cloudY+s*rand(.2,1.2)),t};H.SFX.thunder&&H.SFX.thunder(.15)}
+      if(flash>0){x.fillStyle=`rgba(225,235,255,${.35*flash*dark})`;x.fillRect(0,0,innerWidth,innerHeight);flash=Math.max(0,flash-dt*4)}
+      if(bolt&&t-bolt.t<.22){strokePath(x,bolt.p,s*.07,'rgba(200,220,255,.8)',LOWT?0:s*.4,'#9ec5ff');strokePath(x,bolt.p,s*.025,'#fff',0)}
+      /* rain */
+      x.strokeStyle=`rgba(180,200,225,${.45*dark})`;x.lineWidth=1.2;x.beginPath();for(const r of rain){r.y+=r.v*dt;r.x-=r.v*dt*.28;if(r.y>innerHeight){r.y-=innerHeight+30;r.x=rand(-.1,1.3)*innerWidth}x.moveTo(r.x,r.y);x.lineTo(r.x+r.l*.28,r.y-r.l)}x.stroke();
+      /* ground: dark shadow and a swirling dust skirt */
+      const rc=reach(t),f=fat(t);
+      if(rc>.97||t>TD+.6){const k=t<ROPE?seg(t,FULL-.4,FULL+.3):1-seg(t,ROPE,ROPE+.7);x.save();x.globalAlpha=k;softBlob(x,cx0,gy+s*.2,s*(1.4+2*f),'rgba(10,8,6,A)',.45);x.restore()}
+      /* the back half of what orbits */
+      const pos=(o,t2)=>{const h=o.h,R=rad(h,t2)*o.r,X0=xAt(h,t2),Y0=yAt(h,t2);return{x:X0+Math.cos(o.a)*R,y:Y0+Math.sin(o.a)*R*.26,z:Math.sin(o.a)}};
+      const drawOrb=front=>{for(const o of orb){if(rc<.15&&o.h<.8)continue;const q=pos(o,t);if((q.z>0)!==front)continue;const a=(front?1:.55)*o.sh*clamp(rc*1.4)*(1-seg(t,UP-.5,UP));if(a<=.02)continue;x.globalAlpha=a;
+        if(o.k==='dust'){x.fillStyle=front?'#a39b90':'#6f675e';x.beginPath();x.arc(q.x,q.y,o.s*(front?1.15:.8),0,TAU);x.fill()}
+        else{x.save();x.translate(q.x,q.y);x.rotate(o.a*3+t*4);x.fillStyle=o.col;if(o.k==='leaf'){x.beginPath();x.ellipse(0,0,o.s*1.8,o.s*.8,0,0,TAU);x.fill()}else{x.fillRect(-o.s,-o.s*.7,o.s*2,o.s*1.4)}x.restore()}}x.globalAlpha=1};
+      for(const o of orb)o.a+=dt*o.w*(1.5-o.h*.7)*(.4+.6*f+(t>ROPE?.8:0));
+      drawOrb(false);
+      /* the body of the funnel */
+      if(rc>0){const L=[],R=[];for(let i=0;i<=NS;i++){const h=i/NS,r=rad(h,t),cx=xAt(h,t),y=yAt(h,t);L.push([cx-r,y]);R.push([cx+r,y])}
+        const top=rad(1,t);const gb=x.createLinearGradient(cx0-top*1.1,0,cx0+top*1.1,0);gb.addColorStop(0,'rgba(60,56,52,0)');gb.addColorStop(.16,'rgba(108,100,90,.62)');gb.addColorStop(.42,'rgba(58,53,48,.88)');gb.addColorStop(.6,'rgba(74,68,61,.86)');gb.addColorStop(.86,'rgba(132,123,111,.62)');gb.addColorStop(1,'rgba(60,56,52,0)');
+        x.save();x.globalAlpha=Math.min(1,.4+rc)*(1-seg(t,UP-.3,UP+.3));x.fillStyle=gb;x.beginPath();L.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));for(let i=R.length-1;i>=0;i--)x.lineTo(R[i][0],R[i][1]);x.closePath();x.fill();
+          /* spinning bands on the front */
+          x.lineCap='round';for(let i=0;i<NS;i++){const h=i/NS,r=rad(h,t),cx=xAt(h,t),y=yAt(h,t),sp=t*(6.5-h*2.5)+i*.73;
+            for(let j=0;j<2;j++){const a0=(sp+j*Math.PI)%TAU;x.strokeStyle=j?`rgba(190,180,166,${.32*(1-h*.35)})`:`rgba(30,26,22,${.38*(1-h*.4)})`;x.lineWidth=Math.max(1,r*.11*(j?.8:1.1));x.beginPath();x.ellipse(cx,y,r*.97,r*.26,0,Math.max(.05,a0%Math.PI),Math.min(Math.PI-.05,(a0%Math.PI)+1.05));x.stroke()}}
+          /* bright rim light */
+          x.strokeStyle='rgba(220,215,205,.22)';x.lineWidth=Math.max(1,s*.04);x.beginPath();R.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();
+        x.restore()}
+      /* wall cloud that rotates over the board */
+      {const k=dark;for(const c of clouds){c.a+=dt*c.sp*(1+f);const px=cx0+Math.cos(c.a)*c.r,py=cloudY+c.y+Math.sin(c.a)*s*.55;x.save();x.globalAlpha=k*.78;softBlob(x,px,py,c.size,`rgba(${c.c},${c.c+4},${c.c+12},A)`,.95);x.restore()}
+        x.save();x.globalAlpha=k;x.translate(cx0+bend(1,t),cloudY);x.rotate(t*.6);for(let i=0;i<6;i++){x.rotate(TAU/6);softBlob(x,s*1.1,0,s*1.6,'rgba(38,40,48,A)',.8)}x.restore()}
+      /* pieces riding around the storm along their rings */
+      for(const r of riders){const u=ease(seg(t,MV0+r.d,MV1+r.d*.4));if(committed)break;
+        if(u<=0){const p=C(r.c.from),w=t>FULL?Math.sin(t*28+r.sp*5)*S()*.02*seg(t,FULL,MV0):0;drawPiece(x,r.img,p.x+w,p.y,S());continue}
+        const q=along(r.S,r.i,r.n,u),lift=Math.sin(u*Math.PI)*S()*.55;
+        if(u>.05&&u<.95){const q2=along(r.S,r.i,r.n,Math.max(0,u-.06));x.save();x.globalAlpha=.25;x.strokeStyle='rgba(230,225,215,.9)';x.lineWidth=S()*.08;x.lineCap='round';x.beginPath();x.moveTo(q2.x,q2.y-lift);x.lineTo(q.x,q.y-lift);x.stroke();x.restore()}
+        drawPiece(x,r.img,q.x,q.y-lift,S()*(1+Math.sin(u*Math.PI)*.12),{rot:Math.sin(u*Math.PI)*(r.sp>0?.35:-.35)});
+        if(u>=1)once('ld'+r.c.from,()=>{for(let i=0;i<Q(6);i++)add({kind:'soft',x:q.x+rand(-.2,.2)*S(),y:q.y+S()*.38,vx:rand(-40,40),vy:rand(-30,-5),size:S()*.14,grow:1.6,max:.6,col:'rgba(140,125,105,.45)'})})}
+      /* blown pawns spiral into the funnel and up into the cloud */
+      for(const d of sucked){if(t<d.t0){drawPiece(x,d.img,d.p.x+Math.sin(t*30)*S()*.03*seg(t,FULL,d.t0),d.p.y,S());continue}
+        const u=seg(t,d.t0,d.t0+1.6);if(u>=1)continue;const h=easeI(u)*.95,a=d.a0+u*14,R=rad(h,t)*lerp(2.2,1,easeO(seg(u,0,.35))),X0=lerp(d.p.x,xAt(h,t)+Math.cos(a)*R,easeO(seg(u,0,.3))),Y0=lerp(d.p.y,yAt(h,t)+Math.sin(a)*R*.26,easeO(seg(u,0,.3)));
+        drawPiece(x,d.img,X0,Y0,S()*(1-u*.55)*(1+.15*Math.sin(a)),{rot:a*.8,a:1-seg(u,.75,1)})}
+      drawOrb(true);
+      /* debris thrown off the base */
+      if(rc>.9&&t<ROPE&&Math.random()<dt*(LOWT?14:34)){const a=rand(0,TAU),v=rand(.8,2.4)*s;add({kind:Math.random()<.5?'soft':'leaf',x:cx0+Math.cos(a)*s*.5,y:gy+rand(-.1,.3)*s,vx:Math.cos(a)*v,vy:rand(-1.4,-.2)*s,g:s*1.2,size:Math.random()<.5?s*.22:rand(3,6),grow:1.6,max:rand(.6,1.3),rot:rand(0,6),vr:rand(-9,9),col:Math.random()<.5?'rgba(130,115,95,.45)':'#7cb342'})}
+      if(t>TD+.55)once('touch',()=>{shakeB(s*.12,600);for(let i=0;i<Q(30);i++){const a=rand(0,TAU),v=rand(60,260);add({kind:'soft',x:cx0,y:gy,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.4-30,size:s*.3,grow:2.2,max:1.2,col:'rgba(140,125,105,.5)'})}});
+      if(t>FULL&&t<ROPE&&Math.random()<dt*5)shakeB(s*.05,160);
       stepP(dt);drawP();
-      if(t>=commitT)doCommit();
-      if(t>.8&&t<4.4&&Math.random()<dt*7)shakeB(sz0*.07,170);if(Math.abs(cx-(br().left+br().width/2))<sz0*.5)once('sh',()=>shakeB(sz0*.16,1200))}}}
+      if(t>=MV1+.35)doCommit()}}}
 
   else if(k==='lightning'){
     H.SFX.rain&&H.SFX.rain(4.5);H.noise(4.6,{type:'highpass',f:2500,g:.08,att:.5});
