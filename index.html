@@ -713,6 +713,7 @@ class Engine{
     return this.ready;
   }
   send(c){this.w.postMessage(c)}
+  reset(){try{this.w&&this.w.terminate()}catch(_){}this.w=null;this.ready=null;this.native=false;this.ls=[]}
   wait(p){return new Promise(res=>{const f=l=>{if(p(l)){this.ls=this.ls.filter(x=>x!==f);res(l)}};this.ls.push(f)})}
   analyse(fen,o={}){
     const{depth=13,time=1200,skill=20,multipv=1,searchmoves=null}=o;
@@ -722,8 +723,8 @@ class Engine{
         try{
           /* the native engine is ~10x faster: search deeper in the same time (bots keep their own depth) */
           const D=this.slot==='bot'?depth:Math.min(40,depth+8);
-          const r=await fetch(NATIVE.base+'/engine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:this.slot,fen,depth:D,movetime:time,multipv,searchmoves,skill})});
-          const j=await r.json();if(j.error)throw new Error(j.error);
+          const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),time+15000);const r=await fetch(NATIVE.base+'/engine',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:this.slot,fen,depth:D,movetime:time,multipv,searchmoves,skill})});
+          const j=await r.json().finally(()=>clearTimeout(tm));if(j.error)throw new Error(j.error);
           const arr=j.lines.map(l=>({cp:l.cp,mate:l.mate,pv:l.pv,depth:l.depth}));
           return{best:j.best,cp:arr[0].cp,pv:arr[0].pv,lines:arr};
         }catch(e){console.warn('native engine failed, switching to browser',e);NATIVE.checked=Promise.resolve(false);NATIVE.ok=false;this.native=false;this.ready=null;await this.init()}
@@ -736,8 +737,11 @@ class Engine{
         const cp=sc[1]==='cp'?v:(v===0?-10000:(v>0?10000-v*10:-10000-v*10));lines[mp]={cp,mate:sc[1]==='mate'?v:null,pv:l.split(' pv ')[1].trim().split(' '),depth:+(l.match(/ depth (\d+)/)||[0,0])[1]}};
       this.ls.push(f);
       this.send(`go depth ${depth} movetime ${time}`+(searchmoves?' searchmoves '+searchmoves:''));
-      const bm=await this.wait(l=>l.startsWith('bestmove'));
+      /* a crashed or silent worker must not freeze every later analysis (move badges, hints, review) */
+      let bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(time+8000).then(()=>null)]);
+      if(!bm){try{this.send('stop')}catch(_){}bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(1500).then(()=>null)])}
       this.ls=this.ls.filter(x=>x!==f);
+      if(!bm){console.warn('engine stuck, restarting',this.slot);this.reset();throw new Error('engine stuck')}
       const best=bm.split(' ')[1];
       const arr=Object.keys(lines).sort((a,b)=>a-b).map(k=>lines[k]);
       if(!arr.length)arr.push({cp:0,pv:[best],mate:null});
@@ -885,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.12.5';
+const APP_VERSION='2.12.6';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3479,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.12.6':['✓ Значки ходів (хороший / поганий) більше не зникають посеред гри: якщо рушій завис, він сам перезапускається'],
   '2.12.5':['📖 Гра з другом: перші ходи дебюту тепер позначаються як «Теорія»'],
   '2.12.4':['🕳 Чорна діра: фігуру, яку затягує, можна відвести ходом і врятувати; виправлено дивну анімацію при такому ході','🫧 Бульбашки тепер епічна подія'],
   '2.12.3':['🕳 Чорна діра: фігури летять ще втричі повільніше й більше не стають прозорими'],
