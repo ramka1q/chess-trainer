@@ -203,7 +203,7 @@ const EVENTS={
       return null}},
 };
 /* live events (real time, ~10 s, while you keep playing) come from storm-live.js */
-if(window.STORM_LIVE_DEF)try{Object.assign(EVENTS,window.STORM_LIVE_DEF({sqN,fr,FILES,PNAME,PACC,noise,tone}))}catch(e){console.warn('live events',e)}
+if(window.STORM_LIVE_DEF)try{Object.assign(EVENTS,window.STORM_LIVE_DEF({sqN,fr,FILES,PNAME,PACC,noise,tone,ac}))}catch(e){console.warn('live events',e)}
 const POOL=Object.keys(EVENTS).filter(k=>!EVENTS[k].hidden);
 function wpick(keys){const tot=keys.reduce((a,k)=>a+RAR[EVENTS[k].rar].w,0);let x=Math.random()*tot;for(const k of keys){x-=RAR[EVENTS[k].rar].w;if(x<=0)return k}return keys[keys.length-1]}
 /* old = the previous forecast, which a new one avoids */
@@ -1036,7 +1036,8 @@ function StormRun(opt){
     /* UFO brings its passenger back */
     if(st.ufo&&ply>=st.ufo.at){const p=st.ufo.p;st.ufo=null;await runEvent('ufoBack',{ufoP:p});if(over||!me.alive)return}
     if(st.train&&ply>=st.train.at){const t=st.train;await runEvent('trainGo',{train:t});if(over||!me.alive)return}
-    const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep));return wpick(a.length?a:forecast)};
+    /* rarity already decided what got into the forecast: from the forecast every event is equally likely */
+    const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep));return rnd(a.length?a:forecast)};
     if(ply===nextAt-1&&!upcoming){upcoming=pickEv();snd&&snd('click');render()}
     if(opt.gallery)return;
     if(st.live){if(ply>=nextAt)nextAt=ply+2;return}

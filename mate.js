@@ -39,7 +39,7 @@ function drawShield(x,cracks){
 }
 
 /* ---------- recorded sword and shield sounds (see snd/CREDITS.txt) ---------- */
-const FILES_S=['swing1','swing2','swing3','swing4','clash1','clash2','clash3','clash4','shield1','shield2','shield3','shield4','break','kill','draw'];
+const FILES_S=['swing1','swing2','swing3','swing4','clash1','clash2','clash3','clash4','shield1','shield2','shield3','shield4','break','kill','draw','bh_drone','bh_open','bh_pulse','bh_drag','bh_eat','bh_close'];
 const RAW={},BUF={};
 function preload(){return Promise.all(FILES_S.map(n=>RAW[n]||(RAW[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>{delete RAW[n];return null}))))}
 async function decode(ac){const a=ac();if(!a)return;await Promise.all(FILES_S.map(async n=>{if(BUF[n])return;const b=await RAW[n];if(b)try{BUF[n]=await a.decodeAudioData(b.slice(0))}catch(e){}}))}

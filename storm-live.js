@@ -6,7 +6,9 @@
 (function(){
 'use strict';
 window.STORM_LIVE_DEF=function(H){
-const {sqN,fr,PNAME,PACC,noise,tone}=H;
+const {sqN,fr,PNAME,PACC,noise,tone,ac}=H;
+/* recorded sounds (snd/*.mp3, loaded by mate.js) */
+const rec=(n,v=.8,r=1)=>{try{return window.STORM_MATE&&STORM_MATE.sample(ac,n,v,r)}catch(e){return false}};
 const fem=p=>p.type==='r',cap=p=>PNAME[p.type][0].toUpperCase()+PNAME[p.type].slice(1);
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -197,18 +199,71 @@ fire:{i:'🔥',n:'Пожежа',rar:'l',live:true,omen:'🚬 Пахне димо
     A.threat(null);if(!A.alive())return;
     A.fx('rain');await sleep(RAIN);
     if(!burned&&A.alive())A.say('Жодна фігура не згоріла. Чудова реакція!')}},
-/* 3 ─ a black hole pulls everything in */
-hole:{i:'🕳',n:'Чорна діра',rar:'l',live:true,omen:'🌀 Стрілки годинника крутяться назад…',
-  d:'Посеред дошки відкривається чорна діра. 10 секунд вона щодві секунди підтягує фігури поруч на одну клітинку до себе. Хто потрапить у центр — зникає. Королі занадто важкі.',
-  view(A){let h=null,at=null;
-    const posH=s=>{if(!h)return;const sz=A.sz(),c=A.center(at);Object.assign(h.style,{left:(c.x-sz*s/2)+'px',top:(c.y-sz*s/2)+'px',width:sz*s+'px',height:sz*s+'px'})};
+/* 3 ─ a black hole: an accretion disk, a photon ring, bent space; it pulls pieces in and spaghettifies them */
+hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілки годинника крутяться назад…',
+  d:'Посеред дошки відкривається чорна діра. 10 секунд вона щодві секунди підтягує на клітинку до себе фігури, що стоять не далі ніж за 2 клітинки. Хто потрапить у центр — зникає. Королі занадто важкі.',
+  view(A){
+    const LOWH=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||innerWidth<760||(navigator.hardwareConcurrency||8)<=4;
+    const R=R_,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),TAU=Math.PI*2;
+    const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6';A.lay.appendChild(cv);const x=cv.getContext('2d');
+    const dpr=Math.min(devicePixelRatio||1,LOWH?1.4:1.6);
+    let at=null,born=0,closing=0,run=true,last=now(),pulseT=-9;
+    const disk=[];for(let i=0;i<(LOWH?320:800);i++){const r=Math.pow(Math.random(),.65);disk.push({r:.78+r*2.1,a:R(0,TAU),s:R(.6,1.3),h:R(-.05,.05),c:Math.random()})}
+    const fall=[],eats=[],drags=[],rings=[];
+    const col=c=>c<.18?'255,250,235':c<.45?'255,196,110':c<.75?'255,120,60':'180,90,255';
+    const imgs={};const img=k=>{if(!imgs[k]){const im=new Image();im.src=PIC(k[0],k[1]);imgs[k]=im}return imgs[k]};
+    const C=sq=>{const c=A.center(sq),s=A.sz();return{x:c.x/s,y:c.y/s}};
+    const frame=()=>{if(!run)return;requestAnimationFrame(frame);const t=now();if(LOWH&&t-last<23)return;const dt=Math.min(.05,(t-last)/1000);last=t;if(document.hidden||!at)return;
+      const s=A.sz(),w=Math.round(s*8*dpr);if(cv.width!==w)cv.width=cv.height=w;const u=w/8;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,w);x.setTransform(u,0,0,u,0,0);
+      const o=C(at),age=(t-born)/1000,grow=closing?1-cl((t-closing)/900):cl(age/1.1),G=grow<1?grow*grow*(3-2*grow):1,pl=Math.max(0,1-(t-pulseT)/700);
+      const core=.56*G*(1+.12*pl),tilt=.3;
+      /* space bends: darkening and a twisted grid around the hole */
+      {const g=x.createRadialGradient(o.x,o.y,core,o.x,o.y,4.2*G+.01);g.addColorStop(0,`rgba(8,0,20,${.75*G})`);g.addColorStop(.35,`rgba(20,6,40,${.4*G})`);g.addColorStop(1,'rgba(20,6,40,0)');x.fillStyle=g;x.fillRect(0,0,8,8)}
+      x.save();x.globalAlpha=.32*G;x.strokeStyle='#b388ff';x.lineWidth=.012;
+      for(let k=0;k<12;k++){x.beginPath();for(let j=0;j<=40;j++){const r=4.2-j*.095,a=k/12*TAU+t/2600+(4.2-r)*.55*(1+pl*.6);const px=o.x+Math.cos(a)*r*G,py=o.y+Math.sin(a)*r*G;j?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
+      for(let k=1;k<=4;k++){const r=(k*.95+((t/900)%1)*-.95+.95)*G;if(r<core)continue;x.globalAlpha=.18*G*(1-r/4.5);x.beginPath();x.ellipse(o.x,o.y,r,r*.92,0,0,TAU);x.stroke()}x.restore();
+      /* dust spiralling in from far away */
+      if(!closing&&Math.random()<dt*(LOWH?25:60)*G){const a=R(0,TAU),r=R(2.6,4);fall.push({a,r,v:R(.5,1.1),c:Math.random()})}
+      x.globalCompositeOperation='lighter';
+      for(let i=fall.length-1;i>=0;i--){const p=fall[i];p.a+=dt*(1.6/Math.max(.35,p.r))*1.6;p.r-=dt*p.v*(1+1.5/p.r);if(p.r<=core){fall.splice(i,1);continue}
+        const px=o.x+Math.cos(p.a)*p.r,py=o.y+Math.sin(p.a)*p.r*(1-tilt*.6);x.globalAlpha=cl((4-p.r)/1.2)*.8*G;x.fillStyle=`rgb(${col(p.c)})`;x.beginPath();x.arc(px,py,.018+.02*(1-p.r/4),0,TAU);x.fill()}
+      /* the back half of the accretion disk */
+      const drawDisk=front=>{for(const p of disk){p.a+=dt*p.s*1.9/Math.pow(p.r,1.5)*(closing?3:1);const z=Math.sin(p.a);if((z>0)!==front)continue;const r=p.r*G*(closing?1-cl((t-closing)/900)*.5:1);
+          const px=o.x+Math.cos(p.a)*r,py=o.y+z*r*tilt+p.h;const hot=1-cl((p.r-.78)/2.1);const dop=.55+.45*Math.cos(p.a+.6);
+          x.globalAlpha=G*(front?1:.6)*(.45+.55*hot)*dop;x.fillStyle=`rgb(${col(p.c*(1-hot*.7))})`;x.beginPath();x.arc(px,py,(.02+.045*hot)*(front?1.25:.95),0,TAU);x.fill()}};
+      drawDisk(false);
+      /* light bent over the top: the far side of the disk seen above the hole */
+      {const r1=core*1.3,r2=core*2.9;const g=x.createRadialGradient(o.x,o.y,r1,o.x,o.y,r2);g.addColorStop(0,`rgba(255,228,175,${.8*G})`);g.addColorStop(.4,`rgba(255,140,70,${.5*G})`);g.addColorStop(1,'rgba(160,80,255,0)');
+        x.globalAlpha=1;x.fillStyle=g;x.beginPath();x.ellipse(o.x,o.y,r2,r2*.78,0,Math.PI,TAU);x.ellipse(o.x,o.y,r1,r1*.92,0,TAU,Math.PI,true);x.fill()}
+      x.globalCompositeOperation='source-over';
+      /* the event horizon and its photon ring */
+      if(core>.01){x.globalAlpha=1;const g=x.createRadialGradient(o.x,o.y,core*.2,o.x,o.y,core*1.25);g.addColorStop(0,'#000');g.addColorStop(.78,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(o.x,o.y,core*1.25,0,TAU);x.fill();
+        x.globalCompositeOperation='lighter';x.strokeStyle=`rgba(255,235,200,${.85*G})`;x.lineWidth=.035+.03*pl;x.beginPath();x.ellipse(o.x,o.y,core*1.08,core*1.02,0,0,TAU);x.stroke();
+        x.strokeStyle=`rgba(190,130,255,${.5*G})`;x.lineWidth=.02;x.beginPath();x.ellipse(o.x,o.y,core*1.2,core*1.14,0,0,TAU);x.stroke();x.globalCompositeOperation='source-over'}
+      x.globalCompositeOperation='lighter';drawDisk(true);x.globalCompositeOperation='source-over';
+      /* pieces dragged one square closer */
+      for(let i=drags.length-1;i>=0;i--){const d=drags[i],k=(t-d.t)/450;if(k>=1){drags.splice(i,1);continue}const a=C(d.from),b=C(d.to);x.globalAlpha=(1-k)*.7;x.strokeStyle='#d1b3ff';x.lineCap='round';x.lineWidth=.07*(1-k);
+        for(const off of[-.18,0,.18]){x.beginPath();x.moveTo(a.x+off*(b.y-a.y),a.y-off*(b.x-a.x));x.lineTo(lerpN(a.x,b.x,.6+k*.4)+off*(b.y-a.y),lerpN(a.y,b.y,.6+k*.4)-off*(b.x-a.x));x.stroke()}}
+      /* pieces that fall in: stretched into a thin streak and spun around the hole */
+      for(let i=eats.length-1;i>=0;i--){const e=eats[i],k=(t-e.t)/1500;if(k>=1){eats.splice(i,1);continue}const im=img(e.key);if(!im.complete||!im.naturalWidth)continue;
+        const p0=C(e.sq),a0=Math.atan2(p0.y-o.y,p0.x-o.x),r0=Math.hypot(p0.x-o.x,p0.y-o.y),q=k*k*(3-2*k),r=r0*(1-q)+core*q*.2,a=a0+q*q*7,px=o.x+Math.cos(a)*r,py=o.y+Math.sin(a)*r*(1-tilt*.4*q);
+        x.save();x.translate(px,py);x.rotate(a+Math.PI/2);x.scale(1-q*.85,1+q*2.2);x.globalAlpha=1-cl((k-.7)/.3);if('filter' in x)x.filter=`sepia(${q}) saturate(${1+q*4}) hue-rotate(-${q*40}deg) brightness(${1+q})`;x.drawImage(im,-.5,-.5,1,1);x.restore();
+        if(k>.85&&!e.f){e.f=1;rings.push({t,dir:1})}}
+      /* shock rings: inward on every pull, outward when something falls in */
+      for(let i=rings.length-1;i>=0;i--){const g=rings[i],k=(t-g.t)/650;if(k>=1){rings.splice(i,1);continue}const r=g.dir<0?lerpN(3.4,core,k):lerpN(core,2.6,k);x.globalAlpha=(1-k)*.8;x.strokeStyle=g.dir<0?'#b388ff':'#fff3e0';x.lineWidth=.06*(1-k);x.beginPath();x.ellipse(o.x,o.y,r,r*.9,0,0,TAU);x.stroke()}
+      /* opening and closing flashes */
+      const fl=Math.max(1-age/.35,closing?Math.sin(cl((t-closing)/1000)*Math.PI)*cl((t-closing-600)/200+1):0);
+      if(fl>0){x.globalCompositeOperation='lighter';x.globalAlpha=fl;const g=x.createRadialGradient(o.x,o.y,0,o.x,o.y,1.6);g.addColorStop(0,'#fff');g.addColorStop(.3,'rgba(200,170,255,.7)');g.addColorStop(1,'rgba(120,60,255,0)');x.fillStyle=g;x.fillRect(o.x-1.6,o.y-1.6,3.2,3.2);x.globalCompositeOperation='source-over'}
+      x.globalAlpha=1};
+    const lerpN=(a,b,k)=>a+(b-a)*k;
+    requestAnimationFrame(frame);
     return{
-      async open(sq){at=sq;h=mk(A.lay,`z-index:4;border-radius:50%;background:radial-gradient(circle,#000 0 34%,#1a0033 46%,rgba(120,60,255,.55) 58%,rgba(120,60,255,0) 72%)`);
-        mk(h,'inset:8%;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(190,150,255,.9),transparent 40%,rgba(255,150,255,.8),transparent 75%);animation:wxSpin 1.1s linear infinite;mix-blend-mode:screen');
-        posH(.1);snd.hum();for(let i=0;i<=10;i++){posH(.1+i*.17);await sleep(30)}},
-      pulse(){posH(1.9);noise(.7,{type:'bandpass',f:200,f2:800,g:.3});A.shake(3);setTimeout(()=>posH(1.7),150)},
-      async close(){for(let i=10;i>=0;i--){posH(.1+i*.17);await sleep(30)}h&&h.remove();h=null},
-      cleanup(){h&&h.remove()}}},
+      async open(sq){at=sq;born=now();rec('bh_open',.8);rec('bh_drone',.7);await sleep(1100)},
+      pulse(){pulseT=now();rings.push({t:now(),dir:-1});rec('bh_pulse',.9);A.shake(4)},
+      drag(from,to){drags.push({from,to,t:now()});rec('bh_drag',.45,R(.9,1.15))},
+      eat(sq,key){eats.push({sq,key,t:now()});rec('bh_eat',.8,R(.85,1.1))},
+      async close(){closing=now();rec('bh_close',.85);await sleep(1000);at=null},
+      cleanup(){run=false;cv.remove()}}},
   async run(A){
     const m=A.map();const cand=['d4','e4','d5','e5','c4','f4','c5','f5'].filter(s=>!m[s]||m[s].type!=='k');const at=rnd(cand.length?cand:['d4']);
     await A.banner('Чорна діра!','Тримай фігури подалі від неї');await A.fx('open',at);
@@ -216,12 +271,13 @@ hole:{i:'🕳',n:'Чорна діра',rar:'l',live:true,omen:'🌀 Стрілк
     while(A.alive()&&pulls<5){
       const mm=A.map();A.threat(near(at).filter(s=>mm[s]&&mm[s].type!=='k'));
       await sleep(Math.max(0,T0+2000*(pulls+1)-now()));if(!A.alive())break;pulls++;A.fx('pulse');
-      const mp=A.map();const list=Object.keys(mp).filter(s=>mp[s].type!=='k'&&s!==at&&cheb(s,at)<=3).sort((a,b)=>cheb(a,at)-cheb(b,at));
+      /* only pieces up to two squares away feel it */
+      const mp=A.map();const list=Object.keys(mp).filter(s=>mp[s].type!=='k'&&s!==at&&cheb(s,at)<=2).sort((a,b)=>cheb(a,at)-cheb(b,at));
       for(const s of list){const p=A.map()[s];if(!p)continue;const[f,r]=fr(s),[af,ar]=fr(at);const to=sqN(f+Math.sign(af-f),r+Math.sign(ar-r));
-        if(to===at){if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`)){eaten++;A.flash(s,'#b388ff')}}
-        else if(!A.map()[to])A.move(s,to,null)}
+        if(to===at){A.fx('eat',s,p.color+p.type);if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`))eaten++}
+        else if(!A.map()[to]&&A.move(s,to,null))A.fx('drag',s,to)}
       await sleep(150)}
-    A.threat(null);await A.fx('close');
+    A.threat(null);await sleep(900);await A.fx('close');
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},
 /* 4 ─ FOURTH WALL: somebody else's mouse. Online both players see it, and either of them may scare it */
 cursor:{i:'🖱',n:'Чужа мишка',rar:'c',live:true,omen:'🖐 Мишка сама трохи посунулась…',
