@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.12.9';
+const APP_VERSION='2.13.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1069,8 +1069,8 @@ const LEVELS=[
 /* ================= DATA: COURSE ================= */
 const COURSE=[
  {u:'Розділ 1 · Не віддавай фігури',sub:'Головна причина поразок до 800: фігури, що висять',col:'#81B64C',sh:'#45753c',ls:[
-  {id:'c1a',t:'vision',task:'win',level:'easy',n:5,title:'Бери безкоштовне (легкий)',i:'🎁'},
-  {id:'c1b',t:'vision',task:'danger',level:'easy',n:5,title:'Що в мене під ударом? (легкий)',i:'⚠️'},
+  {id:'c1a',t:'vision',task:'win',level:'easy',n:5,extra:2,title:'Бери безкоштовне (легкий)',i:'🎁'},
+  {id:'c1b',t:'vision',task:'danger',level:'easy',n:5,extra:2,title:'Що в мене під ударом? (легкий)',i:'⚠️'},
   {id:'c1c',t:'puzzle',theme:'hangingPiece',n:4,title:'Висяча фігура',i:'🧩'},
   {id:'c1d',t:'opening',op:'scholar',title:'Захист від дитячого мату',i:'🛡'},
   {id:'c1e',t:'vision',task:'mixed',level:'medium',n:6,title:'Обидві сторони (середній)',i:'👁'},
@@ -1362,6 +1362,8 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
   const VL=VLEVELS[opt.level||'medium'],VMAX=VL[1];
   const me={alive:true,results:[],stop(){me.alive=false;clearInterval(tmr)}};
   let fen,task,ans,picked,checked,t0,tmr;
+  /* with opt.extra a mistake does not spoil the pass: it only adds that many boards */
+  let need=opt.n;
   function pickFen(){
     for(let i=0;i<40;i++){
       const f=randomPosition();const tk=opt.task==='mixed'?(Math.random()<.5?'win':'danger'):opt.task;
@@ -1376,7 +1378,7 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
   }
   function next(){
     if(!me.alive)return;
-    if(opt.n&&me.results.length>=opt.n){const perfect=me.results.every(x=>x);opt.onEnd&&opt.onEnd(perfect,me.results);return}
+    if(opt.n&&me.results.length>=need){const perfect=opt.extra?true:me.results.every(x=>x);opt.onEnd&&opt.onEnd(perfect,me.results);return}
     demoTok++;const p=pickFen();fen=p.f;task=p.tk;ans=p.a;picked=new Set();checked=false;
     const g=new Chess(fen);board.flip=g.turn()==='b';board.clear();board.set(g);board.canMove=()=>false;
     const myC=g.turn();
@@ -1390,7 +1392,7 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
   let lastMsg='',lastKind='',addBtns=null,curItems=[];
   function render(msg,kind){
     lastMsg=msg;lastKind=kind;
-    const n=opt.n;
+    const n=need;
     $('#pb').innerHTML=`${opt.top||''}${n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:''}<div id="coachBox"></div>
       <div class="card small"><b>Чому це важливо:</b> на рівні 350–800 близько 70% партій програються через фігуру, що висить. Це вправа на «бачення дошки»: мозок вчиться автоматично помічати незахищені фігури.<div class="mut" style="margin-top:6px">⏱ Час: <b id="visT">0 с</b> · Найкраща серія: <b>${S.visBest||0}</b></div></div>`;
     coachSay(msg,kind);
@@ -1410,7 +1412,7 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
     picked.forEach(s=>{if(set.has(s))return;if(secSet.has(s)){board.marks[s]='secret';secFound.push(s)}else{board.marks[s]='bad';bad++}});
     board.arrows=ans.map(a=>({from:a.from,to:a.sq,c:task==='win'?'g':'r'}));
     board.render();
-    const ok=!miss&&!bad;me.results.push(ok);
+    const ok=!miss&&!bad;me.results.push(ok);if(!ok&&opt.extra&&opt.n)need+=opt.extra;
     S.visRun=ok?(S.visRun||0)+1:0;S.visBest=Math.max(S.visBest||0,S.visRun);if(S.visRun>=20)ach('eagle');
     bump('vis');save();
     const g=new Chess(fen);
@@ -1423,7 +1425,7 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
       secHtml=`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#efe6ff;border:1px solid #9b6bff;color:#3b2470">🤫 <b>Секретний хід!</b> Ти побачив те, що помічають лише уважні шахісти: ${xs.map(secTxt).join('; ')}. Тому суперникові взагалі не можна забирати назад!${viaOk.size?`<div style="margin-top:4px;font-size:12px">Взяття на ${[...viaOk].join(', ')} зараховано: секретний хід саме з нього починається.</div>`:''}</div>`}
     else if(sec.length){secHtml=`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f4efff;border:1px dashed #9b6bff;color:#3b2470">🤫 Тут був ще <b>секретний хід</b> (необовʼязковий, це не помилка): ${sec.map(secTxt).join('; ')}. Натисни фіолетовий <b>?</b>, щоб побачити.</div>`}
     render(ok?`<div class="t">✅ Точно!</div>${ans.length?list:'Нічого не висить, і ти це правильно побачив.'}${secHtml}`:
-      `<div class="t">❌ Не все</div>${miss?`<span style="color:#b8860b">Жовтим</span>: пропущено. `:''}${bad?`<span style="color:#d33">Червоним</span>: ти позначив, але виграти цю фігуру не вийде — після розмінів ти втратиш стільки ж або більше. `:''}<div style="margin-top:6px">${ans.length?'Правильна відповідь:<br>'+list:'Тут нічого не висіло.'}</div><div class="mut small" style="margin-top:6px">Стрілки показують, хто б’є.</div>${secHtml}`,ok?'good':'bad');
+      `<div class="t">❌ Не все</div>${miss?`<span style="color:#b8860b">Жовтим</span>: пропущено. `:''}${bad?`<span style="color:#d33">Червоним</span>: ти позначив, але виграти цю фігуру не вийде — після розмінів ти втратиш стільки ж або більше. `:''}<div style="margin-top:6px">${ans.length?'Правильна відповідь:<br>'+list:'Тут нічого не висіло.'}</div><div class="mut small" style="margin-top:6px">Стрілки показують, хто б’є.</div>${opt.extra&&opt.n?`<div class="small" style="margin-top:6px">➕ За помилку додано ще ${opt.extra} ${plural(opt.extra,'дошку','дошки','дощок')}. Прогрес не скинуто.</div>`:''}${secHtml}`,ok?'good':'bad');
     /* buttons to replay every exchange on the board; on a mistake the first problem plays by itself */
     const att=task==='win'?myCol():other(myCol());
     const items=[...ans.map(a=>({sq:a.sq,from:a.from,kind:picked.has(a.sq)||viaOk.has(a.sq)?'good':'miss'})),...[...picked].filter(s=>!set.has(s)&&!secSet.has(s)).map(s=>({sq:s,kind:'bad'})),...sec.map(x=>({sq:x.sq,kind:'secret',sec:x}))];
@@ -2217,7 +2219,7 @@ function startLesson(id,isReview,onDone){
     panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');$('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
     const T=top();
     if(L.t==='puzzle')CUR=PuzzleRun({theme:L.theme,n:isReview?Math.max(3,L.n-1):L.n,lesson:true,top:T,diff:S.pzDiff,onEnd:p=>runEnd(p)});
-    else if(L.t==='vision')CUR=VisionRun({task:L.task,level:L.level,n:L.n,lesson:true,top:T,onEnd:p=>runEnd(p)});
+    else if(L.t==='vision')CUR=VisionRun({task:L.task,level:L.level,n:L.n,extra:L.extra,lesson:true,top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='strategy')CUR=StrategyRun({topic:L.topic,n:isReview?3:(L.n||4),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='calc')CUR=CalcRun({n:isReview?3:(L.n||5),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='endgame')CUR=EndgameRun({eg:ENDGAMES.find(e=>e.id===L.eg),top:T,onEnd:p=>p===null?run():runEnd(p)});
@@ -3492,6 +3494,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.13.0':['🎁 «Бери безкоштовне» і ⚠️ «Що в мене під ударом»: помилка більше не скидає проходження, а просто додає 2 нові дошки'],
   '2.12.9':['📜 У налаштуваннях з’явився розділ «Ліцензії та автори» (Stockfish GPL v3, chess.js, фігури, звуки)'],
   '2.12.8':['🕳 Чорна діра: сяйво навколо неї тепер повне коло, а не половинка'],
   '2.12.7':['☀ Сонячний промінь: освітлена фігура блимає золотим королем — видно, що вона може піти як король','☀ Виправлено: фігура вже не світиться, але ще ходить як король (і навпаки)'],
