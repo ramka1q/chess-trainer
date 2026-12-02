@@ -20,6 +20,8 @@
 
 ## Подяки та ліцензії
 
+Повний список із ліцензіями та посиланнями на вихідний код — у [THIRD-PARTY.md](THIRD-PARTY.md); текст GPL v3 для Stockfish — у [LICENSE-Stockfish.txt](LICENSE-Stockfish.txt). У самому тренері: ⚙ Налаштування → «📜 Ліцензії та автори».
+
 - [Stockfish](https://stockfishchess.org/) (GPLv3) — шаховий рушій; браузерна версія з пакета [stockfish.js](https://github.com/nmrugg/stockfish.js) (файл `stockfish-mt.js` — його незмінна копія для багатоядерного режиму).
 - [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) — правила шахів.
 - Фігури «cburnett» — Colin M.L. Burnett, CC BY-SA 3.0 (як на lichess).

@@ -562,7 +562,7 @@ class Board{
   userColor(e){return e.shiftKey?'g':e.ctrlKey?'r':e.altKey?'b':'o'}
   clearUser(){if(this.uArrows.length||Object.keys(this.uMarks).length){this.uArrows=[];this.uMarks={};return true}return false}
   down(e){
-    /* chess.com style: right button draws arrows / highlights squares, left click clears them */
+    /* right button draws arrows / highlights squares, left click clears them */
     if(e.button===2){const sq=this.sqAt(e);if(sq)this.rdrag={from:sq,c:this.userColor(e)};e.preventDefault();return}
     if(e.button!==0)return;
     const sq=this.sqAt(e);if(!sq)return;
@@ -605,7 +605,7 @@ class Board{
   clear(){this.marks={};this.qmarks={};this.arrows=[];this.badge=null;this.sel=null;this.last=null}
 }
 
-/* move classification (chess.com style) */
+/* move classification */
 const CLS={
   brilliant:{s:'!!',c:'#26C2A3',n:'Брильянтовий'},great:{s:'!',c:'#749BBF',n:'Чудовий'},best:{s:'★',c:'#81B64C',n:'Найкращий'},
   excellent:{s:'👍',c:'#96BC4B',n:'Відмінний'},good:{s:'✓',c:'#96AF8B',n:'Хороший'},book:{s:'📖',c:'#A88865',n:'Теорія'},
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.12.8';
+const APP_VERSION='2.12.9';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -2117,7 +2117,7 @@ async function analyseImported(G){
     if(t.game_over()){ev.push({cp:0,best:null,pv:[]});continue}
     const a=await coachE.analyse(fens[i],{depth:14,time:450,multipv:3});ev.push({cp:a.cp,best:a.best,pv:a.pv,second:a.lines[1]?a.lines[1].cp:null,lines:a.lines.map(l=>({u:l.pv[0],cp:l.cp}))});
   }
-  /* per-move review data for BOTH sides (like chess.com Game Review) */
+  /* per-move review data for BOTH sides */
   const rev=[];
   for(let i=0;i<fens.length-1;i++){
     const mv=new Chess(fens[i]).move(G.sans[i]);if(!mv||!ev[i]||!ev[i+1]){rev.push(null);continue}
@@ -2349,8 +2349,8 @@ function viewThink(){
   $('#thGo').onclick=()=>{panel('🤔 Думай за суперника','','');CUR=GameRun({level:S.playLevel??1,color:'r',coach:'soft',quiz:true})};
 }
 
-/* ================= GAME REVIEW (every move, like chess.com) ================= */
-function figSan(san,color){ /* figurine notation like chess.com */
+/* ================= GAME REVIEW (every move) ================= */
+function figSan(san,color){ /* figurine notation */
   const m=san.match(/^([KQRBN])/);if(!m)return esc(san);
   return `<img src="${PIC(color,m[1].toLowerCase())}" style="width:16px;height:16px;vertical-align:-3px;margin-right:1px">${esc(san.slice(1))}`;
 }
@@ -2386,8 +2386,8 @@ function checkText(fenB,mv,best,mine){
   if(chk&&bm.to===chk.sq)return `Був шах${from}. ${who} був кращий спосіб захиститися: забрати фігуру, що шахує, ходом ${B_}.`;
   return `Був шах${from}. ${who} був кращий спосіб закритися від шаху: ${B_}${mv.piece!=='k'?`, а не ${esc(mv.san)}`:''}.`;
 }
-/* why a good move is good (chess.com style: "You captured a free rook") */
-/* plain-language idea of a quiet / opening move (chess.com: "Grabbing the center and capturing a pawn") */
+/* why a good move is good ("You captured a free rook") */
+/* plain-language idea of a quiet / opening move ("Grabbing the center and capturing a pawn") */
 function moveIdea(fenB,mv){
   const n=[];const center=['d4','e4','d5','e5'],wide=['c4','c5','f4','f5'];
   if(mv.flags.includes('k')||mv.flags.includes('q'))return 'Рокіровка: король ховається в безпечне місце, тура йде до центру.';
@@ -2493,8 +2493,7 @@ function lineSummary(L,meColor){
   if(d<=-1)return `${whoG} віддає матеріал (${d}), але отримує сильну атаку чи позицію.`;
   return 'Матеріал рівний, але позиція стає кращою: фігури активніші.';
 }
-/* chess.com-style verdicts (fitted on your games: 83% exact match, 91% on "bad or not") */
-/* chess.com-style verdicts. Fitted on 6,208 moves of your 94 chess.com games (no ratings used):
+/* move verdicts (book, miss, mistake, blunder). Thresholds fitted on 6,208 moves of the player's own games (no ratings used):
    83% exact match on games the fit never saw (was 81%). */
 const CCP={k:0.0035,tM:0.12,tB:0.2,bKeep:200,bookN:3,bookL:0.05,mmc:0,mlA:-500,mlB:-300,cap:-100,g:0.08};
 function ccClassify(mvs,rev){
@@ -2523,14 +2522,14 @@ function GameReview(gm){
   const me={alive:true,stop(){me.alive=false;document.removeEventListener('keydown',key)}};
   const fens=[new Chess().fen()];const mvs=[];{const t=new Chess();for(const s of gm.sans){const m=t.move(s);if(!m)break;mvs.push(m);fens.push(t.fen())}}
   let idx=-1,showBest=false,tok=0,playTok=0;
-  /* effective class: chess.com "Miss" = opponent just erred and you did not punish it */
-  /* "Miss" (chess.com): the opponent's last move (mistake, blunder or own miss) gave you a chance,
+  /* effective class: "Miss" = opponent just erred and you did not punish it */
+  /* "Miss": the opponent's last move (mistake, blunder or own miss) gave you a chance,
      and your move threw that chance away without dropping below where you were before it */
-  /* verdicts tuned on 1,648 moves of your own games against chess.com's Game Review */
+  /* verdicts tuned on 1,648 moves of the player's own games */
   const CC=ccClassify(mvs,gm.rev);
   const CL=mvs.map((mv,i)=>{const R=gm.rev[i];if(!R)return null;const c=CC[i];
     if(c)return c;
-    /* chess.com would not flag this move: keep our finer grading, but never call it a mistake */
+    /* the main verdict does not flag this move: keep our finer grading, but never call it a mistake */
     if(['mistake','blunder','miss'].includes(R.c))return 'inaccuracy';
     return R.c==='book'?'best':R.c});
   const LASTBOOK=CC.lastIndexOf('book');
@@ -3330,6 +3329,19 @@ function viewHome(){
   const c=document.querySelector('.node.cur');if(c)setTimeout(()=>c.scrollIntoView({block:'center',behavior:'smooth'}),50);
 }
 
+/* third-party licences: Stockfish is GPLv3, so its licence text and a way to get its source must ship with the app */
+function showLicenses(){
+  const L=[['Stockfish','The Stockfish developers','GNU GPL v3','https://github.com/official-stockfish/Stockfish','Шаховий рушій (версії 19, 17.1, 10), без змін.'],
+    ['stockfish.js','Nathan Rugg, Chess.com, LLC','GNU GPL v3','https://github.com/nmrugg/stockfish.js','Stockfish для браузера (WebAssembly), без змін.'],
+    ['chess.js 0.10.3','Jeff Hlywa','BSD 2-Clause','https://github.com/jhlywa/chess.js','Правила шахів.'],
+    ['Фігури «cburnett»','Colin M.L. Burnett','CC BY-SA 3.0','https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces',''],
+    ['qrcode.js','davidshimjs','MIT','https://github.com/davidshimjs/qrcodejs','QR-код запрошення.'],
+    ['Задачі й партії майстрів','lichess.org','CC0','https://database.lichess.org/',''],
+    ['Звуки','автори OpenGameArt.org','CC0','snd/CREDITS.txt','Повний список у snd/CREDITS.txt.']];
+  modal(`<h2>📜 Ліцензії та автори</h2><div class="small mut" style="margin-bottom:10px">Тренер використовує ці програми й матеріали. Stockfish поширюється за ліцензією GNU GPL v3: ти можеш вільно отримати його вихідний код за посиланням нижче.</div>
+    <div class="list">${L.map(([n,a,l,u,d])=>`<div class="it" style="cursor:default;display:block"><b>${n}</b> <span class="chip on" style="font-size:11px;padding:1px 7px">${l}</span><div class="small mut">${a}${d?' · '+d:''}</div><a class="small" href="${u}" target="_blank" rel="noopener" style="color:#9cc4ff;word-break:break-all">${u}</a></div>`).join('')}</div>
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn g" href="LICENSE-Stockfish.txt" target="_blank" rel="noopener">📄 Текст GPL v3</a><a class="btn g" href="THIRD-PARTY.md" target="_blank" rel="noopener">📄 Усі ліцензії</a><button class="btn" onclick="closeModal()">Закрити</button></div>
+    <div class="small dim" style="margin-top:10px">Тренер не пов’язаний із жодним шаховим сайтом і не схвалений ним.</div>`)}
 function viewSettings(){
   const th=S.boardTheme||'green';
   const sw=(id,on)=>`<label class="swt"><input type="checkbox" id="${id}" ${on?'checked':''}><span></span></label>`;
@@ -3346,6 +3358,7 @@ function viewSettings(){
       <button class="btn g sm" id="autoEngRe" style="margin-top:8px" ${AUTOCHK?'disabled':''}>🔄 Не знаю: перевір пристрій сам</button>`:''}</div>
     <div class="card"><div class="row" style="justify-content:space-between;gap:12px"><div><h4 style="margin:0">💻 Рахувати через ПК-версію</h4><div class="small mut" style="margin-top:4px">Якщо на цьому компʼютері запущено «Запустити шахи.cmd», сайт думає тим самим Stockfish 19, що й ПК-версія: на всіх ядрах, один в один. ${engineMode()==='native'?(NATIVE.ok?`<b style="color:var(--green)">✅ Підключено: ${esc(NATIVE.name)}${NATIVE.threads?`, ${NATIVE.threads} ${plural(NATIVE.threads,'ядро','ядра','ядер')}`:''}</b>`:'<b style="color:var(--orange)">⏳ ПК-версію не знайдено: запусти «Запустити шахи.cmd» і натисни перемикач ще раз.</b>'):''}${ON_SITE?' Браузер може один раз запитати дозвіл на доступ до локальної мережі: дозволь.':''}</div></div>${sw('setLocal',engineMode()==='native')}</div></div>
     <div class="card"><div class="row" style="justify-content:space-between;gap:12px"><div><h4 style="margin:0">🔊 Звук</h4><div class="small mut" style="margin-top:4px">Звуки ходів, підказок і подій.</div></div>${sw('setSnd',S.sound!==false)}</div></div>
+    <div class="card"><div class="row" style="justify-content:space-between;gap:12px"><div><h4 style="margin:0">📜 Ліцензії та автори</h4><div class="small mut" style="margin-top:4px">Stockfish (GPLv3), chess.js, фігури, звуки: хто автор і де вихідний код.</div></div><button class="btn g" onclick="showLicenses()">Відкрити</button></div></div>
   </div>`;
   document.querySelectorAll('#home [data-th]').forEach(b=>b.onclick=()=>{S.boardTheme=b.dataset.th;save();applyTheme(S.boardTheme);snd('click');viewSettings()});
   $('#setStorm').onchange=e=>{S.stormOn=e.target.checked;delete S.stormOff;save();updSecret();toast(S.stormOn?'🌪 Шахи-Буря увімкнено':'Шахи-Буря вимкнено')};
@@ -3479,6 +3492,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.12.9':['📜 У налаштуваннях з’явився розділ «Ліцензії та автори» (Stockfish GPL v3, chess.js, фігури, звуки)'],
   '2.12.8':['🕳 Чорна діра: сяйво навколо неї тепер повне коло, а не половинка'],
   '2.12.7':['☀ Сонячний промінь: освітлена фігура блимає золотим королем — видно, що вона може піти як король','☀ Виправлено: фігура вже не світиться, але ще ходить як король (і навпаки)'],
   '2.12.6':['✓ Значки ходів (хороший / поганий) більше не зникають посеред гри: якщо рушій завис, він сам перезапускається'],

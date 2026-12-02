@@ -1,6 +1,6 @@
 # native engine is downloaded by the launcher, never committed
 engine/
-# personal calibration data (your chess.com reviews)
+# personal calibration data
 calib/
 __pycache__/
 *.zip
