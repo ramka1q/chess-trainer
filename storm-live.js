@@ -234,9 +234,9 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
           const px=o.x+Math.cos(p.a)*r,py=o.y+z*r*tilt+p.h;const hot=1-cl((p.r-.78)/2.1);const dop=.55+.45*Math.cos(p.a+.6);
           x.globalAlpha=G*(front?1:.6)*(.45+.55*hot)*dop;x.fillStyle=`rgb(${col(p.c*(1-hot*.7))})`;x.beginPath();x.arc(px,py,(.02+.045*hot)*(front?1.25:.95),0,TAU);x.fill()}};
       drawDisk(false);
-      /* light bent over the top: the far side of the disk seen above the hole */
+      /* bent light: a full glowing ring all the way around the hole */
       {const r1=core*1.3,r2=core*2.9;const g=x.createRadialGradient(o.x,o.y,r1,o.x,o.y,r2);g.addColorStop(0,`rgba(255,228,175,${.8*G})`);g.addColorStop(.4,`rgba(255,140,70,${.5*G})`);g.addColorStop(1,'rgba(160,80,255,0)');
-        x.globalAlpha=1;x.fillStyle=g;x.beginPath();x.ellipse(o.x,o.y,r2,r2*.78,0,Math.PI,TAU);x.ellipse(o.x,o.y,r1,r1*.92,0,TAU,Math.PI,true);x.fill()}
+        x.globalAlpha=1;x.fillStyle=g;x.beginPath();x.ellipse(o.x,o.y,r2,r2*.86,0,0,TAU);x.moveTo(o.x+r1,o.y);x.ellipse(o.x,o.y,r1,r1*.95,0,0,TAU);x.fill('evenodd')}
       x.globalCompositeOperation='source-over';
       /* the event horizon and its photon ring */
       if(core>.01){x.globalAlpha=1;const g=x.createRadialGradient(o.x,o.y,core*.2,o.x,o.y,core*1.25);g.addColorStop(0,'#000');g.addColorStop(.78,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(o.x,o.y,core*1.25,0,TAU);x.fill();
