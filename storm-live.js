@@ -209,7 +209,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
     const dpr=Math.min(devicePixelRatio||1,LOWH?1.4:1.6);
     let at=null,born=0,closing=0,run=true,last=now(),pulseT=-9;
     const disk=[];for(let i=0;i<(LOWH?320:800);i++){const r=Math.pow(Math.random(),.65);disk.push({r:.78+r*2.1,a:R(0,TAU),s:R(.6,1.3),h:R(-.05,.05),c:Math.random()})}
-    const fall=[],eats=[],drags=[],rings=[];
+    const fall=[],eats=[],drags=[],rings=[],flights=[];
     const col=c=>c<.18?'255,250,235':c<.45?'255,196,110':c<.75?'255,120,60':'180,90,255';
     const imgs={};const img=k=>{if(!imgs[k]){const im=new Image();im.src=PIC(k[0],k[1]);imgs[k]=im}return imgs[k]};
     const C=sq=>{const c=A.center(sq),s=A.sz();return{x:c.x/s,y:c.y/s}};
@@ -241,11 +241,17 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
         x.globalCompositeOperation='lighter';x.strokeStyle=`rgba(255,235,200,${.85*G})`;x.lineWidth=.035+.03*pl;x.beginPath();x.ellipse(o.x,o.y,core*1.08,core*1.02,0,0,TAU);x.stroke();
         x.strokeStyle=`rgba(190,130,255,${.5*G})`;x.lineWidth=.02;x.beginPath();x.ellipse(o.x,o.y,core*1.2,core*1.14,0,0,TAU);x.stroke();x.globalCompositeOperation='source-over'}
       x.globalCompositeOperation='lighter';drawDisk(true);x.globalCompositeOperation='source-over';
+      /* pieces pulled one square closer: they tremble (longer when farther), then slide in, faster and faster */
+      for(const fl of flights){const im=img(fl.key);if(!im.complete||!im.naturalWidth)continue;const a=C(fl.from),b=C(fl.to),st0=fl.t+fl.delay*1000,k=cl((t-st0)/560),q=k*k*k,pre=cl((t-fl.t)/(fl.delay*1000+1));
+        const dx=o.x-a.x,dy=o.y-a.y,dl=Math.hypot(dx,dy)||1,shiv=k<=0?Math.sin(t/22+fl.ph)*.035*(.4+pre):0,lean=k<=0?pre*.08:0;
+        const px=a.x+(b.x-a.x)*q+dx/dl*(lean+shiv),py=a.y+(b.y-a.y)*q+dy/dl*(lean+shiv);
+        if(k>0&&k<1){x.save();x.globalAlpha=.35*(1-k);x.strokeStyle='#d1b3ff';x.lineWidth=.08;x.lineCap='round';x.beginPath();x.moveTo(a.x+(b.x-a.x)*Math.max(0,q-.25),a.y+(b.y-a.y)*Math.max(0,q-.25));x.lineTo(px,py);x.stroke();x.restore()}
+        x.save();x.translate(px,py);x.rotate(Math.atan2(dy,dx)+Math.PI/2);x.scale(1-.12*q*(1-q)*4,1+.25*q*(1-q)*4);x.rotate(-(Math.atan2(dy,dx)+Math.PI/2));x.globalAlpha=1;x.drawImage(im,-.5,-.5,1,1);x.restore()}
       /* pieces dragged one square closer */
       for(let i=drags.length-1;i>=0;i--){const d=drags[i],k=(t-d.t)/450;if(k>=1){drags.splice(i,1);continue}const a=C(d.from),b=C(d.to);x.globalAlpha=(1-k)*.7;x.strokeStyle='#d1b3ff';x.lineCap='round';x.lineWidth=.07*(1-k);
         for(const off of[-.18,0,.18]){x.beginPath();x.moveTo(a.x+off*(b.y-a.y),a.y-off*(b.x-a.x));x.lineTo(lerpN(a.x,b.x,.6+k*.4)+off*(b.y-a.y),lerpN(a.y,b.y,.6+k*.4)-off*(b.x-a.x));x.stroke()}}
       /* pieces that fall in: stretched into a thin streak and spun around the hole */
-      for(let i=eats.length-1;i>=0;i--){const e=eats[i],k=(t-e.t)/1500;if(k>=1){eats.splice(i,1);continue}const im=img(e.key);if(!im.complete||!im.naturalWidth)continue;
+      for(let i=eats.length-1;i>=0;i--){const e=eats[i],k=(t-e.t-(e.delay||0)*1000)/1500;if(k<0){const im=img(e.key),p0=C(e.sq);if(im.complete&&im.naturalWidth){const sh=Math.sin(t/20+i)*.04;x.drawImage(im,p0.x-.5+sh,p0.y-.5,1,1)}continue}if(k>=1){eats.splice(i,1);continue}const im=img(e.key);if(!im.complete||!im.naturalWidth)continue;
         const p0=C(e.sq),a0=Math.atan2(p0.y-o.y,p0.x-o.x),r0=Math.hypot(p0.x-o.x,p0.y-o.y),q=k*k*(3-2*k),r=r0*(1-q)+core*q*.2,a=a0+q*q*7,px=o.x+Math.cos(a)*r,py=o.y+Math.sin(a)*r*(1-tilt*.4*q);
         x.save();x.translate(px,py);x.rotate(a+Math.PI/2);x.scale(1-q*.85,1+q*2.2);x.globalAlpha=1-cl((k-.7)/.3);if('filter' in x)x.filter=`sepia(${q}) saturate(${1+q*4}) hue-rotate(-${q*40}deg) brightness(${1+q})`;x.drawImage(im,-.5,-.5,1,1);x.restore();
         if(k>.85&&!e.f){e.f=1;rings.push({t,dir:1})}}
@@ -261,7 +267,12 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
       async open(sq){at=sq;born=now();rec('bh_open',.8);rec('bh_drone',.7);await sleep(1100)},
       pulse(){pulseT=now();rings.push({t:now(),dir:-1});rec('bh_pulse',.9);A.shake(4)},
       drag(from,to){drags.push({from,to,t:now()});rec('bh_drag',.45,R(.9,1.15))},
-      eat(sq,key){eats.push({sq,key,t:now()});rec('bh_eat',.8,R(.85,1.1))},
+      eat(sq,key,delay=0){eats.push({sq,key,t:now(),delay});setTimeout(()=>rec('bh_eat',.8,R(.85,1.1)),delay*1000)},
+      /* one pull: every piece flies on the canvas; the real ones stay hidden until the board is updated */
+      pull(list){A.hide(list.map(x=>x[0]));const n=now();let end=0;
+        for(const[from,to,key,d,eat]of list){const delay=Math.max(0,d-1)*.28;end=Math.max(end,delay+(eat?1.5:.6));
+          if(eat)eats.push({sq:from,key,t:n,delay});else{flights.push({from,to,key,t:n,delay,ph:R(0,6)});setTimeout(()=>rec('bh_drag',.4,R(.9,1.15)),delay*1000)}}
+        setTimeout(()=>{flights.length=0},end*1000+900);return sleep(end*1000+60)},
       async close(){closing=now();rec('bh_close',.85);await sleep(1000);at=null},
       cleanup(){run=false;cv.remove()}}},
   async run(A){
@@ -273,9 +284,14 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
       await sleep(Math.max(0,T0+2000*(pulls+1)-now()));if(!A.alive())break;pulls++;A.fx('pulse');
       /* only pieces up to two squares away feel it */
       const mp=A.map();const list=Object.keys(mp).filter(s=>mp[s].type!=='k'&&s!==at&&cheb(s,at)<=2).sort((a,b)=>cheb(a,at)-cheb(b,at));
-      for(const s of list){const p=A.map()[s];if(!p)continue;const[f,r]=fr(s),[af,ar]=fr(at);const to=sqN(f+Math.sign(af-f),r+Math.sign(ar-r));
-        if(to===at){A.fx('eat',s,p.color+p.type);if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`))eaten++}
-        else if(!A.map()[to]&&A.move(s,to,null,{slide:.65}))A.fx('drag',s,to)}
+      /* work out the whole pull on a copy first, then animate it, then change the board once */
+      const m2=A.map(),plan=[],ch=[],notes=[];
+      for(const s of list){const p=m2[s];if(!p)continue;const[f,r]=fr(s),[af,ar]=fr(at);const to=sqN(f+Math.sign(af-f),r+Math.sign(ar-r)),d=cheb(s,at);
+        if(to===at){plan.push([s,to,p.color+p.type,d,1]);ch.push({t:'kill',sq:s});notes.push(`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`);delete m2[s]}
+        else if(!m2[to]){plan.push([s,to,p.color+p.type,d,0]);ch.push({t:'move',from:s,to});m2[to]=p;delete m2[s]}}
+      if(plan.length){await A.fx('pull',plan);if(!A.alive())break;
+        if(A.set(m2,ch,null,{keepHidden:false})){eaten+=ch.filter(c=>c.t==='kill').length;notes.forEach(n=>A.log(n))}
+        else{A.hide(null);for(const[s,to,,,e]of plan){const p=A.map()[s];if(!p)continue;if(e){if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`))eaten++}else if(!A.map()[to])A.move(s,to,null)}}}
       await sleep(150)}
     A.threat(null);await sleep(900);await A.fx('close');
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},

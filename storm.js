@@ -195,7 +195,8 @@ const EVENTS={
   sun:{i:'☀',n:'Сонячний промінь',rar:'c',omen:'☀ Хмари розходяться…',
     d:'Промінь сонця падає на одну фігуру кожного. Наступним своїм ходом вона може піти ще й як король: на 1 клітинку в будь-який бік (пішак навіть назад).',
     apply(m0,X){
-      const one=c=>{const a=nonKings(m0,c).filter(q=>{const[f,r]=fr(q);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const t=m0[sqN(ff,rr)];if(!t||(t.color!==c&&t.type!=='k'))return true}return false});return a.length?rnd(a):null};
+      /* never the king or the queen */
+      const one=c=>{const a=nonKings(m0,c).filter(q=>m0[q].type!=='q').filter(q=>{const[f,r]=fr(q);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const t=m0[sqN(ff,rr)];if(!t||(t.color!==c&&t.type!=='k'))return true}return false});return a.length?rnd(a):null};
       const w=one('w'),b=one('b');if(!w&&!b)return null;
       return{fen:X.fen,ch:[],sun:{w,b},note:`Сонце освітило ${[w?`${PACC[m0[w].type]} білих на ${w}`:'',b?`${PACC[m0[b].type]} чорних на ${b}`:''].filter(Boolean).join(' і ')}: наступним ходом ${w&&b?'вони можуть':'вона може'} піти ще й як король.`}}},
   lane:{i:'🌈',n:'Райдужна доріжка',rar:'r',omen:'🌦 Після дощу визирає сонце…',
@@ -767,7 +768,7 @@ const CSS=`
 .sq .wxDep{position:absolute;inset:0;z-index:1;pointer-events:none;animation:wxDepP .9s ease-in-out infinite alternate}.sq .wxDep svg{width:100%;height:100%;display:block}@keyframes wxDepP{from{box-shadow:inset 0 0 8px #ffd54f}to{box-shadow:inset 0 0 22px 3px #ff4081}}
 .sq .wxSun{position:absolute;inset:-6%;z-index:2;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(255,236,150,.85) 0,rgba(255,200,60,.45) 38%,rgba(255,180,0,0) 68%);animation:wxSunP 1.2s ease-in-out infinite alternate}@keyframes wxSunP{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.06)}}
 .sq .wxLane{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.55;background-size:100% 100%}.sq .wxLane.r{background:linear-gradient(180deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}.sq .wxLane.f{background:linear-gradient(90deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}
-.sq .wxBub{position:absolute;inset:3%;z-index:4;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,0) 14%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(160,220,255,.35) 70%,rgba(255,170,240,.5) 82%,rgba(255,255,255,.75) 92%,rgba(255,255,255,0) 100%);box-shadow:inset 0 0 8px rgba(140,210,255,.55);animation:wxBubW 3s ease-in-out infinite}@keyframes wxBubW{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.97)}}
+.sq .wxBubW{position:absolute;inset:0;z-index:8;pointer-events:none}.sq .wxBub{position:absolute;inset:3%;z-index:4;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,0) 14%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(160,220,255,.35) 70%,rgba(255,170,240,.5) 82%,rgba(255,255,255,.75) 92%,rgba(255,255,255,0) 100%);box-shadow:inset 0 0 8px rgba(140,210,255,.55);animation:wxBubW 3s ease-in-out infinite}@keyframes wxBubW{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.97)}}
 .sq .wxIce{position:absolute;inset:5%;z-index:4;border-radius:12%;background:linear-gradient(135deg,rgba(215,245,255,.62),rgba(120,190,235,.32));box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 0 10px rgba(160,220,255,.6);pointer-events:none}
 .sq .wxUfo{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,rgba(143,246,208,.0) 30%,rgba(143,246,208,.35) 70%)}
 #board.wxShake{animation:wxSh .12s linear 14}
@@ -957,7 +958,9 @@ function StormRun(opt){
       if(st.portals)st.portals.list.forEach((pr,k)=>{if(pr.includes(sq))d.insertAdjacentHTML('beforeend',`<span class="wxPort p${k}" style="animation-delay:-${Math.round(performance.now()%2600)}ms"></span>`)});
       if(st.sun&&(st.sun.w===sq||st.sun.b===sq))d.insertAdjacentHTML('beforeend','<span class="wxSun"></span>');
       if(st.lane&&onLane(sq))d.insertAdjacentHTML('afterbegin',`<span class="wxLane ${st.lane.axis}"></span>`);
-      if(st.bub&&st.bub[sq])d.insertAdjacentHTML('beforeend',`<span class="wxBub" style="animation-delay:-${Math.round(performance.now()%3000)}ms"></span>`);
+      if(st.bub&&st.bub[sq]){d.insertAdjacentHTML('beforeend',`<span class="wxBubW"><span class="wxBub" style="animation-delay:-${Math.round(performance.now()%3000)}ms"></span></span>`);
+        /* a sliding piece takes its bubble along */
+        const im=d.querySelector('img.pc'),bw=d.lastElementChild;if(im&&im.style.transition&&im.style.transition!=='none'){bw.style.transform=getComputedStyle(im).transform;bw.style.transition='none';bw.getBoundingClientRect();bw.style.transition=im.style.transition;bw.style.transform='none'}}
       if(st.dep&&st.dep.sq===sq)d.insertAdjacentHTML('beforeend',`<span class="wxDep">${DEP_SVG}</span>`);
       /* pieces that castle or promote are drawn by moves.js meanwhile */
       if(st.hide&&st.hide.includes(sq)){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
@@ -996,7 +999,7 @@ function StormRun(opt){
     if(d.t==='lvx'){const a=d.a||[];
       if(d.c==='@say')return A.sayL(...a);if(d.c==='@log')return A.logL(a[0]);if(d.c==='@flash')return A.flashL(...a);if(d.c==='@banner'){A.bannerL(...a);return}
       const f=A.v&&A.v[d.c];if(!f)return;if(f.now){try{f(...a)}catch(e){console.warn(e)}return}A.q=A.q.then(()=>f(...a)).catch(e=>console.warn('live view',e))}
-    else if(d.t==='lvs'){if(VW!=null)exitView();if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=!d.slide;board.animDur=d.slide||null;board.set(g);board.animDur=null}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
+    else if(d.t==='lvs'){if(VW!=null)exitView();if(A.hid){st.hide=null;A.hid=false}if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=!d.slide;board.animDur=d.slide||null;board.set(g);board.animDur=null}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
     else if(d.t==='lve'){A.q.then(()=>{A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}})}
   }
   /* ---- letters: the chat of an online game, delivered as sealed scrolls ---- */
@@ -1116,9 +1119,11 @@ function StormRun(opt){
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
     /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
     if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
+    /* the bubble moves with its piece in the same render (unless this move hits a bubble) */
+    const capB=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to,bubHit=!!(st.bub&&mv.captured&&st.bub[capB]);
+    if(!bubHit)moveBubble(mv);
     board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);
-    if(await bubbleHit(mv,H[H.length-1].fenB,noAnim)){if(!me.alive)return;render();sendReady();busy=false;if(opt.mode==='bot'&&g.turn()!==human)botMove();return}
-    moveBubble(mv);
+    if(bubHit){if(await bubbleHit(mv,H[H.length-1].fenB,noAnim)){if(!me.alive)return;render();sendReady();busy=false;if(opt.mode==='bot'&&g.turn()!==human)botMove();return}moveBubble(mv);board.skipAnim=true;board.render()}
     if(st.live)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
     st.lastTo=mv.piece==='k'?null:mv.to;await teleport(mv,noAnim);if(!me.alive)return;
     if(st.portals&&ply>=st.portals.until){st.portals=null;log.push({e:'🌀 Портали закрилися.'});board.skipAnim=true;board.render()}
@@ -1367,6 +1372,7 @@ function StormRun(opt){
       pageCenter(sq){const r=sqEl(sq).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}},
       onMove(f){A.moveFns.push(f)},onClean(f){A._clean.push(f)},
       threat(list){st.threat=list&&list.length?list:null},
+      hide(list){st.hide=list&&list.length?list:null;A.hid=!!st.hide;board.skipAnim=true;board.render()},
       stopProp(el){['pointerdown','mousedown','touchstart','click'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation()))},
       fx(c,...a){tell(c,a);const f=A.v&&A.v[c];try{return f?f(...a):undefined}catch(e){console.warn('live fx',e)}},
       poke(){if(NETM&&!HOST)netSend({t:'lvc'});else A._poke.forEach(f=>f())},onPoke(f){A._poke.push(f)},
@@ -1383,7 +1389,7 @@ function StormRun(opt){
         g=new Chess(fen);
         followCh(ch);for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
           if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
-        board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
+        board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;if(A.hid){st.hide=null;A.hid=false}board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
         A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null,slide:sl||0});if(note&&!busy&&!RV)render();
         if(checkOver()){A.ended=true;return true}
         unstick();if(g.in_check())snd&&snd('check');
@@ -1393,7 +1399,7 @@ function StormRun(opt){
       move(from,to,note,o){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note,o)},
       add(sq,p,note){const m=mapOf(g);if(m[sq])return false;m[sq]=p;return A.set(m,[{t:'add',sq}],note)},
       randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
-      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
+      cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;if(A.hid){st.hide=null;A.hid=false}lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
     return A;
   }
   async function botMove(){
