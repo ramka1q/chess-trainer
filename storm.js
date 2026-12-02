@@ -1281,7 +1281,9 @@ function StormRun(opt){
     const t=new Chess(fen);
     if(t.in_checkmate())return EVC[fen]=Promise.resolve({cp:-10000,best:null,second:null});
     if(t.game_over())return EVC[fen]=Promise.resolve({cp:0,best:null,second:null});
-    return EVC[fen]=coachE.analyse(fen,{depth:12,time:350,multipv:2}).then(a=>({cp:a.cp,best:a.best,second:a.lines[1]?a.lines[1].cp:null})).catch(()=>{delete EVC[fen];return null});
+    /* one retry: if the engine stalled it has been restarted by now */
+    const run=()=>coachE.analyse(fen,{depth:12,time:350,multipv:2}).then(a=>({cp:a.cp,best:a.best,second:a.lines[1]?a.lines[1].cp:null}));
+    return EVC[fen]=run().catch(()=>run()).catch(()=>{delete EVC[fen];return null});
   }
   async function rateMove(h){
     if(h.R!==undefined)return h.R;

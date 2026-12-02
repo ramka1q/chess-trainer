@@ -276,7 +276,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.12.8" defer></script>
 <script src="storm-fx.js?v=2.12.7" defer></script>
-<script src="storm.js?v=2.13.1" defer></script>
+<script src="storm.js?v=2.13.2" defer></script>
 <script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -738,10 +738,10 @@ class Engine{
       this.ls.push(f);
       this.send(`go depth ${depth} movetime ${time}`+(searchmoves?' searchmoves '+searchmoves:''));
       /* a crashed or silent worker must not freeze every later analysis (move badges, hints, review) */
-      let bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(time+8000).then(()=>null)]);
-      if(!bm){try{this.send('stop')}catch(_){}bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(1500).then(()=>null)])}
+      let bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(time+2200).then(()=>null)]);
+      if(!bm){try{this.send('stop')}catch(_){}bm=await Promise.race([this.wait(l=>l.startsWith('bestmove')),sleep(600).then(()=>null)])}
       this.ls=this.ls.filter(x=>x!==f);
-      if(!bm){console.warn('engine stuck, restarting',this.slot);this.reset();throw new Error('engine stuck')}
+      if(!bm){console.warn('engine stuck, restarting',this.slot,fen);try{S.engStalls=[{fen,eng:this.name,slot:this.slot,view:location.hash||'',at:Date.now()},...(S.engStalls||[])].slice(0,10);save()}catch(_){}this.reset();throw new Error('engine stuck')}
       const best=bm.split(' ')[1];
       const arr=Object.keys(lines).sort((a,b)=>a-b).map(k=>lines[k]);
       if(!arr.length)arr.push({cp:0,pv:[best],mate:null});
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.13.1';
+const APP_VERSION='2.13.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3496,6 +3496,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.13.2':['🌪 Якщо Stockfish на мить завис, значок ходу з’являється через ~3 с, а не через 8'],
   '2.13.1':['✓ Значок ходу з’являється одразу: глибока перевірка «розумніше за тренера» тепер лише покращує його, а не затримує','🌪 Буря: значок ходу більше не зникає, коли одразу після ходу стається подія погоди'],
   '2.13.0':['🎁 «Бери безкоштовне» і ⚠️ «Що в мене під ударом»: помилка більше не скидає проходження, а просто додає 2 нові дошки'],
   '2.12.9':['📜 У налаштуваннях з’явився розділ «Ліцензії та автори» (Stockfish GPL v3, chess.js, фігури, звуки)'],
