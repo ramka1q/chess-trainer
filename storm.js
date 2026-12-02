@@ -950,7 +950,8 @@ function StormRun(opt){
   board.clear();board.flip=human==='b';board.set(g);board.showDots=true;
   /* board hooks: frozen pieces cannot move, ice / ufo marks drawn after every render */
   board.targets=function(from){if(st.frozen[from])return[];const a=Board.prototype.targets.call(this,from);if(this.g!==g||(!st.sun&&!st.lane))return a;return a.concat(specialTargets(from))};
-  board.render=function(a){Board.prototype.render.call(this,a);decorate()};
+  let liveBadge=null;
+  board.render=function(a){if(liveBadge&&!board.badge&&!RV&&VW==null&&this.g===g&&badgeOk(liveBadge.h))board.badge={sq:liveBadge.h.mv.to,cls:liveBadge.cls};Board.prototype.render.call(this,a);decorate()};
   function decorate(){
     if(RV||VW!=null)return;
     for(let i=0;i<64;i++){const sq=board.idxToSq(i),d=board.sqs[i];
@@ -1110,7 +1111,7 @@ function StormRun(opt){
   }
   async function afterMove(mv,noAnim){
     if(VW!=null)exitView();busy=true;
-    {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const h={fenB,fenA,mv};H.push(h);if(showQ&&!mv.special&&!portalExit(mv))liveRate(h)}
+    {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const h={fenB,fenA,mv};H.push(h);if(showQ&&!mv.special&&!portalExit(mv))h.rp=liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
     ply++;
@@ -1119,7 +1120,7 @@ function StormRun(opt){
     if(st.bub&&ply>=st.bubUntil){st.bub=null;log.push({e:'🫧 Бульбашки полопались самі.'})}
     if(!TORNADO.epic&&ply>=tornadoAt){TORNADO.epic=true;log.push({e:'🌪 Торнадо стало епічним: тепер воно випадає частіше.'})}
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
-    board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
+    board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;liveBadge=null;
     /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
     if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
     /* the bubble moves with its piece in the same render (unless this move hits a bubble) */
@@ -1296,7 +1297,10 @@ function StormRun(opt){
   }
   async function liveRate(h){
     const R=await rateMove(h);if(!R||!R.c||!me.alive||RV)return;
-    if(board.g.fen()===h.fenA&&board.last&&board.last[0]===h.mv.from&&board.last[1]===h.mv.to){board.badge={sq:h.mv.to,cls:R.c};board.skipAnim=true;board.render()}
+    /* the badge belongs to the latest move while its piece still stands where it went (weather events do not wipe it) */
+    if(!badgeOk(h))return;liveBadge={h,cls:R.c};if(VW==null&&board.g===g){board.badge={sq:h.mv.to,cls:R.c};board.skipAnim=true;board.render()}
+  }
+  function badgeOk(h){const ms=H.filter(x=>x.mv);if(ms[ms.length-1]!==h)return false;const p=g.get(h.mv.to);return!!p&&p.color===h.mv.color
   }
 
   /* ---- post-game review: how well each side played, move by move ---- */
@@ -1414,6 +1418,7 @@ function StormRun(opt){
   }
   async function botMove(){
     if(over||!me.alive)return;busy=true;render();
+    {const lh=H.filter(x=>x.mv).pop();if(lh&&lh.rp)await Promise.race([lh.rp,sleep(1500)]);if(over||!me.alive)return}
     const t0=Date.now();let uci=null;
     const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);
     if(!ms.length){busy=false;return}

@@ -276,7 +276,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.12.8" defer></script>
 <script src="storm-fx.js?v=2.12.7" defer></script>
-<script src="storm.js?v=2.12.7" defer></script>
+<script src="storm.js?v=2.13.1" defer></script>
 <script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.13.0';
+const APP_VERSION='2.13.1';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1723,6 +1723,8 @@ function GameRun(opt){ /* opt:{level, color, coach:'strict'|'soft'|'off', eval:b
       else if(loss<0.2)cls='inaccuracy';
       else if(loss<0.3)cls='mistake';
       else cls='blunder';
+      /* show the verdict at once; a deeper check below may still upgrade it */
+      entry.cls=cls;board.badge={sq:mv.to,cls};board.render();
       /* the player found a move stronger than the coach's own suggestion */
       let smarter=false;
       if(!smartUsed&&B.best!==entry.uci&&Math.abs(cb)<9000&&ca>cb+60&&wc(ca)-wc(cb)>0.04){
@@ -3494,6 +3496,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.13.1':['✓ Значок ходу з’являється одразу: глибока перевірка «розумніше за тренера» тепер лише покращує його, а не затримує','🌪 Буря: значок ходу більше не зникає, коли одразу після ходу стається подія погоди'],
   '2.13.0':['🎁 «Бери безкоштовне» і ⚠️ «Що в мене під ударом»: помилка більше не скидає проходження, а просто додає 2 нові дошки'],
   '2.12.9':['📜 У налаштуваннях з’явився розділ «Ліцензії та автори» (Stockfish GPL v3, chess.js, фігури, звуки)'],
   '2.12.8':['🕳 Чорна діра: сяйво навколо неї тепер повне коло, а не половинка'],
