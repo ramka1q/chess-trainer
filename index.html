@@ -274,12 +274,12 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.11.1" defer></script>
-<script src="storm-fx.js?v=2.11.0" defer></script>
-<script src="storm.js?v=2.11.1" defer></script>
-<script src="mate.js?v=2.11.1" defer></script>
+<script src="storm-live.js?v=2.12.0" defer></script>
+<script src="storm-fx.js?v=2.12.0" defer></script>
+<script src="storm.js?v=2.12.0" defer></script>
+<script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
-<script src="icons.js?v=2.10.0" defer></script>
+<script src="icons.js?v=2.12.0" defer></script>
 <script>
 "use strict";
 /* ================= UTIL ================= */
@@ -542,7 +542,7 @@ class Board{
           if(!best)continue;gone.splice(gone.indexOf(best),1);
           const img=this.sqAt2(c);if(!img)continue;const A=this.sqToXY(best),B=this.sqToXY(c);
           img.style.transition='none';img.style.zIndex=7;img.style.transform=`translate(${(A.x-B.x)*sz}px,${(A.y-B.y)*sz}px)`;img.getBoundingClientRect();
-          img.style.transition=`transform ${Math.min(.32,.16+bd*.025).toFixed(2)}s cubic-bezier(.3,.7,.4,1)`;img.style.transform='translate(0,0)';
+          img.style.transition=this.animDur?`transform ${this.animDur}s cubic-bezier(.55,0,.85,.4)`:`transform ${Math.min(.32,.16+bd*.025).toFixed(2)}s cubic-bezier(.3,.7,.4,1)`;img.style.transform='translate(0,0)';
           img.addEventListener('transitionend',()=>{img.style.zIndex=''},{once:true});
         }
       }
@@ -885,7 +885,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.11.1';
+const APP_VERSION='2.12.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3475,6 +3475,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.12.0':['☀ Новий звичайний івент «Сонячний промінь»: одна фігура кожного наступним ходом може піти ще й як король','🌈 Новий рідкісний івент «Райдужна доріжка»: по ній фігури 3 ходи їздять, як тура','🫧 Новий звичайний івент «Бульбашки»: перший удар по фігурі в бульбашці не рахується','✒ Чат у грі по мережі: листи-сувої з восковою печаткою й швидкі шахові фрази','🕳 У чорній дірі фігури тепер плавно пливуть до неї'],
   '2.11.1':['🕳 Нова чорна діра: акреційний диск, світне кільце, викривлений простір, фігури розтягує й затягує по спіралі. Справжні записані звуки космосу','🕳 Чорна діра тепер міфічна й трохи слабша: тягне фігури лише з відстані до 2 клітинок','🎲 Виправлено шанси: подія з прогнозу тепер обирається рівно, тому рідкісні, епічні й легендарні трапляються так, як задумано'],
   '2.11.0':['🌪 Нове торнадо: воронка спускається з грозової хмари в центр дошки, а фігури по колах летять навколо неї','🌪 Торнадо на початку партії міфічне (нова найвища рідкість), а приблизно після 20 ходів стає епічним','🌐 По мережі тепер працюють усі події: динозавр, пожежа, чорна діра, чужа мишка й курка'],
   '2.10.3':['📻 Прогноз погоди тепер змінюється кожні 30 ходів','🏃 Подію «Втеча з дошки» прибрано'],

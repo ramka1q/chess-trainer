@@ -192,6 +192,23 @@ const EVENTS={
         return{fen,ch,block:sq,note:`Метеорит упав на ${sq[0]}–${sq[3]}: ${parts.join('; ')}.`};
       }
       return null}},
+  sun:{i:'☀',n:'Сонячний промінь',rar:'c',omen:'☀ Хмари розходяться…',
+    d:'Промінь сонця падає на одну фігуру кожного. Наступним своїм ходом вона може піти ще й як король: на 1 клітинку в будь-який бік (пішак навіть назад).',
+    apply(m0,X){
+      const one=c=>{const a=nonKings(m0,c).filter(q=>{const[f,r]=fr(q);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const t=m0[sqN(ff,rr)];if(!t||(t.color!==c&&t.type!=='k'))return true}return false});return a.length?rnd(a):null};
+      const w=one('w'),b=one('b');if(!w&&!b)return null;
+      return{fen:X.fen,ch:[],sun:{w,b},note:`Сонце освітило ${[w?`${PACC[m0[w].type]} білих на ${w}`:'',b?`${PACC[m0[b].type]} чорних на ${b}`:''].filter(Boolean).join(' і ')}: наступним ходом ${w&&b?'вони можуть':'вона може'} піти ще й як король.`}}},
+  lane:{i:'🌈',n:'Райдужна доріжка',rar:'r',omen:'🌦 Після дощу визирає сонце…',
+    d:'Від краю до краю лягає райдуга на 3 ходи. Фігура, що стоїть на ній, може за хід проїхати вздовж неї на будь-яку відстань, як тура. Король нею не ходить.',
+    apply(m0,X){
+      const opts=[];for(const axis of['r','f'])for(let i=2;i<=5;i++){const sq=[0,1,2,3,4,5,6,7].map(j=>axis==='r'?sqN(j,i):sqN(i,j));const w=sq.filter(q=>m0[q]&&m0[q].type!=='k'&&m0[q].color==='w').length,b=sq.filter(q=>m0[q]&&m0[q].type!=='k'&&m0[q].color==='b').length;opts.push({axis,idx:i,sc:Math.min(w,b)*2+Math.min(1,w+b)+Math.random()*1.5})}
+      opts.sort((a,b)=>b.sc-a.sc);const L=opts[0];
+      return{fen:X.fen,ch:[],lane:{axis:L.axis,idx:L.idx},note:`Райдуга лягла ${L.axis==='r'?`уздовж ${L.idx+1}-ї горизонталі`:`уздовж вертикалі ${FILES[L.idx]}`} на 3 ходи: по ній можна їхати, як тура.`}}},
+  bubble:{i:'🫧',n:'Бульбашки',rar:'c',omen:'🫧 Пахне милом…',
+    d:'Дві фігури кожного опиняються в бульбашках на 10 ходів. Перший удар по такій фігурі не рахується: бульбашка лусне, а нападник відскочить назад, і хід перейде далі.',
+    apply(m0,X){
+      const pick=c=>shuffleA(nonKings(m0,c)).slice(0,2);const all=[...pick('w'),...pick('b')];if(!all.length)return null;
+      return{fen:X.fen,ch:[],bub:all,note:`Бульбашки обгорнули фігури на ${all.join(', ')}. Перший удар по них не рахується.`}}},
   drop:{i:'🪂',n:'Пішак з неба',rar:'c',omen:'🪂 Високо в небі зʼявилася цятка…',
     d:'На випадкову вільну клітинку спускається пішак випадкового кольору. Майже ніколи не приземляється за крок до перетворення.',
     apply(m0,X){
@@ -748,6 +765,9 @@ const CSS=`
 .sq .wxPort{position:absolute;inset:5%;z-index:1;border-radius:50%;pointer-events:none;animation:wxPortS 2.6s linear infinite;box-shadow:0 0 12px 3px var(--pc),inset 0 0 14px #000;background:radial-gradient(circle,#05030c 22%,transparent 48%),conic-gradient(from 0deg,var(--pc),#fff 8%,var(--pc) 22%,var(--pd) 40%,var(--pc) 52%,#fff 60%,var(--pc) 74%,var(--pd) 90%,var(--pc))}
 .sq .wxPort.p0{--pc:#29b6f6;--pd:#01377d}.sq .wxPort.p1{--pc:#ff9100;--pd:#7a2c00}@keyframes wxPortS{to{transform:rotate(360deg)}}
 .sq .wxDep{position:absolute;inset:0;z-index:1;pointer-events:none;animation:wxDepP .9s ease-in-out infinite alternate}.sq .wxDep svg{width:100%;height:100%;display:block}@keyframes wxDepP{from{box-shadow:inset 0 0 8px #ffd54f}to{box-shadow:inset 0 0 22px 3px #ff4081}}
+.sq .wxSun{position:absolute;inset:-6%;z-index:2;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(255,236,150,.85) 0,rgba(255,200,60,.45) 38%,rgba(255,180,0,0) 68%);animation:wxSunP 1.2s ease-in-out infinite alternate}@keyframes wxSunP{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.06)}}
+.sq .wxLane{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.55;background-size:100% 100%}.sq .wxLane.r{background:linear-gradient(180deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}.sq .wxLane.f{background:linear-gradient(90deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}
+.sq .wxBub{position:absolute;inset:3%;z-index:4;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,0) 14%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(160,220,255,.35) 70%,rgba(255,170,240,.5) 82%,rgba(255,255,255,.75) 92%,rgba(255,255,255,0) 100%);box-shadow:inset 0 0 8px rgba(140,210,255,.55);animation:wxBubW 3s ease-in-out infinite}@keyframes wxBubW{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.97)}}
 .sq .wxIce{position:absolute;inset:5%;z-index:4;border-radius:12%;background:linear-gradient(135deg,rgba(215,245,255,.62),rgba(120,190,235,.32));box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 0 10px rgba(160,220,255,.6);pointer-events:none}
 .sq .wxUfo{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,rgba(143,246,208,.0) 30%,rgba(143,246,208,.35) 70%)}
 #board.wxShake{animation:wxSh .12s linear 14}
@@ -773,7 +793,69 @@ const CSS=`
 `;
 const DEP_SVG='<svg viewBox="0 0 100 100"><rect x="8" y="14" width="76" height="78" rx="10" fill="#8e24aa" stroke="#ffd54f" stroke-width="4"/><rect x="26" y="4" width="40" height="18" rx="6" fill="#2a0838" stroke="#ffd54f" stroke-width="3"/><text x="46" y="18" font-size="14" font-weight="900" font-family="Arial" text-anchor="middle" fill="#ffd54f">ДЕП</text><g fill="#fffdf5" stroke="#ffd54f" stroke-width="2"><rect x="15" y="34" width="19" height="30" rx="3"/><rect x="36.5" y="34" width="19" height="30" rx="3"/><rect x="58" y="34" width="19" height="30" rx="3"/></g><g font-size="17" font-weight="900" font-family="Arial" text-anchor="middle" fill="#d81b60"><text x="24.5" y="55">×2</text><text x="46" y="55">?</text><text x="67.5" y="55">×2</text></g><rect x="22" y="72" width="48" height="12" rx="4" fill="#1a0424" stroke="#ffd54f" stroke-width="2"/><path d="M84 56h7V34" fill="none" stroke="#cfd8dc" stroke-width="4"/><circle cx="91" cy="30" r="6" fill="#e53935"/></svg>';
 const RAIL_SVG='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+[12.5,37.5,62.5,87.5].map(y=>`<rect x="16" y="${y-5}" width="68" height="10" rx="1.5" fill="#5d4037" stroke="#2e1c14" stroke-width="1"/>`).join('')+'<rect x="27" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/><rect x="67" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/></svg>';
-let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)}
+const LETTER_CSS=`.wxLetter{position:fixed;z-index:965;pointer-events:auto;cursor:pointer;width:min(80vw,380px);filter:drop-shadow(0 10px 16px rgba(0,0,0,.55));animation:wxUnroll .9s cubic-bezier(.2,.8,.2,1) both}
+.wxLetter.out{animation:wxRollUp .6s ease-in both}
+@keyframes wxUnroll{0%{clip-path:inset(-10px -40px calc(100% - 22px) -40px);transform:translateY(-10px) rotate(-1.5deg)}70%{transform:translateY(0) rotate(.6deg)}100%{clip-path:inset(-10px -40px -40px -40px);transform:none}}
+@keyframes wxRollUp{0%{clip-path:inset(-10px -40px -40px -40px);opacity:1}100%{clip-path:inset(-10px -40px calc(100% - 22px) -40px);opacity:0;transform:translateY(-14px)}}
+.wxLetter .rod{height:14px;margin:0 -10px;border-radius:7px;background:linear-gradient(180deg,#a0703e,#6b4423 55%,#3e2612);box-shadow:inset 0 2px 1px rgba(255,220,170,.45);position:relative}
+.wxLetter .rod:before,.wxLetter .rod:after{content:'';position:absolute;top:-3px;width:14px;height:20px;border-radius:5px;background:radial-gradient(circle at 35% 30%,#fff3b0,#d4a017 45%,#7a5200)}
+.wxLetter .rod:before{left:-10px}.wxLetter .rod:after{right:-10px}
+.wxLetter .paper{position:relative;padding:16px 34px 20px 24px;min-height:62px;color:#3b2612;font:600 17px/1.45 Georgia,'Times New Roman',serif;
+  background:radial-gradient(ellipse at 20% 15%,rgba(255,255,255,.35),transparent 55%),radial-gradient(ellipse at 85% 90%,rgba(120,70,20,.22),transparent 60%),repeating-linear-gradient(0deg,rgba(120,80,30,.05) 0 2px,transparent 2px 5px),linear-gradient(90deg,#d9bb83,#f4e4bf 12%,#f7ead0 50%,#f1dfb6 88%,#d6b67b);
+  box-shadow:inset 0 0 18px rgba(110,70,20,.45)}
+.wxLetter .paper:before{content:'';position:absolute;inset:6px 8px;border:1.5px solid rgba(120,80,30,.35);border-radius:3px;pointer-events:none}
+.wxLetter .from{font:italic 700 12px Georgia,serif;letter-spacing:.08em;color:#7a4b1c;margin-bottom:4px;text-transform:uppercase}
+.wxLetter .txt{word-wrap:break-word;white-space:pre-wrap}
+.wxLetter .txt:first-letter{font-size:1.9em;float:left;line-height:.9;margin:2px 6px 0 0;color:#8b1a1a;font-family:Georgia,serif}
+.wxLetter .chk{position:absolute;right:8px;top:6px;width:44px;height:22px;opacity:.18;background:conic-gradient(#3b2612 25%,transparent 0 50%,#3b2612 0 75%,transparent 0) 0 0/11px 11px}
+.wxLetter .seal{position:absolute;right:-14px;bottom:4px;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;
+  background:radial-gradient(circle at 35% 30%,#e57373,#b71c1c 55%,#6d0d0d);box-shadow:0 3px 6px rgba(0,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.35);animation:wxSeal .45s .75s cubic-bezier(.3,1.6,.5,1) both}
+.wxLetter .seal:before{content:'';position:absolute;inset:-4px;border-radius:50%;background:radial-gradient(circle,transparent 62%,#b71c1c 63% 70%,transparent 71%);transform:rotate(12deg)}
+.wxLetter .seal.w{color:#fff8e1;text-shadow:0 1px 0 #5d0b0b}.wxLetter .seal.b{color:#1a0606;text-shadow:0 1px 0 rgba(255,200,200,.5)}
+@keyframes wxSeal{0%{transform:scale(2.6) rotate(-40deg);opacity:0}100%{transform:scale(1) rotate(-8deg);opacity:1}}
+.wxQuill{position:fixed;z-index:966;width:min(94vw,420px);padding:0;color:#3b2612;filter:drop-shadow(0 22px 34px rgba(0,0,0,.7));animation:wxQIn .75s cubic-bezier(.2,.85,.25,1) both}
+@keyframes wxQIn{0%{clip-path:inset(-20px -30px calc(100% - 26px) -30px);transform:translateY(-14px)}100%{clip-path:inset(-20px -30px -40px -30px);transform:none}}
+.wxQuill.out{animation:wxQOut .45s ease-in both}@keyframes wxQOut{to{clip-path:inset(-20px -30px calc(100% - 26px) -30px);opacity:0;transform:translateY(-10px)}}
+.wxQuill .rod{position:relative;height:18px;margin:0 -14px;border-radius:9px;z-index:2;background:linear-gradient(180deg,#b98049 0,#7a4a22 45%,#4a2a10 80%,#2e1a08);box-shadow:inset 0 3px 2px rgba(255,225,180,.5),0 3px 6px rgba(0,0,0,.45)}
+.wxQuill .rod:before,.wxQuill .rod:after{content:'';position:absolute;top:-5px;width:20px;height:28px;border-radius:7px;background:radial-gradient(circle at 35% 28%,#fff6c4,#e0b42a 40%,#8a5d00 85%);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.wxQuill .rod:before{left:-12px}.wxQuill .rod:after{right:-12px}
+.wxQuill .sheet{position:relative;padding:44px 26px 22px;
+  background:radial-gradient(ellipse at 18% 12%,rgba(255,255,255,.45),transparent 50%),radial-gradient(ellipse at 90% 95%,rgba(130,80,25,.28),transparent 55%),radial-gradient(ellipse at 10% 90%,rgba(130,80,25,.18),transparent 45%),
+    repeating-linear-gradient(0deg,rgba(120,80,30,.045) 0 2px,transparent 2px 6px),linear-gradient(90deg,#d2ae6f,#f3e2b9 10%,#f9eed6 50%,#f2e0b4 90%,#cfa967);
+  box-shadow:inset 0 0 26px rgba(110,65,15,.5)}
+.wxQuill .sheet:before{content:'';position:absolute;inset:9px 11px;border:2px solid rgba(150,105,35,.55);outline:1px solid rgba(150,105,35,.35);outline-offset:3px;border-radius:4px;pointer-events:none}
+.wxQuill .wm{position:absolute;inset:0;pointer-events:none;opacity:.07;background:conic-gradient(#3b2612 25%,transparent 0 50%,#3b2612 0 75%,transparent 0) 0 0/34px 34px;-webkit-mask:radial-gradient(circle at 50% 58%,#000 0 38%,transparent 62%);mask:radial-gradient(circle at 50% 58%,#000 0 38%,transparent 62%)}
+.wxQuill .orn{position:absolute;width:38px;height:38px;pointer-events:none;color:#a0712a;opacity:.85}
+.wxQuill .orn svg{width:100%;height:100%}
+.wxQuill .orn.tl{left:6px;top:6px}.wxQuill .orn.tr{right:6px;top:6px;transform:scaleX(-1)}.wxQuill .orn.bl{left:6px;bottom:6px;transform:scaleY(-1)}.wxQuill .orn.br{right:6px;bottom:6px;transform:scale(-1,-1)}
+.wxQuill .ribbon{position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:3;padding:7px 34px 9px;white-space:nowrap;color:#ffe9b0;font:italic 700 15px Georgia,serif;letter-spacing:.12em;text-shadow:0 1px 0 #4a0505,0 0 8px rgba(255,200,120,.35);
+  background:linear-gradient(180deg,#c0262d,#8b1218 60%,#650b10);clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%);box-shadow:inset 0 2px 0 rgba(255,200,180,.35)}
+.wxQuill .ribbon b{color:#ffd54f;font-style:normal;margin-right:6px}
+.wxQuill .line{position:relative;display:flex;align-items:flex-end;gap:10px;margin:14px 4px 0}
+.wxQuill .quill{font-size:28px;line-height:1;transform:rotate(-12deg);filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
+.wxQuill input{flex:1;min-width:0;padding:8px 2px 6px;border:0;border-bottom:2px dashed rgba(90,55,20,.55);background:transparent;color:#2a1708;font:italic 600 19px Georgia,'Times New Roman',serif;outline:none;caret-color:#8b1218}
+.wxQuill input::placeholder{color:rgba(90,55,20,.45)}
+.wxQuill input:focus{border-bottom-color:#8b1218}
+.wxQuill .cnt{position:absolute;right:76px;bottom:-16px;font:11px Georgia,serif;color:rgba(90,55,20,.6)}
+.wxQuill .seal{flex:0 0 auto;position:relative;width:62px;height:62px;border:0;border-radius:50%;cursor:pointer;margin-bottom:-8px;color:#ffe9c4;font:700 10px Georgia,serif;letter-spacing:.05em;
+  background:radial-gradient(circle at 35% 28%,#ef6b6b,#b3121b 50%,#6a070c);box-shadow:0 5px 10px rgba(0,0,0,.45),inset 0 -4px 7px rgba(0,0,0,.4),inset 0 3px 4px rgba(255,180,180,.35);transition:transform .15s}
+.wxQuill .seal:before{content:'';position:absolute;inset:-5px;border-radius:47% 53% 50% 50%;background:radial-gradient(circle,transparent 60%,#a5111a 61% 68%,transparent 69%);transform:rotate(18deg)}
+.wxQuill .seal i{display:block;font:normal 30px/1 serif;text-shadow:0 1px 0 #4a0505}.wxQuill .seal:after{content:'надіслати';position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font:italic 700 11px Georgia,serif;color:#8b1218;letter-spacing:.04em;white-space:nowrap}
+.wxQuill .seal:hover{transform:scale(1.07) rotate(-6deg)}.wxQuill .seal:active{transform:scale(.9)}
+.wxQuill .sub{margin:28px 0 8px;text-align:center;font:italic 700 12px Georgia,serif;letter-spacing:.2em;color:#8a5a1e;display:flex;align-items:center;gap:10px}
+.wxQuill .sub:before,.wxQuill .sub:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#a0712a,transparent)}
+.wxQuill .qk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wxQuill .qk button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 7px;border:0;border-radius:12px;cursor:pointer;color:#3b2612;font:700 12px Georgia,serif;
+  background:linear-gradient(180deg,rgba(255,250,236,.85),rgba(236,214,170,.85));box-shadow:0 2px 0 #a0712a,0 4px 8px rgba(80,45,10,.25),inset 0 1px 0 #fff;transition:transform .15s,box-shadow .15s}
+.wxQuill .qk button:hover{transform:translateY(-3px);box-shadow:0 2px 0 #c9962f,0 8px 16px rgba(120,70,10,.35),0 0 0 2px rgba(224,180,42,.55),inset 0 1px 0 #fff}
+.wxQuill .qk button:active{transform:translateY(0) scale(.96)}
+.wxQuill .qk .md{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:28px/1 serif;color:#2a1708;
+  background:radial-gradient(circle at 35% 30%,#fffaf0,#e9d3a4 55%,#b88a45);box-shadow:inset 0 -3px 5px rgba(90,55,20,.35),0 0 0 2px #c9962f,0 0 0 4px rgba(255,240,200,.7)}
+.wxQuill .x{position:absolute;right:18px;top:16px;width:24px!important;height:24px!important;z-index:4;width:28px;height:28px;border:0;border-radius:50%;cursor:pointer;color:#5a3a10;font:700 17px/1 Georgia,serif;
+  background:radial-gradient(circle at 35% 30%,#fff2b8,#d9a92c 55%,#8a5d00);box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.wxQuill .x:hover{filter:brightness(1.1)}
+@media (max-width:420px){.wxQuill .qk{grid-template-columns:repeat(2,1fr)}.wxQuill .sheet{padding:44px 16px 18px}}`;
+let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS+LETTER_CSS;document.head.appendChild(s)}
 
 const FC_EVERY=60;       /* the forecast changes every 30 moves (60 half-moves) */
 const FREQ={rare:['Рідко',[16,22]],normal:['Нормально',[10,16]],often:['Часто',[6,10]],chaos:['Хаос',[3,5]],every30:['Кожні 30 ходів',[60,60]]};
@@ -852,7 +934,7 @@ function StormRun(opt){
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
   const tornadoAt=36+Math.floor(Math.random()*9);TORNADO.epic=false;
-  const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null};
+  const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null,sun:null,lane:null,bub:null};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
@@ -863,7 +945,7 @@ function StormRun(opt){
   function setForecast(a){a=okFc(a);if(!a.length||a.join()===forecast.join())return;forecast=a;log.push({e:'📻 Прогноз погоди змінився: '+a.map(k=>EVENTS[k].n).join(', ')});toast('📻 Прогноз погоди змінився!',2600);snd&&snd('click')}
   board.clear();board.flip=human==='b';board.set(g);board.showDots=true;
   /* board hooks: frozen pieces cannot move, ice / ufo marks drawn after every render */
-  board.targets=function(from){if(st.frozen[from])return[];return Board.prototype.targets.call(this,from)};
+  board.targets=function(from){if(st.frozen[from])return[];const a=Board.prototype.targets.call(this,from);if(this.g!==g||(!st.sun&&!st.lane))return a;return a.concat(specialTargets(from))};
   board.render=function(a){Board.prototype.render.call(this,a);decorate()};
   function decorate(){
     if(RV||VW!=null)return;
@@ -873,6 +955,9 @@ function StormRun(opt){
       if(st.frozen[sq])d.insertAdjacentHTML('beforeend','<span class="wxIce"></span>');
       if(st.train&&sq[0]===FILES[st.train.f])d.insertAdjacentHTML('beforeend',`<span class="wxRail${st.train.at-ply<=2?' hot':''}">${RAIL_SVG}</span>`);
       if(st.portals)st.portals.list.forEach((pr,k)=>{if(pr.includes(sq))d.insertAdjacentHTML('beforeend',`<span class="wxPort p${k}" style="animation-delay:-${Math.round(performance.now()%2600)}ms"></span>`)});
+      if(st.sun&&(st.sun.w===sq||st.sun.b===sq))d.insertAdjacentHTML('beforeend','<span class="wxSun"></span>');
+      if(st.lane&&onLane(sq))d.insertAdjacentHTML('afterbegin',`<span class="wxLane ${st.lane.axis}"></span>`);
+      if(st.bub&&st.bub[sq])d.insertAdjacentHTML('beforeend',`<span class="wxBub" style="animation-delay:-${Math.round(performance.now()%3000)}ms"></span>`);
       if(st.dep&&st.dep.sq===sq)d.insertAdjacentHTML('beforeend',`<span class="wxDep">${DEP_SVG}</span>`);
       /* pieces that castle or promote are drawn by moves.js meanwhile */
       if(st.hide&&st.hide.includes(sq)){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
@@ -884,17 +969,17 @@ function StormRun(opt){
   };
   names();
   board.canMove=()=>VW==null&&!busy&&!over&&me.alive&&!waitHost&&(opt.mode==='friend'||g.turn()===human);
-  board.onMove=(m,noAnim)=>{if(!board.canMove())return;const mv=g.move(m);if(!mv)return;
+  board.onMove=(m,noAnim)=>{if(!board.canMove())return;const mv=playMove(m);if(!mv)return;
     if(NETM){netSend({t:'mv',u:mUci(mv)});if(!HOST)waitHost=true}
     afterMove(mv,noAnim)};
   /* online: messages are processed strictly one after another */
   if(NETM){
-    NET.handler=d=>{if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
+    NET.handler=d=>{if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
     NET.onClose=()=>{if(!me.alive)return;if(!over){over=true;busy=false;render({h:'🔌 Друг відключився. Партію зупинено.',k:'bad'})}else foot()};
   }
   async function onNet(d){
     if(!me.alive)return;
-    if(d.t==='mv'){if(over)return;const mv=g.move(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
+    if(d.t==='mv'){if(over)return;const mv=playMove(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
     else if(d.t==='ev'&&!HOST){await showEvent(d.k,d.res)}
     else if(d.t==='ready'&&!HOST){if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
     else if(d.t==='sync?'&&HOST){sendReady()}
@@ -911,9 +996,42 @@ function StormRun(opt){
     if(d.t==='lvx'){const a=d.a||[];
       if(d.c==='@say')return A.sayL(...a);if(d.c==='@log')return A.logL(a[0]);if(d.c==='@flash')return A.flashL(...a);if(d.c==='@banner'){A.bannerL(...a);return}
       const f=A.v&&A.v[d.c];if(!f)return;if(f.now){try{f(...a)}catch(e){console.warn(e)}return}A.q=A.q.then(()=>f(...a)).catch(e=>console.warn('live view',e))}
-    else if(d.t==='lvs'){if(VW!=null)exitView();if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=true;board.set(g)}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
+    else if(d.t==='lvs'){if(VW!=null)exitView();if(d.fen!==g.fen()){g=new Chess(d.fen);board.last=null;board.arrows=[];board.badge=null;board.skipAnim=!d.slide;board.animDur=d.slide||null;board.set(g);board.animDur=null}if(d.note)A.logL(d.note);if(!checkOver()){if(g.in_check())snd&&snd('check');if(!busy)render()}}
     else if(d.t==='lve'){A.q.then(()=>{A.cleanup();if(st.live===A)st.live=null;if(me.alive&&!over){board.render();if(!busy)render()}})}
   }
+  /* ---- letters: the chat of an online game, delivered as sealed scrolls ---- */
+  const QUICK=[['♞','Хитро!'],['♛','Сильний хід!'],['♟','Ой…'],['♜','Тримайся!'],['♝','Гарна гра!'],['♚','Обережно, король!']];
+  const recS=(n,v)=>{try{window.STORM_MATE&&STORM_MATE.sample(ac,n,v)}catch(e){}};
+  let letters={mine:null,them:null};
+  function showLetter(text,mine){
+    if(!me.alive)return;const side=mine?'mine':'them';if(letters[side])letters[side].remove();
+    const col=mine?human:other(human),br=$('#board').getBoundingClientRect();
+    const el=document.createElement('div');el.className='wxLetter';
+    el.innerHTML=`<div class="rod"></div><div class="paper"><span class="chk"></span><div class="from">${mine?'Твій лист':'Лист від друга'}</div><div class="txt">${esc(text)}</div><div class="seal ${col}">${col==='w'?'♔':'♚'}</div></div><div class="rod"></div>`;
+    document.body.appendChild(el);const w=el.offsetWidth,h=el.offsetHeight;
+    el.style.left=Math.max(6,Math.min(innerWidth-w-6,br.left+br.width/2-w/2+(mine?br.width*.08:-br.width*.08)))+'px';
+    el.style.top=Math.max(6,Math.min(innerHeight-h-6,mine?br.bottom-h-br.height*.06:br.top+br.height*.06))+'px';
+    letters[side]=el;recS('chat_scroll',.75);setTimeout(()=>recS('chat_seal',.9),780);
+    const close=()=>{if(!el.isConnected)return;el.classList.add('out');setTimeout(()=>{el.remove();if(letters[side]===el)letters[side]=null},620)};
+    el.onclick=close;setTimeout(close,6500+Math.min(6000,text.length*70));
+    log.push({e:`✉ ${mine?'Ти':'Друг'}: ${esc(text)}`});if(!busy&&!RV)render()}
+  function sendLetter(text){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,140);if(!text||!NETM)return;netSend({t:'chat',m:text});showLetter(text,true)}
+  function openQuill(){
+    if($('.wxQuill:not(.out)'))return;const br=$('#board').getBoundingClientRect(),q=document.createElement('div');q.className='wxQuill';
+    const ORN='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 36V10a6 6 0 0 1 6-6h26"/><path d="M9 31V14a5 5 0 0 1 5-5h17"/><path d="M4 18c6 0 8 3 8 8M18 4c0 6 3 8 8 8"/><circle cx="16" cy="16" r="2.6" fill="currentColor"/></svg>';
+    q.innerHTML=`<div class="rod"></div><div class="sheet"><div class="wm"></div>${['tl','tr','bl','br'].map(c=>`<span class="orn ${c}">${ORN}</span>`).join('')}<div class="ribbon"><b>♔</b>Королівська депеша</div><button class="x" title="Закрити">×</button>
+      <div class="line"><span class="quill"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M28 3C17 5 9 13 6 24l2 2C19 23 27 15 28 3z" fill="#f7f1e3" stroke="#8a5a1e" stroke-width="1.2"/><path d="M27 4L9 22" stroke="#b89055" stroke-width="1.1" fill="none"/><path d="M12 16l4 1M15 12l4 1.2M18 9l3.5 1" stroke="#c9a46a" stroke-width=".9" fill="none"/><path d="M7.5 24.5L3 30l5.5-4z" fill="#2a1708"/></svg></span><input maxlength="140" placeholder="Напиши кілька слів…"><span class="cnt">0/140</span><button class="seal send" title="Надіслати"><i>${human==='b'?'♚':'♔'}</i></button></div>
+      <div class="sub">або швидкий хід словом</div>
+      <div class="qk">${QUICK.map(([g2,t],i)=>`<button data-q="${i}"><span class="md">${g2}</span>${t}</button>`).join('')}</div></div><div class="rod"></div>`;
+    document.body.appendChild(q);const w=q.offsetWidth,h=q.offsetHeight;q.style.left=Math.max(6,Math.min(innerWidth-w-6,br.left+br.width/2-w/2))+'px';q.style.top=Math.max(6,Math.min(innerHeight-h-6,br.top+br.height/2-h/2))+'px';
+    const inp=q.querySelector('input'),cnt=q.querySelector('.cnt');let gone=false;const done=()=>{if(gone)return;gone=true;document.removeEventListener('keydown',kd,true);q.classList.add('out');setTimeout(()=>q.remove(),450)};
+    inp.oninput=()=>{cnt.textContent=inp.value.length+'/140'};recS('chat_scroll',.6);
+    const send=t=>{sendLetter(t);done()};
+    const kd=e=>{if(e.key==='Escape'){e.stopPropagation();done()}};document.addEventListener('keydown',kd,true);
+    inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')send(inp.value)};
+    q.querySelector('.send').onclick=()=>send(inp.value);q.querySelector('.x').onclick=done;
+    q.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const[g2,t]=QUICK[+b.dataset.q];send(g2+' '+t)});
+    me.closeQuill=done;setTimeout(()=>inp.focus(),300)}
   function sendReady(){if(HOST)netSend({t:'ready',ply,fen:g.fen(),nextAt,upcoming,forecast})}
 
   /* ---- looking back through the game: every move and every weather event is a step ---- */
@@ -936,7 +1054,7 @@ function StormRun(opt){
   function render(msg){
     if(RV)return;
     const turnTxt=over?'':opt.mode==='friend'?`Хід ${g.turn()==='w'?'білих':'чорних'}`:g.turn()===human?(waitHost?'Синхронізація…':'Твій хід'):NETM?'Хід друга…':'Бот думає…';
-    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
+    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[st.sun.w?`білі ${st.sun.w}`:'',st.sun.b?`чорні ${st.sun.b}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
     const left=Math.max(0,nextAt-ply);
     $('#pb').innerHTML=`${msg?`<div id="coachBox"></div>`:''}
       ${upcoming&&!over?`<div class="wxOmen">${EVENTS[upcoming].omen}<div class="small mut" style="margin-top:3px">Щось насувається…</div></div>`:''}
@@ -957,13 +1075,14 @@ function StormRun(opt){
     if(RV)return;
     if(over&&NETM){
       const alive=!!(NET.conn&&NET.conn.open);
-      $('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір</button>`+(HOST&&alive?`<button class="btn" id="wxAgain">↻ Реванш (кольори міняються)</button>`:alive?`<div class="small mut" style="flex:1;align-self:center">Чекаємо, поки друг почне реванш…</div>`:'')+`<button class="btn g" id="wxMenu">Вийти</button>`;$('#pf').style.display='flex';
+      $('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір</button>`+(alive?`<button class="btn g sm" id="wxChat">✒ Лист</button>`:'')+(HOST&&alive?`<button class="btn" id="wxAgain">↻ Реванш (кольори міняються)</button>`:alive?`<div class="small mut" style="flex:1;align-self:center">Чекаємо, поки друг почне реванш…</div>`:'')+`<button class="btn g" id="wxMenu">Вийти</button>`;$('#pf').style.display='flex';
       if($('#wxAgain'))$('#wxAgain').onclick=()=>{const fc=makeForecast(false),na=Math.max(6,gap());netSend({t:'start',color:human,freq:opt.freq,forecast:fc,nextAt:na,showQ:opt.showQ});stop(true);CUR=StormRun({...opt,color:other(human),forecast:fc,nextAt:na})};
-      $('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
+      if($('#wxChat'))$('#wxChat').onclick=openQuill;$('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(over&&!opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxRev">📈 Розбір партії</button><button class="btn g" id="wxAgain">↻ Ще раз</button><button class="btn g" id="wxMenu">Налаштування</button>`;$('#pf').style.display='flex';$('#wxAgain').onclick=()=>{stopCur();CUR=StormRun(opt)};$('#wxMenu').onclick=()=>showView('storm');$('#wxRev').onclick=openReview;return}
     if(opt.gallery){$('#pf').innerHTML=`<button class="btn" id="wxGal">🎬 Обрати анімацію</button><button class="btn g sm" id="wxGalX">Вийти</button>`;$('#pf').style.display='flex';$('#wxGal').onclick=()=>galleryPick();$('#wxGalX').onclick=()=>showView('storm');return}
-    $('#pf').innerHTML=`${opt.mode==='friend'?'<button class="btn g sm" id="wxFlip">⇅ Перевернути</button>':''}<button class="btn g sm" id="wxResign">🏳 ${opt.mode==='friend'?'Закінчити':'Здатися'}</button>`;
+    $('#pf').innerHTML=`${NETM?'<button class="btn sm" id="wxChat">✒ Лист</button>':''}${opt.mode==='friend'?'<button class="btn g sm" id="wxFlip">⇅ Перевернути</button>':''}<button class="btn g sm" id="wxResign">🏳 ${opt.mode==='friend'?'Закінчити':'Здатися'}</button>`;
     $('#pf').style.display='flex';
+    if($('#wxChat'))$('#wxChat').onclick=openQuill;
     if($('#wxFlip'))$('#wxFlip').onclick=()=>{board.flip=!board.flip;board.render();names()};
     $('#wxResign').onclick=()=>{if(busy)return;if(NETM)netSend({t:'resign'});finish(opt.mode==='friend'?null:other(human),opt.mode==='friend'?'Партію закінчено.':'Ти здався.')};
   }
@@ -985,16 +1104,21 @@ function StormRun(opt){
   }
   async function afterMove(mv,noAnim){
     if(VW!=null)exitView();busy=true;
-    {const fenA=g.fen();g.undo();const fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion});const h={fenB,fenA,mv};H.push(h);if(showQ&&!portalExit(mv))liveRate(h)}
+    {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const h={fenB,fenA,mv};H.push(h);if(showQ&&!mv.special&&!portalExit(mv))liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
     ply++;
+    if(st.sun&&st.sun[mv.color]!==undefined){st.sun[mv.color]=null;if(!st.sun.w&&!st.sun.b)st.sun=null}
+    if(st.lane&&ply>=st.lane.until){st.lane=null;log.push({e:'🌈 Райдуга розтанула.'})}
+    if(st.bub&&ply>=st.bubUntil){st.bub=null;log.push({e:'🫧 Бульбашки полопались самі.'})}
     if(!TORNADO.epic&&ply>=tornadoAt){TORNADO.epic=true;log.push({e:'🌪 Торнадо стало епічним: тепер воно випадає частіше.'})}
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;
     /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
     if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
     board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);
+    if(await bubbleHit(mv,H[H.length-1].fenB,noAnim)){if(!me.alive)return;render();sendReady();busy=false;if(opt.mode==='bot'&&g.turn()!==human)botMove();return}
+    moveBubble(mv);
     if(st.live)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
     st.lastTo=mv.piece==='k'?null:mv.to;await teleport(mv,noAnim);if(!me.alive)return;
     if(st.portals&&ply>=st.portals.until){st.portals=null;log.push({e:'🌀 Портали закрилися.'});board.skipAnim=true;board.render()}
@@ -1009,6 +1133,39 @@ function StormRun(opt){
     if(opt.mode==='bot'&&g.turn()!==human)botMove();
     else if(opt.mode==='friend'&&opt.autoFlip){board.flip=g.turn()==='b';board.render();names()}
   }
+  /* ---- moves that only the weather allows: one king step for a sunlit piece, rook rides along the rainbow ---- */
+  function onLane(q){if(!st.lane)return false;const[f,r]=fr(q);return st.lane.axis==='r'?r===st.lane.idx:f===st.lane.idx}
+  function specialFen(from,to){const m=mapOf(g),p=m[from];if(!p)return null;m[to]=p;delete m[from];const f=valid(m,other(g.turn()),g.fen());if(!f||g.turn()!=='b')return f;const sp=f.split(' ');sp[5]=String((+sp[5]||1)+1);return sp.join(' ')}
+  function specialTargets(from){
+    const p=g.get(from);if(!p||p.color!==g.turn()||p.type==='k')return[];const out=new Set();
+    const ok=to=>{const q=g.get(to);if(q&&(q.color===p.color||q.type==='k'))return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;return true};
+    if(st.sun&&st.sun[p.color]===from){const[f,r]=fr(from);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const to=sqN(ff,rr);if(ok(to))out.add(to)}}
+    if(st.lane&&onLane(from)){const[f,r]=fr(from),dirs=st.lane.axis==='r'?[[1,0],[-1,0]]:[[0,1],[0,-1]];
+      for(const[a,b]of dirs){let ff=f+a,rr=r+b;while(ff>=0&&ff<8&&rr>=0&&rr<8){const to=sqN(ff,rr),q=g.get(to);if(q){if(ok(to))out.add(to);break}if(ok(to))out.add(to);ff+=a;rr+=b}}}
+    const normal=new Set(g.moves({square:from,verbose:true}).map(m=>m.to));
+    return[...out].filter(to=>!normal.has(to)&&specialFen(from,to)).map(to=>{const q=g.get(to);return{from,to,color:p.color,piece:p.type,captured:q?q.type:undefined,flags:q?'c':'n',san:'',special:true}})}
+  /* plays a normal move, or one of the weather moves; returns the move or null */
+  function playMove(o){
+    const mv=g.move(o);if(mv)return mv;
+    const sp=specialTargets(o.from).find(m=>m.to===o.to);if(!sp)return null;
+    const fenB=g.fen(),fen=specialFen(sp.from,sp.to);if(!fen)return null;
+    const how=st.sun&&st.sun[sp.color]===sp.from&&Math.max(Math.abs(fr(sp.from)[0]-fr(sp.to)[0]),Math.abs(fr(sp.from)[1]-fr(sp.to)[1]))===1?'☀':'🌈';
+    g=new Chess(fen);board.g=g;return{...sp,fenB,san:(sp.piece==='p'?'':sp.piece.toUpperCase())+(sp.captured?'x':'')+sp.to+how}}
+
+  /* bubbles follow their pieces */
+  function followCh(ch){if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
+  function moveBubble(mv){if(!st.bub)return;if(st.bub[mv.from]){delete st.bub[mv.from];st.bub[mv.to]=1}
+    if((mv.flags||'').match(/[kq]/)&&mv.piece==='k'){const r=mv.from[1],a=mv.flags.includes('k')?['h'+r,'f'+r]:['a'+r,'d'+r];if(st.bub[a[0]]){delete st.bub[a[0]];st.bub[a[1]]=1}}}
+  /* a capture on a bubble: it pops, the attacker bounces back and the turn passes */
+  async function bubbleHit(mv,fenB,noAnim){
+    if(!st.bub||!mv.captured)return false;const cap=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to;if(!st.bub[cap])return false;
+    delete st.bub[cap];const back=valid(mapOf(new Chess(fenB)),other(mv.color),fenB);
+    if(!back){log.push({e:`🫧 Бульбашка на ${cap} лопнула, але відскочити не можна: удар рахується.`});return false}
+    if(!noAnim)await sleep(250);if(!me.alive)return true;
+    const commit=()=>{if(g.fen()===back)return;g=new Chess(back);board.last=[mv.to,mv.from];board.skipAnim=true;board.set(g)};
+    if(window.STORM_FX)try{await STORM_FX.play('pop',{res:{ch:[{t:'move',from:mv.to,to:mv.from,p:{type:mv.piece,color:mv.color}}],at:cap,victim:{type:mv.captured,color:other(mv.color)}},board,H:{noise,tone,SFX,ac},speed:1},commit)}catch(e){console.warn('fx',e)}
+    commit();const note=`Бульбашка на ${cap} лопнула: удар не рахується, ${PNAME[mv.piece]} відскочив назад.`;log.push({e:'🫧 '+note,h:H.length});H.push({ev:'bubble',i:'🫧',note,fen:g.fen()});return true}
+
   /* the free twin of the portal a move lands on (kings never pass) */
   function portalExit(mv){
     if(!st.portals||mv.piece==='k'||(mv.flags||'').includes('p'))return null;
@@ -1022,6 +1179,7 @@ function StormRun(opt){
     const p={type:mv.promotion||mv.piece,color:mv.color},col=st.portals.list[0].includes(to)?0:1;
     const commit=()=>{if(g.fen()===fen||!me.alive)return;g=new Chess(fen);board.last=[mv.from,to];board.skipAnim=true;board.set(g);if(st.frozen[mv.to]){st.frozen[to]=st.frozen[mv.to];delete st.frozen[mv.to]}};
     if(window.STORM_FX)try{await STORM_FX.play('tele',{res:{ch:[{t:'move',from:mv.to,to,p}],col},board,H:{noise,tone,SFX,ac},speed:1},commit)}catch(e){console.warn('fx',e)}
+    if(st.bub&&st.bub[mv.to]){delete st.bub[mv.to];st.bub[to]=1}
     commit();st.lastTo=to;const note=`${PNAME[p.type][0].toUpperCase()+PNAME[p.type].slice(1)}: портал ${mv.to} → ${to}`;
     log.push({e:'🌀 '+note,h:H.length});H.push({ev:'portal',i:'🌀',note,fen:g.fen()});if(g.in_check()&&!g.in_checkmate())snd&&snd('check')}
 
@@ -1072,9 +1230,11 @@ function StormRun(opt){
       if(res.train)st.train={...res.train,at:ply+6};if(res.trainGo)st.train=null;
       if(k==='depSpin')st.dep=null; /* one spin only */
       if(res.depSq)st.dep={sq:res.depSq,until:ply+24};
+      if(res.sun)st.sun={...res.sun};if(res.lane)st.lane={...res.lane,until:ply+6};if(res.bub){st.bub=st.bub||{};res.bub.forEach(q=>st.bub[q]=1);st.bubUntil=ply+20}
       if(res.portals)st.portals={list:res.portals,until:ply+16};
       for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
       for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];
+      followCh(res.ch);
       board.skipAnim=true;board.render()};
     if(!(opt.gallery&&GAL_FULL)){board.sel=null;if(window.STORM_FX){try{await window.STORM_FX.play(k,{res,board,H:{noise,tone,SFX,ac},speed:1},apply)}catch(e){console.warn('fx',e)}}else await playMini(k,ctx)}
     else try{await play3D(k,ctx)}catch(e){console.warn('storm 3D failed',e);$('#board').style.visibility='';try{W3.on=false;W3.cv&&(W3.cv.style.display='none');W3.ui&&(W3.ui.style.display='none')}catch(_){}await play2D(k,ctx)}
@@ -1101,7 +1261,7 @@ function StormRun(opt){
           onDead(){if(st.dead)return;st.dead=king;board.skipAnim=true;board.render()}})}
     }catch(e){console.warn('fx',e);if(st.hide){st.hide=null;board.skipAnim=true;board.render()}}
   }
-  me._mv=(from,to,pr)=>{if(busy||over)return'busy';const mv=g.move({from,to,promotion:pr||'q'});if(!mv)return'illegal';afterMove(mv);return'ok'};
+  me._mv=(from,to,pr)=>{if(busy||over)return'busy';const mv=playMove({from,to,promotion:pr||'q'});if(!mv)return'illegal';afterMove(mv);return'ok'};
   /* ---- engine helpers shared by the live badges and the review ---- */
   const EVC={};
   function evalFen(fen){
@@ -1218,19 +1378,19 @@ function StormRun(opt){
       flash(sq,col){tell('@flash',[sq,col]);A.flashL(sq,col)},
       flashL(sq,col){const e=sqEl(sq);if(!e)return;const d=document.createElement('div');d.style.cssText=`position:absolute;inset:0;background:${col};pointer-events:none;z-index:5`;e.appendChild(d);d.animate([{opacity:.85},{opacity:0}],{duration:700,fill:'forwards'});setTimeout(()=>d.remove(),720)},
       shake(px){B.animate([{transform:'translate(0,0)'},{transform:`translate(${px}px,${-px/2}px)`},{transform:`translate(${-px}px,${px/2}px)`},{transform:'translate(0,0)'}],{duration:180})},
-      set(m,ch,note){
+      set(m,ch,note,o){
         if(!A.alive())return false;const fen=valid(m,g.turn(),g.fen());if(!fen)return false;if(VW!=null)exitView();
         g=new Chess(fen);
-        for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
+        followCh(ch);for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
           if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
-        board.last=null;board.arrows=[];board.badge=null;board.skipAnim=true;board.set(g);
-        A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null});if(note&&!busy&&!RV)render();
+        board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
+        A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null,slide:sl||0});if(note&&!busy&&!RV)render();
         if(checkOver()){A.ended=true;return true}
         unstick();if(g.in_check())snd&&snd('check');
         if(opt.mode==='bot'&&g.turn()!==human&&!busy)botMove();
         return true},
       kill(sq,note){const m=mapOf(g);const p=m[sq];if(!p||p.type==='k')return false;delete m[sq];return A.set(m,[{t:'kill',sq}],note)},
-      move(from,to,note){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note)},
+      move(from,to,note,o){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note,o)},
       add(sq,p,note){const m=mapOf(g);if(m[sq])return false;m[sq]=p;return A.set(m,[{t:'add',sq}],note)},
       randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
       cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
@@ -1243,7 +1403,7 @@ function StormRun(opt){
     if(!ms.length){busy=false;return}
     /* the bot sees the rails and the portals */
     const rail=st.train?FILES[st.train.f]:null,left=st.train?st.train.at-ply:99;
-    let calm=ms.filter(m=>!portalExit(m)&&!(rail&&left<=2&&m.to[0]===rail&&m.piece!=='k')&&!(st.dep&&m.to===st.dep.sq&&m.piece!=='p'&&m.piece!=='k'));if(!calm.length)calm=ms;
+    let calm=ms.filter(m=>!portalExit(m)&&!(rail&&left<=2&&m.to[0]===rail&&m.piece!=='k')&&!(st.dep&&m.to===st.dep.sq&&m.piece!=='p'&&m.piece!=='k')&&!(st.bub&&m.captured&&st.bub[m.flags.includes('e')?m.to[0]+m.from[1]:m.to]));if(!calm.length)calm=ms;
     const flee=rail&&left<=4?calm.filter(m=>m.from[0]===rail&&m.to[0]!==rail&&m.piece!=='k'):[];
     if(flee.length&&Math.random()<(left<=2?.8:.35))calm=flee;
     const sm=calm.length<g.moves().length?calm.map(mUci).join(' '):null;
@@ -1263,7 +1423,7 @@ function StormRun(opt){
     afterMove(mv);
   }
   me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{ufoP:p||{type:'n',color:'w'},depSq:k==='depSpin'?rnd(nonKings(mapOf(g))):null}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
-  function stop(keepNet){me.alive=false;document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
+  function stop(keepNet){me.alive=false;try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
     if(W3.on){W3.speed=20}
     if(NETM&&!keepNet){netSend({t:'bye'});netClose()}}
 

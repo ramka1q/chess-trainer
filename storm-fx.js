@@ -10,6 +10,9 @@ const Q=n=>Math.max(1,Math.round(n*(LOWF?.45:1)));
 const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,k)=>a+(b-a)*k;
 const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,easeO=k=>1-Math.pow(1-k,3),easeI=k=>k*k*k;
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
+/* recorded sounds from snd/ (loaded by mate.js) */
+let REC_AC=null;const rec=(n,v=.8,r=1)=>{try{return REC_AC&&window.STORM_MATE&&STORM_MATE.sample(REC_AC,n,v,r)}catch(e){return false}};
+const sqN8=(f,r)=>'abcdefgh'[f]+(r+1);
 function loadImg(src){return new Promise(r=>{if(!src)return r(null);const im=new Image();im.onload=()=>{if(!/^data:image\/svg/.test(src))return r(im);const c=document.createElement('canvas');c.width=c.height=224;c.getContext('2d').drawImage(im,0,0,224,224);r(c)};im.onerror=()=>r(null);im.src=src})}
 
 /* ---------- drawing helpers ---------- */
@@ -58,7 +61,7 @@ function drawSaucer(x,cx,cy,s,t){x.save();x.translate(cx,cy);
 /* ---------- the player ---------- */
 async function play(k,X,commit){
   const B=document.getElementById('board');if(!B){commit();return}
-  const res=X.res||{ch:[]},H=X.H;
+  const res=X.res||{ch:[]},H=X.H;REC_AC=H.ac||null;
   const cv=document.createElement('canvas');cv.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:950;pointer-events:none';document.body.appendChild(cv);
   const dpr=Math.min(devicePixelRatio||1,LOWF?1.6:2);let x=cv.getContext('2d');
   const fit=()=>{cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
@@ -556,6 +559,62 @@ async function play(k,X,commit){
             if(o.out==='two'){fly(o.img,o.a,.05);fly(o.img,o.b,.3)}else fly(o.out==='up'?o.nimg:o.img,o.a,.1)}}}
       if(t>D-.62)doCommit();
       stepP(dt);drawP()}}}
+
+  else if(k==='sun'&&res.sun){
+    /* the clouds part and two shafts of sunlight pick out one piece of each side */
+    const D=2.9,s=sz0,tg=['w','b'].map(c=>res.sun[c]).filter(Boolean).map(sq=>({sq,c:C(sq),p:X.board.g.get(sq)}));
+    for(const o of tg)if(o.p)o.img=await loadImg(PIC(o.p.color,o.p.type));
+    setTimeout(()=>{rec('ev_sun',.8);rec('ev_sun2',.5)},450);
+    const clouds=[];for(let i=0;i<10;i++)clouds.push({x:b0.left+b0.width*(i/9),y:b0.top-s*.2+rand(-.4,.4)*s,r:s*rand(1.1,1.8),d:i<5?-1:1});
+    E={dur:D,frame(t,dt){const env=clamp(t/.4)*(1-seg(t,D-.5,D)),open=easeO(seg(t,.2,1.3));
+      x.fillStyle=`rgba(255,190,70,${.13*env})`;x.fillRect(b0.left,b0.top,b0.width,b0.height);
+      for(const o of tg){const k=easeO(seg(t,.5,1.2)),top=b0.top-s*1.6,w0=s*.55,w1=s*1.05;const g=x.createLinearGradient(0,top,0,o.c.y);g.addColorStop(0,`rgba(255,248,210,0)`);g.addColorStop(.5,`rgba(255,240,170,${.5*k*env})`);g.addColorStop(1,`rgba(255,226,120,${.75*k*env})`);
+        x.fillStyle=g;x.beginPath();x.moveTo(o.c.x-w0,top);x.lineTo(o.c.x+w0,top);x.lineTo(o.c.x+w1/2,o.c.y+s*.4);x.lineTo(o.c.x-w1/2,o.c.y+s*.4);x.closePath();x.fill();
+        x.save();x.globalCompositeOperation='lighter';x.globalAlpha=k*env;softBlob(x,o.c.x,o.c.y,s*(1.1+.08*Math.sin(t*6)),'rgba(255,210,90,A)',.75);
+        x.translate(o.c.x,o.c.y);x.rotate(t*.6);for(let i=0;i<8;i++){x.rotate(Math.PI/4);const L=s*(.75+.15*Math.sin(t*5+i));const gr=x.createLinearGradient(0,0,L,0);gr.addColorStop(0,'rgba(255,250,220,.75)');gr.addColorStop(1,'rgba(255,250,220,0)');x.fillStyle=gr;x.beginPath();x.moveTo(0,-s*.04);x.lineTo(L,0);x.lineTo(0,s*.04);x.fill()}x.restore();
+        if(k>.2&&Math.random()<dt*25*env)add({kind:'dot',x:o.c.x+rand(-.5,.5)*s,y:rand(top,o.c.y),vy:rand(5,25),vx:rand(-6,6),size:rand(1,2.2),max:1.2,col:'#fff5c4',add:true});
+        if(o.img&&k>0)drawPiece(x,o.img,o.c.x,o.c.y-Math.sin(k*Math.PI)*s*.08,s,{glow:'#ffd54f',a:k*env})}
+      for(const c of clouds){x.save();x.globalAlpha=.75*env*(1-open*.6);softBlob(x,c.x+c.d*open*s*3.5,c.y-open*s*.6,c.r,'rgba(235,238,245,A)',.9);x.restore()}
+      if(t>.5)once('shine',()=>{});if(t>D-.55)doCommit();stepP(dt);drawP()}}}
+
+  else if(k==='lane'&&res.lane){
+    /* a rainbow is painted from one edge of the board to the other */
+    const D=2.8,s=sz0,L=res.lane,sq=[0,1,2,3,4,5,6,7].map(j=>L.axis==='r'?sqN8(j,L.idx):sqN8(L.idx,j)).map(C).sort((a,b)=>L.axis==='r'?a.x-b.x:a.y-b.y);
+    const A0=sq[0],A1=sq[7],dir=Math.random()<.5;const P0=dir?A0:A1,P1=dir?A1:A0,hor=L.axis==='r'?Math.abs(A1.x-A0.x)>1:Math.abs(A1.x-A0.x)>1;
+    const COLS=['#ff3b30','#ff9500','#ffcc00','#34c759','#30b0ff','#5856d6','#af52de'];
+    setTimeout(()=>rec('ev_lane',.8),200);
+    E={dur:D,frame(t,dt){const k=ease(seg(t,.2,1.5)),fade=1-seg(t,D-.6,D-.1);
+      const hx=lerp(P0.x,P1.x,k),hy=lerp(P0.y,P1.y,k),vx=P1.x-P0.x,vy=P1.y-P0.y,len=Math.hypot(vx,vy)||1,nx=-vy/len,ny=vx/len,ext=s*.5;
+      const sx=P0.x-vx/len*ext,sy=P0.y-vy/len*ext,ex=hx+(k>=1?vx/len*ext:0),ey=hy+(k>=1?vy/len*ext:0);
+      x.save();x.globalAlpha=(.55+.35*(1-seg(t,1.5,D-.6)))*fade;for(let i=0;i<7;i++){const o=(i-3)*s/7;x.strokeStyle=COLS[i];x.lineWidth=s/7+1;x.lineCap='butt';x.beginPath();x.moveTo(sx+nx*o,sy+ny*o);x.lineTo(ex+nx*o,ey+ny*o);x.stroke()}x.restore();
+      x.save();x.globalCompositeOperation='lighter';x.globalAlpha=.35*fade;x.strokeStyle='#fff';x.lineWidth=s*.12;x.beginPath();x.moveTo(sx,sy);x.lineTo(ex,ey);x.stroke();x.restore();
+      if(k<1){x.save();x.globalCompositeOperation='lighter';softBlob(x,hx,hy,s*.8,'rgba(255,255,255,A)',.9);x.restore();for(let i=0;i<3;i++){const c=COLS[Math.floor(Math.random()*7)];add({kind:'dot',x:hx+rand(-.4,.4)*s,y:hy+rand(-.4,.4)*s,vx:rand(-90,90),vy:rand(-120,30),g:120,size:rand(1.5,3.2),max:rand(.5,1),col:c,add:true})}}
+      if(t>D-.6)doCommit();stepP(dt);drawP()}}}
+
+  else if(k==='bubble'&&res.bub){
+    /* soap bubbles rise from below; the big ones settle around the chosen pieces */
+    const D=2.9,s=sz0,tg=res.bub.map(sq=>({sq,c:C(sq),x0:rand(b0.left,b0.right),t0:rand(.15,.6)}));
+    const small=[];for(let i=0;i<Q(40);i++)small.push({x:rand(b0.left,b0.right),y:b0.bottom+rand(0,s*2),r:rand(.08,.22)*s,v:rand(70,170),ph:rand(0,6)});
+    const bub=(cx,cy,r,a)=>{x.save();x.globalAlpha=a;const g=x.createRadialGradient(cx,cy,r*.55,cx,cy,r);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.6,'rgba(160,220,255,.25)');g.addColorStop(.82,'rgba(255,170,240,.45)');g.addColorStop(.94,'rgba(255,255,255,.8)');g.addColorStop(1,'rgba(255,255,255,0)');
+      x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,TAU);x.fill();x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.ellipse(cx-r*.38,cy-r*.42,r*.16,r*.09,-.6,0,TAU);x.fill();x.restore()};
+    /* soap bubbles: own sound, made right here (quick sine blips that glide upwards) */
+    const blip=(d,f)=>{H.tone(f,.14,{type:'sine',f2:f*1.9,g:.05,att:.004,delay:d});H.tone(f*2.02,.08,{type:'sine',f2:f*3.4,g:.015,att:.004,delay:d+.01})};
+    for(let i=0;i<14;i++)blip(.1+i*.13+rand(0,.08),rand(380,900));
+    E={dur:D,frame(t,dt){const fade=1-seg(t,D-.5,D);
+      for(const b of small){b.y-=b.v*dt;bub(b.x+Math.sin(t*2+b.ph)*s*.15,b.y,b.r,.8*fade)}
+      for(const o of tg){const q=ease(seg(t,o.t0,o.t0+1.4)),y=lerp(b0.bottom+s,o.c.y,q),xx=lerp(o.x0,o.c.x,q)+Math.sin(t*3+o.t0*9)*s*.15*(1-q),r=s*.48*(1+.04*Math.sin(t*7))*(q<1?1:1+Math.sin(seg(t,o.t0+1.4,o.t0+1.7)*Math.PI)*.08);
+        if(q>=1)once('b'+o.sq,()=>{H.tone(rand(500,650),.22,{type:'sine',f2:rand(1000,1300),g:.07,att:.004});H.tone(260,.18,{type:'triangle',f2:180,g:.03,delay:.04})});bub(xx,y,r,fade)}
+      if(t>D-.5)doCommit();stepP(dt);drawP()}}}
+
+  else if(k==='pop'){
+    /* the bubble bursts and the attacker bounces back to where it came from */
+    const D=1.05,s=sz0,mvp=moves[0],a=C(mvp.from),b=C(mvp.to),img=im(mvp.p),at=C(res.at),vimg=await loadImg(PIC(res.victim.color,res.victim.type));hide(mvp.from);
+    /* the pop: a tiny burst and a falling blip */
+    H.noise(.06,{type:'bandpass',f:2600,q:1.2,g:.5,att:.001});H.tone(1700,.12,{type:'sine',f2:380,g:.09,att:.002});H.tone(900,.25,{type:'triangle',f2:1400,g:.03,delay:.05});
+    E={dur:D,frame(t,dt){once('burst',()=>{for(let i=0;i<Q(28);i++){const g2=rand(0,TAU),v=rand(80,300);add({kind:'dot',x:at.x+Math.cos(g2)*s*.45,y:at.y+Math.sin(g2)*s*.45,vx:Math.cos(g2)*v,vy:Math.sin(g2)*v,g:300,size:rand(1,2.5),max:rand(.3,.6),col:i%2?'#bfe9ff':'#ffd1f3'})}});
+      const r=seg(t,0,.35);if(r<1){x.save();x.globalAlpha=1-r;x.strokeStyle='#e1f5fe';x.lineWidth=s*.05*(1-r);x.beginPath();x.arc(at.x,at.y,s*(.45+r*.5),0,TAU);x.stroke();x.restore()}
+      if(!committed){drawPiece(x,vimg,at.x,at.y,s,{a:seg(t,0,.2)});const q=seg(t,.05,.75);drawPiece(x,img,lerp(a.x,b.x,easeO(q)),lerp(a.y,b.y,easeO(q))-Math.sin(q*Math.PI)*s*.7,s,{rot:Math.sin(q*Math.PI)*.6})}
+      if(t>.8)doCommit();stepP(dt);drawP()}}}
 
   /* anything else: pieces slide to their new places */
   if(!E){const D=1.4;const mv2=moves.map(c=>({c,a:C(c.from),b:C(c.to),img:im(c.p)}));mv2.forEach(h=>hide(h.c.from));

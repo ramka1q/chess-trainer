@@ -275,7 +275,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'m',live:true,omen:'🌀 Стрілк
       const mp=A.map();const list=Object.keys(mp).filter(s=>mp[s].type!=='k'&&s!==at&&cheb(s,at)<=2).sort((a,b)=>cheb(a,at)-cheb(b,at));
       for(const s of list){const p=A.map()[s];if(!p)continue;const[f,r]=fr(s),[af,ar]=fr(at);const to=sqN(f+Math.sign(af-f),r+Math.sign(ar-r));
         if(to===at){A.fx('eat',s,p.color+p.type);if(A.kill(s,`Чорна діра поглинула ${colName(p.color)} ${PACC[p.type]}.`))eaten++}
-        else if(!A.map()[to]&&A.move(s,to,null))A.fx('drag',s,to)}
+        else if(!A.map()[to]&&A.move(s,to,null,{slide:.65}))A.fx('drag',s,to)}
       await sleep(150)}
     A.threat(null);await sleep(900);await A.fx('close');
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},
