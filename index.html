@@ -275,8 +275,8 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.12.4" defer></script>
-<script src="storm-fx.js?v=2.12.0" defer></script>
-<script src="storm.js?v=2.12.5" defer></script>
+<script src="storm-fx.js?v=2.12.7" defer></script>
+<script src="storm.js?v=2.12.7" defer></script>
 <script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.12.6';
+const APP_VERSION='2.12.7';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3479,6 +3479,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.12.7':['☀ Сонячний промінь: освітлена фігура блимає золотим королем — видно, що вона може піти як король','☀ Виправлено: фігура вже не світиться, але ще ходить як король (і навпаки)'],
   '2.12.6':['✓ Значки ходів (хороший / поганий) більше не зникають посеред гри: якщо рушій завис, він сам перезапускається'],
   '2.12.5':['📖 Гра з другом: перші ходи дебюту тепер позначаються як «Теорія»'],
   '2.12.4':['🕳 Чорна діра: фігуру, яку затягує, можна відвести ходом і врятувати; виправлено дивну анімацію при такому ході','🫧 Бульбашки тепер епічна подія'],

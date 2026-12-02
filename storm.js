@@ -767,6 +767,9 @@ const CSS=`
 .sq .wxPort.p0{--pc:#29b6f6;--pd:#01377d}.sq .wxPort.p1{--pc:#ff9100;--pd:#7a2c00}@keyframes wxPortS{to{transform:rotate(360deg)}}
 .sq .wxDep{position:absolute;inset:0;z-index:1;pointer-events:none;animation:wxDepP .9s ease-in-out infinite alternate}.sq .wxDep svg{width:100%;height:100%;display:block}@keyframes wxDepP{from{box-shadow:inset 0 0 8px #ffd54f}to{box-shadow:inset 0 0 22px 3px #ff4081}}
 .sq .wxSun{position:absolute;inset:-6%;z-index:2;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(255,236,150,.85) 0,rgba(255,200,60,.45) 38%,rgba(255,180,0,0) 68%);animation:wxSunP 1.2s ease-in-out infinite alternate}@keyframes wxSunP{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.06)}}
+.sq .wxSunK{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0;filter:sepia(.7) saturate(2.4) brightness(1.2) drop-shadow(0 0 5px #ffd54f);animation:wxSunK 2.6s ease-in-out infinite}
+@keyframes wxSunK{0%,42%,100%{opacity:0;transform:scale(.86)}60%,80%{opacity:1;transform:scale(1.05)}}
+.sq img.pc.wxSunPc{animation:wxSunPc 2.6s ease-in-out infinite}@keyframes wxSunPc{0%,42%,100%{opacity:1}60%,80%{opacity:0}}
 .sq .wxLane{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.55;background-size:100% 100%}.sq .wxLane.r{background:linear-gradient(180deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}.sq .wxLane.f{background:linear-gradient(90deg,#ff3b30 0 14%,#ff9500 14% 28%,#ffcc00 28% 43%,#34c759 43% 57%,#30b0ff 57% 71%,#5856d6 71% 85%,#af52de 85%)}
 .sq .wxBubW{position:absolute;inset:0;z-index:8;pointer-events:none}.sq .wxBub{position:absolute;inset:3%;z-index:4;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,0) 14%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(160,220,255,.35) 70%,rgba(255,170,240,.5) 82%,rgba(255,255,255,.75) 92%,rgba(255,255,255,0) 100%);box-shadow:inset 0 0 8px rgba(140,210,255,.55);animation:wxBubW 3s ease-in-out infinite}@keyframes wxBubW{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.97)}}
 .sq .wxIce{position:absolute;inset:5%;z-index:4;border-radius:12%;background:linear-gradient(135deg,rgba(215,245,255,.62),rgba(120,190,235,.32));box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 0 10px rgba(160,220,255,.6);pointer-events:none}
@@ -956,7 +959,7 @@ function StormRun(opt){
       if(st.frozen[sq])d.insertAdjacentHTML('beforeend','<span class="wxIce"></span>');
       if(st.train&&sq[0]===FILES[st.train.f])d.insertAdjacentHTML('beforeend',`<span class="wxRail${st.train.at-ply<=2?' hot':''}">${RAIL_SVG}</span>`);
       if(st.portals)st.portals.list.forEach((pr,k)=>{if(pr.includes(sq))d.insertAdjacentHTML('beforeend',`<span class="wxPort p${k}" style="animation-delay:-${Math.round(performance.now()%2600)}ms"></span>`)});
-      if(st.sun&&(st.sun.w===sq||st.sun.b===sq))d.insertAdjacentHTML('beforeend','<span class="wxSun"></span>');
+      {const sc=sunAt('w')===sq?'w':sunAt('b')===sq?'b':null;if(sc){const dl=`animation-delay:-${Math.round(performance.now()%2600)}ms`;d.insertAdjacentHTML('beforeend',`<span class="wxSun"></span><img class="wxSunK" src="${PIC(sc,'k')}" draggable="false" style="${dl}">`);const im=d.querySelector('img.pc');if(im){im.classList.add('wxSunPc');im.style.animationDelay=`-${Math.round(performance.now()%2600)}ms`}}}
       if(st.lane&&onLane(sq))d.insertAdjacentHTML('afterbegin',`<span class="wxLane ${st.lane.axis}"></span>`);
       if(st.bub&&st.bub[sq]){d.insertAdjacentHTML('beforeend',`<span class="wxBubW"><span class="wxBub" style="animation-delay:-${Math.round(performance.now()%3000)}ms"></span></span>`);
         /* a sliding piece takes its bubble along */
@@ -1057,7 +1060,7 @@ function StormRun(opt){
   function render(msg){
     if(RV)return;
     const turnTxt=over?'':opt.mode==='friend'?`Хід ${g.turn()==='w'?'білих':'чорних'}`:g.turn()===human?(waitHost?'Синхронізація…':'Твій хід'):NETM?'Хід друга…':'Бот думає…';
-    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[st.sun.w?`білі ${st.sun.w}`:'',st.sun.b?`чорні ${st.sun.b}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
+    const eff=[];const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[sunAt('w')?`білі ${sunAt('w')}`:'',sunAt('b')?`чорні ${sunAt('b')}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);
     const left=Math.max(0,nextAt-ply);
     $('#pb').innerHTML=`${msg?`<div id="coachBox"></div>`:''}
       ${upcoming&&!over?`<div class="wxOmen">${EVENTS[upcoming].omen}<div class="small mut" style="margin-top:3px">Щось насувається…</div></div>`:''}
@@ -1144,7 +1147,7 @@ function StormRun(opt){
   function specialTargets(from){
     const p=g.get(from);if(!p||p.color!==g.turn()||p.type==='k')return[];const out=new Set();
     const ok=to=>{const q=g.get(to);if(q&&(q.color===p.color||q.type==='k'))return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;return true};
-    if(st.sun&&st.sun[p.color]===from){const[f,r]=fr(from);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const to=sqN(ff,rr);if(ok(to))out.add(to)}}
+    if(sunAt(p.color)===from){const[f,r]=fr(from);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const to=sqN(ff,rr);if(ok(to))out.add(to)}}
     if(st.lane&&onLane(from)){const[f,r]=fr(from),dirs=st.lane.axis==='r'?[[1,0],[-1,0]]:[[0,1],[0,-1]];
       for(const[a,b]of dirs){let ff=f+a,rr=r+b;while(ff>=0&&ff<8&&rr>=0&&rr<8){const to=sqN(ff,rr),q=g.get(to);if(q){if(ok(to))out.add(to);break}if(ok(to))out.add(to);ff+=a;rr+=b}}}
     const normal=new Set(g.moves({square:from,verbose:true}).map(m=>m.to));
@@ -1154,11 +1157,14 @@ function StormRun(opt){
     const mv=g.move(o);if(mv)return mv;
     const sp=specialTargets(o.from).find(m=>m.to===o.to);if(!sp)return null;
     const fenB=g.fen(),fen=specialFen(sp.from,sp.to);if(!fen)return null;
-    const how=st.sun&&st.sun[sp.color]===sp.from&&Math.max(Math.abs(fr(sp.from)[0]-fr(sp.to)[0]),Math.abs(fr(sp.from)[1]-fr(sp.to)[1]))===1?'☀':'🌈';
+    const how=sunAt(sp.color)===sp.from&&Math.max(Math.abs(fr(sp.from)[0]-fr(sp.to)[0]),Math.abs(fr(sp.from)[1]-fr(sp.to)[1]))===1?'☀':'🌈';
     g=new Chess(fen);board.g=g;return{...sp,fenB,san:(sp.piece==='p'?'':sp.piece.toUpperCase())+(sp.captured?'x':'')+sp.to+how}}
 
   /* bubbles follow their pieces */
-  function followCh(ch){if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
+  /* the sunlit piece of a colour, or null: the glow and the king step both ask this, so they can never disagree */
+  function sunAt(c){const s=st.sun&&st.sun[c];if(!s)return null;const p=g.get(s);if(!p||p.color!==c||p.type==='k'||p.type==='q'||(st.sunT&&st.sunT[c]&&st.sunT[c]!==p.type))return null;return s}
+  function followCh(ch){if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x=>x.t==='kill'&&x.sq===s)){st.sun[c]=null;continue}const m=ch.find(x=>x.t==='move'&&x.from===s);if(m)st.sun[c]=m.to}
+    if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
   function moveBubble(mv){if(!st.bub)return;if(st.bub[mv.from]){delete st.bub[mv.from];st.bub[mv.to]=1}
     if((mv.flags||'').match(/[kq]/)&&mv.piece==='k'){const r=mv.from[1],a=mv.flags.includes('k')?['h'+r,'f'+r]:['a'+r,'d'+r];if(st.bub[a[0]]){delete st.bub[a[0]];st.bub[a[1]]=1}}}
   /* a capture on a bubble: it pops, the attacker bounces back and the turn passes */
@@ -1235,7 +1241,7 @@ function StormRun(opt){
       if(res.train)st.train={...res.train,at:ply+6};if(res.trainGo)st.train=null;
       if(k==='depSpin')st.dep=null; /* one spin only */
       if(res.depSq)st.dep={sq:res.depSq,until:ply+24};
-      if(res.sun)st.sun={...res.sun};if(res.lane)st.lane={...res.lane,until:ply+6};if(res.bub){st.bub=st.bub||{};res.bub.forEach(q=>st.bub[q]=1);st.bubUntil=ply+20}
+      if(res.sun){st.sun={...res.sun};st.sunT={w:res.sun.w&&g.get(res.sun.w)?g.get(res.sun.w).type:null,b:res.sun.b&&g.get(res.sun.b)?g.get(res.sun.b).type:null}}if(res.lane)st.lane={...res.lane,until:ply+6};if(res.bub){st.bub=st.bub||{};res.bub.forEach(q=>st.bub[q]=1);st.bubUntil=ply+20}
       if(res.portals)st.portals={list:res.portals,until:ply+16};
       for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
       for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];

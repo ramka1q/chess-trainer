@@ -563,7 +563,7 @@ async function play(k,X,commit){
   else if(k==='sun'&&res.sun){
     /* the clouds part and two shafts of sunlight pick out one piece of each side */
     const D=2.9,s=sz0,tg=['w','b'].map(c=>res.sun[c]).filter(Boolean).map(sq=>({sq,c:C(sq),p:X.board.g.get(sq)}));
-    for(const o of tg)if(o.p)o.img=await loadImg(PIC(o.p.color,o.p.type));
+    for(const o of tg)if(o.p){o.img=await loadImg(PIC(o.p.color,o.p.type));o.kimg=await loadImg(PIC(o.p.color,'k'))}
     setTimeout(()=>{rec('ev_sun',.8);rec('ev_sun2',.5)},450);
     const clouds=[];for(let i=0;i<10;i++)clouds.push({x:b0.left+b0.width*(i/9),y:b0.top-s*.2+rand(-.4,.4)*s,r:s*rand(1.1,1.8),d:i<5?-1:1});
     E={dur:D,frame(t,dt){const env=clamp(t/.4)*(1-seg(t,D-.5,D)),open=easeO(seg(t,.2,1.3));
@@ -573,7 +573,10 @@ async function play(k,X,commit){
         x.save();x.globalCompositeOperation='lighter';x.globalAlpha=k*env;softBlob(x,o.c.x,o.c.y,s*(1.1+.08*Math.sin(t*6)),'rgba(255,210,90,A)',.75);
         x.translate(o.c.x,o.c.y);x.rotate(t*.6);for(let i=0;i<8;i++){x.rotate(Math.PI/4);const L=s*(.75+.15*Math.sin(t*5+i));const gr=x.createLinearGradient(0,0,L,0);gr.addColorStop(0,'rgba(255,250,220,.75)');gr.addColorStop(1,'rgba(255,250,220,0)');x.fillStyle=gr;x.beginPath();x.moveTo(0,-s*.04);x.lineTo(L,0);x.lineTo(0,s*.04);x.fill()}x.restore();
         if(k>.2&&Math.random()<dt*25*env)add({kind:'dot',x:o.c.x+rand(-.5,.5)*s,y:rand(top,o.c.y),vy:rand(5,25),vx:rand(-6,6),size:rand(1,2.2),max:1.2,col:'#fff5c4',add:true});
-        if(o.img&&k>0)drawPiece(x,o.img,o.c.x,o.c.y-Math.sin(k*Math.PI)*s*.08,s,{glow:'#ffd54f',a:k*env})}
+        /* the piece turns into a golden king for a moment: next move it may step like one */
+        const km=Math.sin(seg(t,1.15,2.35)*Math.PI),yy=o.c.y-Math.sin(k*Math.PI)*s*.08;
+        if(o.img&&k>0)drawPiece(x,o.img,o.c.x,yy,s,{glow:'#ffd54f',a:k*env*(1-km)});
+        if(o.kimg&&km>0){x.save();x.filter='sepia(.7) saturate(2.4) brightness(1.2)';drawPiece(x,o.kimg,o.c.x,yy-km*s*.05,s*(1+km*.08),{glow:'#ffd54f',a:km*env});x.restore()}}
       for(const c of clouds){x.save();x.globalAlpha=.75*env*(1-open*.6);softBlob(x,c.x+c.d*open*s*3.5,c.y-open*s*.6,c.r,'rgba(235,238,245,A)',.9);x.restore()}
       if(t>.5)once('shine',()=>{});if(t>D-.55)doCommit();stepP(dt);drawP()}}}
 
