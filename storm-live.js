@@ -1,6 +1,6 @@
 /* ================= ШАХИ-БУРЯ: LIVE EVENTS =================
-   Six real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
-   (move the hunted piece away, leave the fire…). Two of them break the fourth wall
+   Five real-time events (~10 seconds each). They run WHILE you keep playing: you can react to them
+   (move the hunted piece away, leave the fire…). One of them breaks the fourth wall
    and leave the board for the rest of the website. Loaded before storm.js, which merges them into EVENTS.
    Each event: {i,n,rar,omen,d,live:true, run(A)} — A is the live API built by StormRun (see liveApi in storm.js). */
 (function(){
@@ -213,37 +213,7 @@ hole:{i:'🕳',n:'Чорна діра',rar:'l',live:true,omen:'🌀 Стрілк
       await sleep(150);posH(1.7)}
     A.threat(null);for(let i=10;i>=0;i--){posH(.1+i*.17);await sleep(30)}h.remove();
     A.log(eaten?`Чорна діра закрилась. Поглинула фігур: ${eaten}.`:'Чорна діра закрилась, нікого не поглинувши.')}},
-/* 4 ─ FOURTH WALL: a piece jumps out of the board and runs around the website */
-escape:{i:'🏃',n:'Втеча з дошки',rar:'c',live:true,omen:'🚪 Хтось смикає ручку вікна браузера…',
-  d:'Фігура вистрибує з дошки й 10 секунд бігає по всьому сайту: скаче по клітинках і заважає, визирає з-за краю екрана, стукає в скло. Потім сама повертається на місце.',
-  async run(A){
-    const m=A.map();const from=victimSquare(A,m);const p=from&&m[from];if(!p)return;
-    const sz=Math.max(48,A.sz()*1.1);const st=A.pageCenter(from);
-    const el=mk(A.page,`width:${sz}px;height:${sz}px;pointer-events:none;z-index:2;filter:drop-shadow(0 6px 6px rgba(0,0,0,.6))`,`<img src="${pic(p)}" style="width:100%;height:100%;display:block">`);
-    place(el,st,sz,sz);
-    if(!A.kill(from,`${cap(p)} з ${from} ${fem(p)?'вистрибнула':'вистрибнув'} з дошки й тікає по сайту!`)){el.remove();return}
-    const tok={};snd.whoosh();A.say('Фігура втекла з дошки погуляти! Скоро повернеться сама.');
-    const W=innerWidth,Hh=innerHeight;let x=st.x-sz/2,y=st.y-sz/2;
-    const spots=[[.03,.2],[.04,.75],[.5,.02],[.94,.08],[.93,.6],[.7,.93],[.25,.93],[.5,.5],[.97,.95],[.15,.45]];
-    const T0=now();let knocked=false;
-    let hops=0;
-    while(A.alive()&&now()-T0<9500){
-      /* every second jump lands on the board, right in the way */
-      let s=rnd(spots),nx=s[0]*W-sz/2,ny=s[1]*Hh-sz/2;if(hops++%2){const c=A.pageCenter(rnd(ALL));nx=c.x-sz/2;ny=c.y-sz/2;s=[.5,.5]}el.style.transform=nx<x?'scaleX(-1)':'';
-      if(!await glide(el,x,y,nx,ny,750+Math.random()*300,{hop:sz*.8,tok}))break;x=nx;y=ny;snd.squeak();
-      /* peek from behind the edge of the screen */
-      if(s[0]>.9||s[0]<.06){const ex=s[0]>.5?W-sz*.35:-sz*.65;if(!await glide(el,x,y,ex,y,300,{tok}))break;await sleep(500);if(tok.stop)break;if(!await glide(el,ex,y,x,y,300,{tok}))break}
-      /* knock on the glass once */
-      if(!knocked&&now()-T0>4000&&!tok.stop){knocked=true;const a=el.animate([{transform:'scale(1)',filter:'blur(0)'},{transform:'scale(3.2)',filter:'blur(1px)',offset:.35},{transform:'scale(3.2)',filter:'blur(1px)',offset:.8},{transform:'scale(1)',filter:'blur(0)'}],{duration:1600});setTimeout(snd.knock,500);await a.finished.catch(()=>{})}}
-    if(!A.alive())return;
-    /* it comes home by itself: to its own square, or to the nearest free one */
-    el.style.transform='';
-    for(let tr=0;tr<12&&A.alive();tr++){
-      const m2=A.map();const free=[from,...ALL.filter(s=>s!==from).sort((a,b)=>manh(a,from)-manh(b,from))].find(s=>!m2[s]&&!(p.type==='p'&&(s[1]==='1'||s[1]==='8')));
-      const back=A.pageCenter(free||from);await glide(el,x,y,back.x-sz/2,back.y-sz/2,tr?250:700,{hop:tr?sz*.3:sz});x=back.x-sz/2;y=back.y-sz/2;if(!A.alive())return;
-      const at=putBack(A,from,p);if(at){el.remove();snd.thud();A.log(`${cap(p)} ${fem(p)?'нагулялась і повернулась':'нагулявся і повернувся'} на ${at}.`);A.say(`Утікач повернувся на ${at}.`);return}
-      await sleep(600)}}},
-/* 5 ─ FOURTH WALL: somebody else's mouse */
+/* 4 ─ FOURTH WALL: somebody else's mouse */
 cursor:{i:'🖱',n:'Чужа мишка',rar:'c',live:true,omen:'🖐 Мишка сама трохи посунулась…',
   d:'На екрані зʼявляється чужий курсор. Він клацає по сайту, а потім хапає фігуру і пересуває її на сусідню клітинку. Встигни натиснути на курсор, і він злякається.',
   async run(A){
@@ -267,7 +237,7 @@ cursor:{i:'🖱',n:'Чужа мишка',rar:'c',live:true,omen:'🖐 Мишка
         cur.innerHTML=CURSOR}}
     if(scared){snd.squeak();A.log('Ти налякав чужу мишку, і вона втекла.');A.say('Курсор злякався й утік!');tok.stop=false;cur.animate([{transform:'rotate(0)'},{transform:'rotate(25deg)'},{transform:'rotate(-25deg)'},{transform:'rotate(0)'}],{duration:300});await glide(cur,x,y,W+60,y-80,450)}
     else{cur.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:200,iterations:3});await sleep(650);await glide(cur,x,y,W+60,Hh*.3,800)}}},
-/* 6 ─ a chicken lays eggs that hatch into pawns */
+/* 5 ─ a chicken lays eggs that hatch into pawns */
 chicken:{i:'🐔',n:'Курка',rar:'r',live:true,omen:'🐣 Десь кудкудакає…',
   d:'Курка бігає по дошці й несе 3 яйця. Через 3 секунди з яйця вилуплюється пішак: на половині білих — білий, на половині чорних — чорний. Стань фігурою на яйце, і воно розібʼється.',
   async run(A){

@@ -773,7 +773,7 @@ const DEP_SVG='<svg viewBox="0 0 100 100"><rect x="8" y="14" width="76" height="
 const RAIL_SVG='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+[12.5,37.5,62.5,87.5].map(y=>`<rect x="16" y="${y-5}" width="68" height="10" rx="1.5" fill="#5d4037" stroke="#2e1c14" stroke-width="1"/>`).join('')+'<rect x="27" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/><rect x="67" y="0" width="6" height="100" fill="#b0bec5" stroke="#37474f"/></svg>';
 let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)}
 
-const FC_EVERY=20;       /* the forecast changes every 10 moves (20 half-moves) */
+const FC_EVERY=60;       /* the forecast changes every 30 moves (60 half-moves) */
 const FREQ={rare:['Рідко',[16,22]],normal:['Нормально',[10,16]],often:['Часто',[6,10]],chaos:['Хаос',[3,5]],every30:['Кожні 30 ходів',[60,60]]};
 const MINI=7;            /* weather cutscenes play this many times faster (about a second) */
 let GAL_FULL=false;      /* gallery switch: watch the slow full version */
@@ -1272,7 +1272,7 @@ window.viewStorm=function(){
       <div class="card"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="wxQ" ${showQ?'checked':''} style="margin-top:3px"><span><b>📊 Показувати оцінку ходів під час гри</b><div class="small mut">Значки (!!, ★, ?, ??) на кожному ході й смужка переваги збоку.${mode==='net'?' Обираєш ти як господар: у друга буде так само.':''} Розбір партії після гри доступний завжди.</div></span></label></div>
       <div class="card"><h4>📖 Можлива погода</h4>${POOL.map(k=>`<div class="wxEv" style="${seen[k]?'':'opacity:.75'}"><span class="i">${EVENTS[k].i}</span><div style="flex:1"><b>${EVENTS[k].n}</b> <span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span>${seen[k]?` <span class="small dim">бачив ×${seen[k]}</span>`:''}<div class="small mut">${EVENTS[k].d}</div></div></div>`).join('')}</div>`,
       mode==='net'?`<button class="btn" id="wxInvite">🔗 Створити запрошення</button>`:`<button class="btn" id="wxStart">🌪 Грати</button>`);
-    coachSay('Звичайні шахи на звичайній дошці. Але раз на кілька ходів камера відривається від дошки, фігури встають, і за вікном щось починається. По радіо дають прогноз: 4 види погоди, які можуть трапитися. Кожні 10 ходів прогноз змінюється.');
+    coachSay('Звичайні шахи на звичайній дошці. Але раз на кілька ходів камера відривається від дошки, фігури встають, і за вікном щось починається. По радіо дають прогноз: 4 види погоди, які можуть трапитися. Кожні 30 ходів прогноз змінюється.');
     document.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>{mode=e.dataset.m;S.stormMode=mode;save();players(plHtml(mode==='bot'?'Бот':'Друг','','b'),plHtml('Ти','','w'));ui()});
     document.querySelectorAll('[data-lv]').forEach(e=>e.onclick=()=>{lvl=+e.dataset.lv;ui()});
     document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{col=e.dataset.c;ui()});
