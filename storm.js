@@ -134,7 +134,7 @@ const EVENTS={
   ghostGone:{i:'👻',n:'Привид розтає',rar:'e',hidden:true,omen:'',d:'',
     apply(m0,X){const G=X.ghost;if(!G||!m0[G.sq])return null;const m={...m0};const p=m[G.sq];delete m[G.sq];const fen=valid(m,X.turn,X.fen);
       return fen?{fen,ch:[{t:'kill',sq:G.sq,p,how:'ghost'}],note:`Привид ${GGEN(p)} на ${G.sq} розтанув.`}:null}},
-  reverse:{i:'🔄',n:'Перевертання',rar:'r',omen:'🔀 Фігури підозріло переглядаються…',
+  reverse:{i:'🔄',n:'Перевертання',rar:'r',omen:'🔁 Фігури підозріло переглядаються…',
     d:'Наступним ходом кожен може побити СВОЮ фігуру (крім короля), так, як ця фігура зазвичай бʼє. Так можна пожертвувати своїм, щоб відкрити лінію.',
     apply(m0,X){return{fen:X.fen,ch:[],rev:true,note:'Усе перевернулося: наступним ходом кожен може бити свої фігури.'}}},
   coron:{i:'👑',n:'Коронація',rar:'m',omen:'🔔 Десь далеко бʼють дзвони…',
@@ -146,7 +146,7 @@ const EVENTS={
         for(const q of ps){const t={...m,[q]:{type:'q',color:c}};if(!valid(t,X.turn,X.fen))continue;m[q]={type:'q',color:c};ch.push({t:'kill',sq:q,p:{type:'p',color:c},how:'crown'},{t:'add',sq:q,p:{type:'q',color:c},how:'crown'});done.push(`${c==='w'?'білий':'чорний'} пішак на ${q}`);break}}
       if(!done.length)return null;const fen=valid(m,X.turn,X.fen);if(!fen)return null;
       return{fen,ch,note:`Коронація! ${done.join(' і ')} ${done.length>1?'стали ферзями':'став ферзем'}.`}}},
-  kswap:{i:'👑',n:'Королі міняються',rar:'l',omen:'👑 Корони на королях тихо дзвенять…',
+  kswap:{i:'🔀',n:'Королі міняються',rar:'l',omen:'👑 Корони на королях тихо дзвенять…',
     d:'Білий і чорний королі злітають і міняються місцями. Ударна хвиля від приземлення відкидає фігури, що били б короля на новому місці; кому нема куди відлетіти, той злітає з дошки. Рокіровок після цього вже не буде.',
     apply(m0,X){
       const wk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='w'),bk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='b');if(!wk||!bk)return null;

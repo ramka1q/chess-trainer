@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.16.0" defer></script>
-<script src="storm.js?v=2.19.1" defer></script>
+<script src="storm.js?v=2.19.2" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -903,7 +903,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.19.1';
+const APP_VERSION='2.19.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3510,6 +3510,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.19.2':['🔀 «Королі міняються» отримали свою іконку (раніше була така сама корона, як у «Коронації»)'],
   '2.19.1':['💡 «Підказка» тепер враховує погоду: радить втекти з рейок, сонячні кроки, райдугу, портали, не радить брати фігуру в бульбашці. Погодна підказка — бірюзова стрілка з ϟ і поясненням','💡 Підказка завжди бачить взяття: у нічийних позиціях радить забрати фігуру, а не просто походити'],
   '2.19.0':['Значки ходів тепер враховують погоду: бульбашки, деп, портали, сонце, райдугу, перевертання, поїзд, мороз і привида','$ Новий значок «Ставка»: хід на автомат депу','Під кожним погодним вердиктом у ході партії пише, чому так'],
   '2.18.0':['Виправлено: значки ходів зникали на кілька ходів. Причина: подія «Пішак з неба» давала 9-го пішака, а Stockfish таку позицію не рахує й зависав. Тепер погода таких позицій не створює, а рушій більше не зависає','ϟ Новий значок «Погодний хід»: найкращий хід з урахуванням погоди (втік з рейок перед поїздом, захистив заморожену фігуру). Хід під поїзд — помилка','По мережі оцінки ходів рахує той, у кого сильніший Stockfish, і передає другу','Біля імен гравців видно взяті фігури і хто на скільки очок попереду, як на chess.com'],
