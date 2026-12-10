@@ -79,7 +79,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 .thOpt .pv i{display:block;background-size:300% 300%}
 .sq.l.hl{background:var(--hl-l)} .sq.d.hl{background:var(--hl-d)}
 .sq .qm{position:absolute;top:1%;left:32%;width:36%;height:36%;border-radius:50%;z-index:6;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:calc(var(--bs)/34);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45),0 0 0 2px #fff;animation:qmPulse 1.6s ease-in-out infinite}
-.sq .qm.good{background:#81B64C} .sq .qm.secret{background:#9b6bff} .sq .qm.miss{background:#e0a800} .sq .qm.bad{background:#FA412D}
+.sq .qm.storm{background:#26C2A3}.sq .qm.good{background:#81B64C} .sq .qm.secret{background:#9b6bff} .sq .qm.miss{background:#e0a800} .sq .qm.bad{background:#FA412D}
 @keyframes qmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 .sq img.pc{width:100%;height:100%;position:relative;z-index:3;pointer-events:none;will-change:transform}
 .sq .co{position:absolute;font-size:calc(var(--bs)/46);font-weight:700;z-index:2;pointer-events:none}
@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.16.0" defer></script>
-<script src="storm.js?v=2.20.0" defer></script>
+<script src="storm.js?v=2.20.1" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -567,6 +567,8 @@ class Board{
     /* right button draws arrows / highlights squares, left click clears them */
     if(e.button===2){const sq=this.sqAt(e);if(sq)this.rdrag={from:sq,c:this.userColor(e)};e.preventDefault();return}
     if(e.button!==0)return;
+    /* the "?" circle explains instead of starting a move; the rest of the square still works as usual */
+    if(this.onQm&&e.target.closest&&e.target.closest('.qm')){const sq=this.sqAt(e);if(sq&&this.onQm(sq)){e.preventDefault();return}}
     const sq=this.sqAt(e);if(!sq)return;
     if(this.clearUser())this.render();
     if(this.onClick){this.onClick(sq);return}
@@ -903,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.20.0';
+const APP_VERSION='2.20.1';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3510,6 +3512,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.20.1':['💡 «?» підказки тепер на дошці, як в уроці «Бери безкоштовне»: натиснеш, і на дошці показується, чому хід найкращий — спершу загроза червоною стрілкою, потім хід і як піде далі'],
   '2.20.0':['💡 У підказки є кнопка «?»: пояснює, чому хід найкращий (погода, взяття, вилка, порятунок фігури, наскільки гірші інші ходи, як піде далі)','📱 «Замовлення погоди» на телефоні: усі події влазять без прокрутки; перший дотик показує подію, другий замовляє','📱 Більші кнопки голосування і «?» для пальця'],
   '2.19.3':['🔀 «Королі міняються» тепер міфічна подія'],
   '2.19.2':['🔀 «Королі міняються» отримали свою іконку (раніше була така сама корона, як у «Коронації»)'],

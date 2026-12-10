@@ -1045,7 +1045,61 @@ function StormRun(opt){
   /* board hooks: frozen pieces cannot move, ice / ufo marks drawn after every render */
   board.targets=function(from){if(st.frozen[from])return[];const a=Board.prototype.targets.call(this,from);if(this.g!==g)return a;return(st.sun||st.lane||st.rev?a.concat(specialTargets(from)):a).filter(m=>!bubBlocked(m.from,m.to))};
   let liveBadge=null;
-  board.render=function(a){if(liveBadge&&!board.badge&&!RV&&VW==null&&this.g===g&&badgeOk(liveBadge.h))board.badge={sq:bsq(liveBadge.h),cls:liveBadge.cls};Board.prototype.render.call(this,a);decorate()};
+  /* the hint "?" (like in the lessons): a pulsing circle on the hinted square, only while that exact position is on the board */
+  let HQ=null;
+  /* the "?" shows WHY on the board, like the lessons' "what happens on this square": the threat first (red),
+     then the move (green) and how the game goes on, one step at a time with a short caption */
+  let DEMO=0,DMSG=null;
+  board.onQm=sq=>{if(!me.alive||DEMO||!HQ||sq!==HQ.sq||g.fen()!==HQ.fen)return false;snd&&snd('click');hintDemo(HQ);return true};
+  function demoEnd(){if(!DEMO)return;DEMO=0;DMSG=null;board.g=g;board.marks={};board.arrows=HQ&&g.fen()===HQ.fen?[{from:HQ.from,to:HQ.to,c:HQ.k==='storm'?'t':'g'}]:[];board.last=liveLast0;board.sel=null;board.skipAnim=true;board.render();render()}
+  let liveLast0=null;
+  async function hintDemo(Q){
+    const my=++DEMO,b=Q.b,m=b.m,fen=Q.fen,c=m.color,op=c==='w'?'b':'w',t0=new Chess(fen),cap=w=>w[0].toUpperCase()+w.slice(1);
+    const alive=()=>{const ok=DEMO===my&&me.alive&&g.fen()===fen;if(!ok&&DEMO===my)demoEnd();return ok};
+    liveLast0=board.last;const lines=[];
+    const say=fin=>{DMSG={k:'good',h:`<div class="t">💡 Чому ${esc(Q.from)}→${esc(Q.to)}?</div>${lines.map(x=>`<div style="margin:3px 0">${x}</div>`).join('')}${fin||''}<div style="margin-top:8px"><button class="chip" id="hdBack" style="background:#eee;color:#222">↩ Повернутись до гри</button></div>`};render(DMSG);const cb=$('#coachBox');if(cb&&cb.getBoundingClientRect().top<0)cb.scrollIntoView({block:'nearest'})};
+    const show=(t,last,arrows,marks)=>{board.g=t;board.last=last;board.arrows=arrows||[];board.marks=marks||{};board.badge=null;board.sel=null;board.render(last||undefined)};
+    show(new Chess(fen),null,[],{[m.to]:'pick'});say('<div class="mut small">Дивись на дошку…</div>');
+    await sleep(700);if(!alive())return;
+    /* 1. what is wrong right now (red) */
+    const W=b.wx||{};let pre=null;
+    if(W.train&&!m.special&&m.from[0]==='abcdefgh'[W.train.f]){const F=m.from[0];pre=[[{from:F+'8',to:F+'1',c:'r'}],`🚂 Поїзд от-от проїде по лінії <b>${F}</b>, а ${NAME[m.piece]} стоїть на рейках.`]}
+    else if(W.pop)pre=[[],`🫧 ${cap(ACC[W.pop.p])} на ${W.pop.sq} у бульбашці: забрати ${W.pop.p==='r'?'її':'його'} зараз не вийде.`,{[W.pop.sq]:'pick'}];
+    else if(m.piece!=='k'&&isHangingAt(t0,m.from)){const a=attackersOf(t0,m.from,op)[0];if(a)pre=[[{from:a.sq,to:m.from,c:'r'}],`Зараз суперник може забрати ${ACC[m.piece]} на <b>${m.from}</b> (червона стрілка).`]}
+    if(!pre){const B0=t0.board();for(let r=0;r<8&&!pre;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
+      if(sq!==m.from&&isHangingAt(t0,sq)){const a=attackersOf(t0,sq,op)[0];if(a){pre=[[{from:a.sq,to:sq,c:'r'}],`Зараз під ударом ${ACC[q.type]} на <b>${sq}</b> (червона стрілка).`];break}}}}
+    if(pre){show(new Chess(fen),null,pre[0],pre[2]||{[m.to]:'pick'});lines.push(pre[1]);say('');await sleep(1900);if(!alive())return}
+    /* 2. the move itself */
+    let t,mv=null;
+    if(m.special||W.portal||W.pop){
+      const fa=m.special?specialFen(m.from,m.to):W.pop?fen:(()=>{const x=new Chess(fen);x.move({from:m.from,to:m.to,promotion:m.promotion||'q'});return portalFen(x.fen(),m.to,W.portal)||x.fen()})();
+      t=new Chess(fa||fen);
+      if(W.pop){show(new Chess(fen),[m.from,m.to],[{from:m.from,to:m.to,c:'g'}],{[W.pop.sq]:'pick'});snd&&snd('move');lines.push(`1. ${cap(NAME[m.piece])} б'є по бульбашці…`);say('');await sleep(1500);if(!alive())return;
+        show(t,null,[{from:m.to,to:m.from,c:'t'}],{});snd&&snd('move');lines.push(`…вона лопає, ${NAME[m.piece]} відскакує назад. Тепер ${ACC[W.pop.p]} знову можна брати.`)}
+      else{show(t,[m.from,W.portal||m.to],[{from:m.from,to:m.to,c:'t'}].concat(W.portal?[{from:m.to,to:W.portal,c:'t'}]:[]),{});snd&&snd(m.captured?'capture':'move');
+        lines.push(`1. ${m.special?`ϟ ${cap(NAME[m.piece])} ходить так, як дозволяє тільки погода`:`🌀 ${cap(NAME[m.piece])} стрибає в портал і виходить на <b>${W.portal}</b>`}${m.captured?` і забирає ${ACC[m.captured]}`:''}.`)}
+      say('');await sleep(1700);if(!alive())return}
+    else{
+      t=new Chess(fen);mv=t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});
+      show(t,[m.from,m.to],[{from:m.from,to:m.to,c:b.storm?'t':'g'}],{});moveSound(mv,t);
+      const bits=[];if(mv.captured)bits.push(`забираєш ${ACC[mv.captured]}`);if(t.in_checkmate())bits.push('<b>мат!</b>');else if(t.in_check())bits.push('шах');
+      if(W.train&&m.from[0]==='abcdefgh'[W.train.f])bits.push('тікаєш з рейок');
+      else if(m.piece!=='k'&&isHangingAt(t0,m.from)&&!isHangingAt(t,m.to))bits.push(`${NAME[m.piece]} тікає з-під удару`);
+      lines.push(`1. <b>${esc(mv.san)}</b>${bits.length?' — '+bits.join(', '):''}`);say('');await sleep(1600);if(!alive())return;
+      /* 3. how it goes on (Stockfish's line): yours green, the opponent's red */
+      if(b.pv&&b.pv.length>1&&!b.after&&!t.game_over()){
+        for(const u of b.pv.slice(1,5)){const x=t.move(uciObj(u));if(!x)break;const mine=x.color===c;
+          show(t,[x.from,x.to],[{from:x.from,to:x.to,c:mine?'g':'r'}],{});moveSound(x,t);
+          const bb=[];if(x.captured)bb.push(`${mine?'забираєш':'суперник забирає'} ${ACC[x.captured]}`);if(t.in_checkmate())bb.push('<b>мат!</b>');else if(t.in_check())bb.push('шах');
+          lines.push(`${lines.filter(l=>/^\d/.test(l)).length+1}. <b>${esc(x.san)}</b> <span class="dim">${mine?'ти':'суперник'}</span>${bb.length?' — '+bb.join(', '):''}`);say('');
+          await sleep(1400);if(!alive())return;if(t.game_over())break}}
+    }
+    /* the point in one line */
+    const key=(Q.why||[]).filter(x=>!/^Оцінка|^Як може|^Майже|^Інші ходи|^Наступний/.test(x)).slice(0,2);
+    const gap=(Q.why||[]).find(x=>/єдиний/.test(x));
+    say(`<div style="margin-top:6px"><b>Висновок:</b> ${(key.length?key:[(Q.why||[])[0]||'']).join(' ')}${gap&&!key.includes(gap)?' '+gap:''}</div>`);
+  }
+  board.render=function(a){this.qmarks=HQ&&!DEMO&&!RV&&VW==null&&this.g&&this.g.fen()===HQ.fen?{[HQ.sq]:HQ.k}:{};if(liveBadge&&!board.badge&&!RV&&VW==null&&this.g===g&&badgeOk(liveBadge.h))board.badge={sq:bsq(liveBadge.h),cls:liveBadge.cls};Board.prototype.render.call(this,a);decorate()};
   function decorate(){
     if(RV||VW!=null)return;
     for(let i=0;i<64;i++){const sq=board.idxToSq(i),d=board.sqs[i];
@@ -1074,7 +1128,7 @@ function StormRun(opt){
     else players(plHtml('Бот: '+L.n,'~'+L.elo,other(human)),plHtml('Ти','',human));
   };
   names();
-  board.canMove=()=>VW==null&&!busy&&!over&&me.alive&&!waitHost&&(opt.mode==='friend'||g.turn()===human);
+  board.canMove=()=>VW==null&&!DEMO&&!busy&&!over&&me.alive&&!waitHost&&(opt.mode==='friend'||g.turn()===human);
   board.onMove=(m,noAnim)=>{if(!board.canMove())return;const mv=playMove(m);if(!mv)return;
     if(NETM){const o={t:'mv',u:mUci(mv),p:ply};lastOut=o;resends=0;outAt=Date.now();netSend(o);if(!HOST)waitHost=true}
     afterMove(mv,noAnim)};
@@ -1172,18 +1226,18 @@ function StormRun(opt){
       else if(x.fen)tl.push({fen:x.fen,last:null,label:`${x.i} ${x.note}`,h:i,ev:true})});
     return tl}
   function viewAt(i){
-    if(RV)return;const tl=timeline();if(i==null||i>=tl.length-1){exitView();return}i=Math.max(0,i);
+    if(RV)return;if(DEMO)demoEnd();const tl=timeline();if(i==null||i>=tl.length-1){exitView();return}i=Math.max(0,i);
     if(VW==null)liveLast=board.last;VW=i;const e=tl[i];
     board.g=new Chess(e.fen);board.sel=null;board.last=e.last;board.arrows=[];board.badge=null;board.skipAnim=true;Board.prototype.render.call(board);
     render();
   }
   function exitView(){if(VW==null)return;VW=null;board.g=g;board.sel=null;board.last=liveLast;board.skipAnim=true;board.render();if(!RV)render()}
   function histStep(d){const tl=timeline();const cur=VW==null?tl.length-1:VW;viewAt(cur+d)}
-  const histKey=e=>{if(RV||!me.alive)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
+  const histKey=e=>{if(RV||!me.alive)return;if(DEMO){if(e.key==='Escape')demoEnd();return}const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
     if(e.key==='ArrowLeft'){histStep(-1);e.preventDefault()}else if(e.key==='ArrowRight'){histStep(1);e.preventDefault()}else if(e.key==='Escape'&&VW!=null)exitView()};
   document.addEventListener('keydown',histKey);
   function render(msg){
-    if(RV)return;
+    if(RV)return;if(!msg&&DEMO&&DMSG)msg=DMSG;
     const turnTxt=over?'':opt.mode==='friend'?`Хід ${g.turn()==='w'?'білих':'чорних'}`:g.turn()===human?(waitHost?'Синхронізація…':'Твій хід'):NETM?'Хід друга…':'Бот думає…';
     const eff=[];if(st.hint)eff.push(`💡 підказка чекає на ${st.hint.c==='w'?'білих':'чорних'}`);const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[sunAt('w')?`білі ${sunAt('w')}`:'',sunAt('b')?`чорні ${sunAt('b')}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);if(st.crow){const n=Math.max(1,Math.ceil((st.crow.at-ply)/2));eff.push(`🐦 ворона несе ${GCOL(st.crow.p)} ${PACC[st.crow.p.type]}, поверне через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ghost){const n=Math.max(1,Math.ceil((st.ghost.until-ply)/2));eff.push(`👻 привид ${GGEN(st.ghost)} на <b>${st.ghost.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.rev){const a=[st.rev.w?'білі':'',st.rev.b?'чорні':''].filter(Boolean).join(' і ');eff.push(`🔄 перевертання: ${a} наступним ходом можуть бити свої фігури`)}
     const left=Math.max(0,nextAt-ply);
@@ -1196,11 +1250,10 @@ function StormRun(opt){
       <div class="card"><h4>${turnTxt||'Партія'}</h4>${(()=>{const tl=timeline();if(tl.length<2)return'';const cur=VW==null?tl.length-1:VW;const e=tl[cur];
           return`<div class="wxNav"><button class="btn g sm" data-nv="0" title="На початок">⏮</button><button class="btn g sm" data-nv="-1" title="Назад (←)">◀</button><span class="wxNavT">${VW==null?'Зараз':`${cur} / ${tl.length-1}`}</span><button class="btn g sm" data-nv="1" title="Вперед (→)">▶</button><button class="btn sm" data-nv="end" title="До гри">⏭</button></div>
           ${VW!=null?`<div class="wxPast">${e.ev?'Подія':'Хід'}: <b>${esc(e.label)}</b><div class="small mut">Ти дивишся минуле. Натисни ⏭, щоб повернутися до гри.</div></div>`:''}`})()}
-        <div class="wxLog" id="wxLog">${log.map(x=>{const on=VW!=null&&x.h!=null&&timeline()[VW]&&timeline()[VW].h===x.h;const a=x.h!=null?` data-h="${x.h}" style="cursor:pointer${on?';outline:2px solid #ffd54f;border-radius:3px':''}"`:'';return x.e?`<div class="e"${a}>${x.e}${x.q?` <button class="hintQ" data-q="${log.indexOf(x)}" title="Чому це найкращий хід?">?</button>${x.open?`<div class="hintWhy">${x.q}</div>`:''}`:''}</div>`:`<span${a}>${x.s} </span>`}).join('')||'<span class="dim">Ходів ще немає</span>'}</div></div>`;
-    if(msg)coachSay(msg.h,msg.k||'');
+        <div class="wxLog" id="wxLog">${log.map(x=>{const on=VW!=null&&x.h!=null&&timeline()[VW]&&timeline()[VW].h===x.h;const a=x.h!=null?` data-h="${x.h}" style="cursor:pointer${on?';outline:2px solid #ffd54f;border-radius:3px':''}"`:'';return x.e?`<div class="e"${a}>${x.e}</div>`:`<span${a}>${x.s} </span>`}).join('')||'<span class="dim">Ходів ще немає</span>'}</div></div>`;
+    if(msg)coachSay(msg.h,msg.k||'');{const hb=$('#hdBack');if(hb)hb.onclick=()=>demoEnd()}
     const lg=$('#wxLog');if(lg){const on=VW!=null&&lg.querySelector('[style*="outline"]');if(on)on.scrollIntoView({block:'nearest'});else lg.scrollTop=lg.scrollHeight}
     document.querySelectorAll('[data-nv]').forEach(b=>b.onclick=()=>{const v=b.dataset.nv;if(v==='end')exitView();else if(v==='0')viewAt(0);else histStep(+v)});
-    document.querySelectorAll('#wxLog .hintQ').forEach(el=>el.onclick=ev=>{ev.stopPropagation();const x=log[+el.dataset.q];if(x){x.open=!x.open;render()}});
     document.querySelectorAll('#wxLog [data-h]').forEach(el=>el.onclick=()=>{const h=+el.dataset.h;const tl=timeline();const i=tl.findIndex(e=>e.h===h);if(i>=0)viewAt(i)});
     foot();
   }
@@ -1638,8 +1691,8 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       const v=wxVerdict({fenB:fen,fenA,mv:m,wx},cl,loss,null,null);
       /* specials and portals are already scored by the real position: they get no bonus, only things Stockfish cannot see do */
       const sc=cp+(v&&v.c==='storm'?(m.special||wx.portal?1:40):v&&v.why?({gamble:-150,inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0):0);
-      /* equal scores: the move that leaves you more material (2 cp per point) */
-      const sc2=sc+2*matFor(fenA,turn);
+      /* equal scores: the move that leaves you more material (6 cp per point in a level position, where engine noise is bigger than the gain; 2 otherwise) */
+      const sc2=sc+(Math.abs(cp)<80?6:2)*matFor(fenA,turn);
       scored.push({sc:sc2,m});if(!best||sc2>best.sc)best={sc:sc2,m,v,wx,cp,pv:c.pv,after:c.after}}
     if(!best)return null;const W=best.m.special||best.wx.portal||(best.v&&best.v.c==='storm');
     const next=scored.filter(x=>x.m!==best.m).sort((a,b)=>b.sc-a.sc)[0];
@@ -1683,11 +1736,11 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       else out.push(`Майже так само добре було ${ns}: різниця невелика.`)}
     if(t&&b.pv&&b.pv.length>1&&!b.after){const tt=new Chess(fen),sans=[];for(const u of b.pv.slice(0,4)){const x=tt.move(uciObj(u));if(!x)break;sans.push(x.san)}
       if(sans.length>1)out.push(`Як може піти далі: <b>${esc(sans.join(' '))}</b>.`)}
-    return out.map(x=>`<div>• ${x}</div>`).join('')}
+    return out}
   /* the hint arrow: only for the side that got it, only on its own move */
   function showHint(){if(!st.hint||over||!me.alive)return;const c=st.hint.c;if(g.turn()!==c)return;if((opt.mode==='bot'||NETM)&&c!==human)return;const fen=g.fen();
     weatherBest().then(b=>{if(!b||!me.alive||g.fen()!==fen||!st.hint)return;const arr=[{from:b.from,to:b.to,c:b.storm?'t':'g'}];board.setArrows(arr);
-      if(!st.hint.shown){st.hint.shown=1;let q='';try{q=hintWhy(b)}catch(e){console.warn('hintWhy',e)}log.push({e:`💡 Підказка: найкращий хід ${b.from}→${b.to}${b.storm?' ϟ з урахуванням погоди':''}`,q});snd&&snd('good');render();board.setArrows(arr)}}).catch(e=>console.warn('hint',e))}
+      if(!st.hint.shown){st.hint.shown=1;let q=null;try{q=hintWhy(b)}catch(e){console.warn('hintWhy',e)}if(q&&q.length){HQ={fen,sq:b.to,k:b.storm?'storm':'good',from:b.from,to:b.to,why:q,b};board.render()}log.push({e:`💡 Підказка: найкращий хід ${b.from}→${b.to}${b.storm?' ϟ з урахуванням погоди':''}${q?'. Натисни <b>?</b> на дошці, щоб побачити, чому':''}`});snd&&snd('good');render();board.setArrows(arr)}}).catch(e=>console.warn('hint',e))}
   async function showEvent(k,res){
     if(!me.alive)return;if(VW!=null)exitView();busy=true;const ev=EVENTS[k]||{i:'🌫',n:'Погода'}; /* (a friend with an older version may send a removed event) */
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
