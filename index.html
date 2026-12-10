@@ -276,7 +276,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.16.0" defer></script>
-<script src="storm.js?v=2.16.1" defer></script>
+<script src="storm.js?v=2.17.0" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.16.1';
+const APP_VERSION='2.17.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3496,6 +3496,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.17.0':['⭐ Новий легендарний сюрприз «Замовлення погоди»: обираєш будь-яку наступну подію','👀 Суперник бачить, яку картку, подію чи клітинку ти розглядаєш','🎰 Владика: деп і пішака не можна поставити на фігуру, гра про це пише','✋ Картки голосування знову натискаються (у грі вдвох: ліва половина — білі, права — чорні)'],
   '2.16.1':['Виправлено: гра з ботом зависала на старті','🎬 У галереї анімацій зʼявились сюрпризи погоди: Голосування і Владика погоди'],
   '2.16.0':['🎴 Сюрпризи погоди раз на 15 ходів: вони змінюють лише наступну подію','✋ Голосування (рідкісне): 3 картки подій, 3 секунди на голос, голоси розійшлись — монетка','👑 Владика погоди (міфічний): один гравець бачить подію й сам тицяє клітинку, куди вона впаде','💡 Нова звичайна подія «Підказка»: тому, у кого гірша позиція, показується найкращий хід'],
   '2.15.0':['👑 Нова міфічна подія «Коронація»: найдальший пішак кожного (хоча б на 5-й горизонталі) стає ферзем. Буває, лише коли такий пішак є','👑 «Королі міняються»: після приземлення клітинки фігур, що загрожують королям, спершу червоніють (з лінією до короля), і лише тоді хвиля їх відкидає'],

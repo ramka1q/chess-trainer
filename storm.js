@@ -945,6 +945,7 @@ let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document
 
 const TW_EVERY=30;       /* a weather surprise every 15 moves; it changes only the next event */
 const TWISTS={vote:{i:'✋',n:'Голосування',rar:'r',s:'Наступну подію обираєте ви: 3 картки, 3 секунди на голос. Голоси розійшлись — монетка.'},
+  pick:{i:'⭐',n:'Замовлення погоди',rar:'l',s:'Один гравець сам обирає наступну подію з усіх, які зараз можуть статися. 8 секунд. Суперник бачить, що він розглядає.'},
   lord:{i:'👑',n:'Владика погоди',rar:'m',s:'Один гравець побачить наступну подію й сам тицне клітинку, куди вона впаде. 5 секунд.'}};
 const FC_EVERY=60;       /* the forecast changes every 30 moves (60 half-moves) */
 const FREQ={rare:['Рідко',[16,22]],normal:['Нормально',[10,16]],often:['Часто',[6,10]],chaos:['Хаос',[3,5]],every30:['Кожні 30 ходів',[60,60]]};
@@ -1360,6 +1361,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       /* a weather surprise changes only this one event */
       if(st.twist){const tw=st.twist;st.twist=null;busy=true;
         if(tw==='vote'){const r=await runVote(voteCards(k));if(!me.alive)return;if(r)k=r}
+        else if(tw==='pick'){const r=await runPick();if(!me.alive)return;if(r)k=r}
         else{const r=await runLord();if(!me.alive)return;if(r){k=r.k;if(r.sq)extra={at:r.sq,lord:r.c}}}}
       await runEvent(k,extra)}
   }
@@ -1402,18 +1404,20 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   .wxTwCard::before{content:'';position:absolute;inset:4px;border-radius:6px;pointer-events:none;
     background:repeating-conic-gradient(rgba(255,255,255,.035) 0 25%,transparent 0 50%) 0 0/14px 14px;border:1px solid rgba(247,198,49,.25)}
   @keyframes wxTwDeal{to{transform:translateY(0) rotate(var(--rt,0deg));opacity:1}}
-  .wxTwCard:hover{transform:translateY(-4px) rotate(var(--rt,0deg))}
+  .wxTwCard:hover{box-shadow:0 0 0 2px #1a0f06,0 0 18px var(--rc),inset 0 0 18px rgba(0,0,0,.5)}
   .wxTwCard .i{font-size:clamp(22px,4.4vw,38px);line-height:1.1;filter:drop-shadow(0 3px 4px #000)}
   .wxTwCard b{display:block;font:700 clamp(11px,1.8vw,15px)/1.2 Georgia,serif;margin:5px 0 4px;color:#ffe9b0}
   .wxTwCard .tag{font-size:10px;padding:1px 6px;border-radius:8px;color:#111;background:var(--rc)}
   .wxTwCard .d{font-size:clamp(9px,1.25vw,11.5px);line-height:1.3;color:#d9c9a6;margin-top:6px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
   .wxTwVb{display:flex;gap:4px;justify-content:center;margin-top:7px}
-  .wxTwVb button{flex:1;font:600 11px system-ui;padding:4px 2px;border-radius:5px;border:1px solid #8a6a3a;background:#1d130a;color:#f3e3bd;cursor:pointer}
+  .wxTwVb button{position:relative;z-index:1;flex:1;font:600 11px system-ui;padding:4px 2px;border-radius:5px;border:1px solid #8a6a3a;background:#1d130a;color:#f3e3bd;cursor:pointer}
   .wxTwVb button.on{background:#f7c631;color:#111;border-color:#f7c631}
   .wxTwChips{position:absolute;top:-11px;right:-6px;display:flex;gap:3px}
   .wxTwChips span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:#f7c631;color:#111;box-shadow:0 2px 6px #000;animation:wxTwPop .3s cubic-bezier(.2,1.6,.4,1)}
   .wxTwChips span.b{background:#2b2b2b;color:#fff;border:1px solid #f7c631}
   @keyframes wxTwPop{from{transform:scale(0)}to{transform:scale(1)}}
+  .wxTwCard.peek{outline:3px dashed #9ad0ff;outline-offset:3px}
+  .wxTwCard.peek::after{content:attr(data-pk);position:absolute;top:-12px;left:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:#9ad0ff;color:#111;box-shadow:0 2px 6px #000}
   .wxTwCard.hl{box-shadow:0 0 0 3px #fff,0 0 26px #f7c631;transform:translateY(-6px) scale(1.04)}
   .wxTwCard.win{box-shadow:0 0 0 3px #f7c631,0 0 40px #f7c631,0 0 80px rgba(247,198,49,.5);transform:translateY(-8px) scale(1.1);z-index:2}
   .wxTwCard.lose{opacity:.25;filter:grayscale(1);transform:translateY(14px) scale(.92)}
@@ -1427,6 +1431,10 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   .wxTwGrid.wait{pointer-events:none}
   .wxTwCell{position:absolute;box-sizing:border-box;transition:background .12s}
   .wxTwCell.hv{background:rgba(255,64,129,.45);box-shadow:inset 0 0 0 2px #FF4081}
+  .wxTwCell.no{background:rgba(60,60,60,.55);box-shadow:inset 0 0 0 2px #888;cursor:not-allowed}
+  .wxTwCell.bad{background:rgba(229,57,53,.75);box-shadow:inset 0 0 0 3px #ff1744;animation:wxTwShake .35s}
+  @keyframes wxTwShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .wxTwTop .no{display:block;color:#ff8a80;font-weight:700;margin-top:3px}
   .wxTwCell.pick{background:rgba(247,198,49,.6);box-shadow:inset 0 0 0 3px #fff;animation:wxTwPulse .35s ease-in-out 3 alternate}
   @keyframes wxTwPulse{to{background:rgba(255,64,129,.75)}}
   .wxTwAnn{position:fixed;z-index:61;display:grid;place-items:center;pointer-events:none}
@@ -1435,7 +1443,18 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   .wxTwAnn .i{font-size:44px}.wxTwAnn b{display:block;font:700 22px Georgia,serif;margin:4px 0;color:#ffe9b0}.wxTwAnn small{font-size:13px;color:#e0cfa8}
   .wxTwAnn .tag{font-size:11px;padding:1px 7px;border-radius:8px;color:#111;background:var(--rc)}
   @keyframes wxTwAnn{0%{transform:scale(.3) rotateY(90deg);opacity:0}18%{transform:scale(1.08) rotateY(0);opacity:1}28%{transform:scale(1)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9) translateY(-20px)}}
-  .wxTwOmen{border-left:3px solid var(--rc)!important}`;document.head.appendChild(t)}
+  .wxTwOmen{border-left:3px solid var(--rc)!important}
+  .wxPkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(74px,13%,110px),1fr));gap:5px;width:94%;max-height:58%;overflow:auto;padding:4px}
+  .wxPk{position:relative;padding:6px 3px 5px;border-radius:7px;text-align:center;cursor:pointer;color:#f5ead2;background:linear-gradient(160deg,#5a3c22,#2a1a0d);border:2px solid var(--rc);
+    box-shadow:0 3px 8px rgba(0,0,0,.6);transition:transform .15s,box-shadow .15s,opacity .3s,filter .3s;animation:wxTwPop .3s cubic-bezier(.2,1.4,.4,1) backwards}
+  .wxPk.wait{cursor:default}
+  .wxPk .i{display:block;font-size:clamp(17px,3vw,26px);line-height:1.15}
+  .wxPk b{display:block;font:700 clamp(9px,1.3vw,11.5px)/1.15 Georgia,serif;color:#ffe9b0;margin-top:2px}
+  .wxPk.hv{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 2px #fff,0 0 18px var(--rc);z-index:1}
+  .wxPk.win{transform:scale(1.15);box-shadow:0 0 0 3px #f7c631,0 0 30px #f7c631;z-index:2}
+  .wxPk.lose{opacity:.2;filter:grayscale(1)}
+  .wxPkD{width:90%;min-height:3.6em;color:#e6d6b2;font-size:clamp(10px,1.4vw,12.5px);line-height:1.35;text-align:center;text-shadow:0 1px 3px #000}
+  .wxPkD b{color:#ffe9b0;font-family:Georgia,serif}.wxPkD .tag{font-size:10px;padding:1px 6px;border-radius:8px}`;document.head.appendChild(t)}
   function twBox(cls){twCss();const b=$('#board').getBoundingClientRect(),d=document.createElement('div');d.className=cls;Object.assign(d.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'});document.body.appendChild(d);
     const pos=()=>{const r=$('#board').getBoundingClientRect();Object.assign(d.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};addEventListener('scroll',pos,true);addEventListener('resize',pos);
     d.kill=()=>{removeEventListener('scroll',pos,true);removeEventListener('resize',pos);d.remove()};return d}
@@ -1451,9 +1470,13 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const card=k=>d.querySelector(`.wxTwCard[data-k="${k}"]`);let onVote=null,locked=false;
     const draw=()=>{d.querySelectorAll('.wxTwCard').forEach(el=>{const k=el.dataset.k;el.querySelector('.wxTwChips').innerHTML=['w','b'].filter(c=>votes[c]===k).map(c=>`<span class="${c}">${CK[c]}</span>`).join('');el.querySelectorAll('.wxTwVb button').forEach(b=>b.classList.toggle('on',votes[b.dataset.c]===k))})};
     const set=(c,k)=>{if(locked||!cards.includes(k))return;votes[c]=k;draw();snd&&snd('click');onVote&&onVote(c,k)};
-    d.addEventListener('click',e=>{const el=e.target.closest('.wxTwCard');if(!el)return;const b=e.target.closest('button');const c=b?b.dataset.c:(loc.length===1?loc[0]:null);if(c&&loc.includes(c))set(c,el.dataset.k)});
-    const bar=d.querySelector('.wxTwBar i');
-    const u=TWU={kind:'vote',votes,set,on(f){onVote=f},
+    d.addEventListener('pointerdown',e=>{const el=e.target.closest('.wxTwCard');if(!el)return;e.preventDefault();const b=e.target.closest('button');let c=b?b.dataset.c:null;
+      /* two players on one device: the left half of a card is White's vote, the right half Black's */
+      if(!c){if(loc.length===1)c=loc[0];else{const r=el.getBoundingClientRect();c=e.clientX<r.left+r.width/2?'w':'b'}}if(loc.includes(c))set(c,el.dataset.k)});
+    const bar=d.querySelector('.wxTwBar i');let onHv=null,lastHv=null;
+    d.addEventListener('pointerover',e=>{const el=e.target.closest('.wxTwCard');const k=el?el.dataset.k:null;if(k!==lastHv&&loc.length===1){lastHv=k;onHv&&onHv(k)}});
+    const peek=(c,k)=>{d.querySelectorAll('.wxTwCard').forEach(el=>{const on=el.dataset.k===k;el.classList.toggle('peek',on);if(on)el.dataset.pk=CK[c]})};
+    const u=TWU={kind:'vote',votes,set,peek,hv(f){onHv=f},on(f){onVote=f},
       timer(ms){bar.style.transition='none';bar.style.transform='scaleX(1)';void bar.offsetWidth;bar.style.transition=`transform ${ms}ms linear`;bar.style.transform='scaleX(0)'},
       msg(t){d.querySelector('.wxTwMsg').innerHTML=t},
       async result(win,cand){locked=true;bar.style.transition='none';
@@ -1471,9 +1494,9 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
     if(NETM)netSend({t:'vote',cards});const u=voteUI(cards);
     let done=null;const allIn=new Promise(r=>done=r);
-    u.on((c,k)=>{if(NETM)netSend({t:'vt',c,k});if(u.votes.w&&u.votes.b)done()});
+    u.on((c,k)=>{if(NETM)netSend({t:'vt',c,k});if(u.votes.w&&u.votes.b)done()});if(NETM)u.hv(k=>netSend({t:'vhv',c:human,k}));
     await sleep(800);if(!me.alive){u.close();return null}u.timer(3000);
-    if(opt.mode==='bot'){const bc=oppC(human);const best=cards.map(k=>({k,s:scoreRes(k,bc)})).sort((a,b)=>b.s-a.s)[0].k;setTimeout(()=>{if(TWU===u)u.set(bc,best)},700+Math.random()*1300)}
+    if(opt.mode==='bot'){const bc=oppC(human);const best=cards.map(k=>({k,s:scoreRes(k,bc)})).sort((a,b)=>b.s-a.s)[0].k;(async()=>{for(const k of[...shuffleA(cards).slice(0,2),best]){await sleep(350+Math.random()*250);if(TWU!==u)return;u.peek(bc,k)}await sleep(250);if(TWU===u){u.peek(bc,null);u.set(bc,best)}})()}
     await Promise.race([allIn.then(()=>sleep(450)),sleep(3000)]);if(!me.alive){u.close();return null}
     const r=voteWinner(cards,u.votes);if(NETM)netSend({t:'vres',k:r.k,cand:r.cand});
     await u.result(r.k,r.cand);u.close();
@@ -1483,18 +1506,23 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   const LORD_EV=['meteor','dep','drop','train','quake'];
   function lordArea(k,sq){const[f,r]=fr(sq);if(k==='meteor'){const f0=Math.min(6,f),r0=Math.min(6,r);return[sqN(f0,r0),sqN(f0+1,r0),sqN(f0,r0+1),sqN(f0+1,r0+1)]}
     if(k==='train')return[0,1,2,3,4,5,6,7].map(i=>sqN(f,i));if(k==='quake')return[0,1,2,3,4,5,6,7].map(i=>sqN(i,r));return[sq]}
+  /* why a square can't be chosen (null = fine) */
+  function lordBad(k,q){if(k==='dep'&&g.get(q))return'На фігуру автомат ставити не можна: обери вільну клітинку';
+    if(k==='drop'){if(g.get(q))return'Тут уже стоїть фігура: пішак падає лише на вільну клітинку';if(q[1]==='1'||q[1]==='8')return'На крайній ряд пішак падати не може'}return null}
   const LORD_TIP={meteor:'куди впаде метеорит (квадрат 2×2)',dep:'де стане автомат',drop:'куди спуститься твій пішак',train:'якою вертикаллю промчить поїзд',quake:'яка горизонталь трісне'};
   function lordUI(k,c,mine){
     if(TWU)TWU.close();const d=twBox('wxTw lord');const e=EVENTS[k];
     d.innerHTML=`<div class="wxTwGrid${mine?'':' wait'}"></div><div class="wxTwTop">👑 <b>Владика погоди: ${CN[c]}</b><br>${e.i} ${e.n} — ${mine?'тицни, ':'суперник обирає, '}${LORD_TIP[k]} · <span class="tl">5</span></div>`;
     const grid=d.querySelector('.wxTwGrid');const cells={};
     for(let f=0;f<8;f++)for(let r=0;r<8;r++){const q=sqN(f,r),p=board.sqToXY(q),el=document.createElement('div');el.className='wxTwCell';Object.assign(el.style,{left:p.x*12.5+'%',top:p.y*12.5+'%',width:'12.5%',height:'12.5%'});el.dataset.q=q;grid.appendChild(el);cells[q]=el}
-    let onPick=null,locked=false;
-    const hover=q=>{Object.values(cells).forEach(el=>el.classList.remove('hv'));if(q)lordArea(k,q).forEach(x=>cells[x]&&cells[x].classList.add('hv'))};
-    grid.addEventListener('pointermove',ev=>{const el=ev.target.closest('.wxTwCell');if(el&&!locked)hover(el.dataset.q)});
-    grid.addEventListener('pointerleave',()=>{if(!locked)hover(null)});
-    grid.addEventListener('click',ev=>{const el=ev.target.closest('.wxTwCell');if(el&&mine&&!locked)onPick&&onPick(el.dataset.q)});
-    const u=TWU={kind:'lord',hover,on(f){onPick=f},tick(n){const t=d.querySelector('.tl');if(t)t.textContent=n},
+    let onPick=null,onHv=null,locked=false,lastQ=null,noT=null;
+    const hover=q=>{Object.values(cells).forEach(el=>el.classList.remove('hv','no'));if(q){if(lordBad(k,q))cells[q].classList.add('no');else lordArea(k,q).forEach(x=>cells[x]&&cells[x].classList.add('hv'))}};
+    const no=(q,t)=>{const el=cells[q];el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),400);snd&&snd('bad');
+      let n=d.querySelector('.wxTwTop .no');if(!n){n=document.createElement('span');n.className='no';d.querySelector('.wxTwTop').appendChild(n)}n.textContent='✕ '+t;clearTimeout(noT);noT=setTimeout(()=>n.remove(),1800)};
+    grid.addEventListener('pointermove',ev=>{const el=ev.target.closest('.wxTwCell');if(el&&!locked&&el.dataset.q!==lastQ){lastQ=el.dataset.q;hover(lastQ);onHv&&onHv(lastQ)}});
+    grid.addEventListener('pointerleave',()=>{if(!locked){lastQ=null;hover(null);onHv&&onHv(null)}});
+    grid.addEventListener('pointerdown',ev=>{const el=ev.target.closest('.wxTwCell');if(!el||!mine||locked)return;ev.preventDefault();const q=el.dataset.q,why=lordBad(k,q);if(why){no(q,why);return}onPick&&onPick(q)});
+    const u=TWU={kind:'lord',hover,no,hv(f){onHv=f},on(f){onPick=f},tick(n){const t=d.querySelector('.tl');if(t)t.textContent=n},
       async pick(q){locked=true;hover(null);d.querySelector('.wxTwTop').innerHTML=q?`👑 ${CN[c]} обрали ${lordArea(k,q).length>1?(k==='train'?'вертикаль '+q[0]:k==='quake'?q[1]+'-у горизонталь':lordArea(k,q)[0]+'–'+lordArea(k,q)[3]):q}`:'⌛ Час вийшов: клітинку обрала погода';
         if(q){snd&&snd('good');lordArea(k,q).forEach(x=>cells[x]&&cells[x].classList.add('pick'))}await sleep(q?1000:900)},
       close(){if(TWU===u)TWU=null;d.kill()}};
@@ -1504,21 +1532,55 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
     const mine=opt.mode==='friend'||c===human,isBot=opt.mode==='bot'&&c!==human;
     if(NETM)netSend({t:'lord',k,c});const u=lordUI(k,c,mine);
-    let got=null;const picked=new Promise(r=>got=r);u.on(q=>got(q));if(NETM)TWU.remote=q=>got(q);
-    if(isBot){(async()=>{const all=[];for(let f=0;f<8;f++)for(let r=1;r<7;r++)all.push(sqN(f,r));const best=shuffleA(all).slice(0,k==='meteor'||k==='drop'||k==='dep'?48:all.length).map(q=>({q,s:scoreRes(k,c,q,c)+(k==='drop'?(c==='w'?+q[1]:9-q[1])*.15:0)})).sort((a,b)=>b.s-a.s)[0].q;
+    let got=null;const picked=new Promise(r=>got=r);u.on(q=>got(q));if(NETM){TWU.remote=q=>got(q);u.hv(q=>netSend({t:'lhv',q}))}
+    if(isBot){(async()=>{const all=[];for(let f=0;f<8;f++)for(let r=1;r<7;r++){const q=sqN(f,r);if(!lordBad(k,q))all.push(q)}if(!all.length){got(null);return}const best=shuffleA(all).slice(0,k==='meteor'||k==='drop'||k==='dep'?48:all.length).map(q=>({q,s:scoreRes(k,c,q,c)+(k==='drop'?(c==='w'?+q[1]:9-q[1])*.15:0)})).sort((a,b)=>b.s-a.s)[0].q;
       for(const q of[...shuffleA(all).slice(0,3),best]){await sleep(420);if(TWU!==u)return;u.hover(q)}await sleep(350);got(best)})()}
     let left=5;const tk=setInterval(()=>{left--;u.tick(Math.max(0,left))},1000);
     const q=await Promise.race([picked,sleep(isBot?6000:5000).then(()=>null)]);clearInterval(tk);if(!me.alive){u.close();return null}
     if(NETM)netSend({t:'lres',q});await u.pick(q);u.close();
     log.push({e:`👑 Владика погоди — ${CN[c]}: ${EVENTS[k].n}${q?' на '+q:' (час вийшов)'}.`});
     return{k,sq:q,c}}
+  /* Ordering the weather: one player chooses ANY event that can happen now; the other one watches the choice */
+  function pickList(){return POOL.filter(k=>!EVENTS[k].live&&okEv(k)).sort((a,b)=>'clrem'.indexOf(EVENTS[b].rar)-'clrem'.indexOf(EVENTS[a].rar)||EVENTS[a].n.localeCompare(EVENTS[b].n))}
+  function pickUI(list,c,mine){
+    if(TWU)TWU.close();const d=twBox('wxTw');twCss();
+    d.innerHTML=`<div class="wxTwHead">⭐ Замовлення погоди: ${CN[c]}<small>${mine?'Обери будь-яку наступну подію':'Суперник обирає подію — дивись, що він розглядає'} · <span class="tl">8</span></small></div>
+      <div class="wxPkGrid">${list.map(k=>{const e=EVENTS[k];return`<div class="wxPk${mine?'':' wait'}" data-k="${k}" style="--rc:${RAR[e.rar].col}"><span class="i">${e.i}</span><b>${e.n}</b></div>`}).join('')}</div>
+      <div class="wxPkD"></div>`;
+    const desc=d.querySelector('.wxPkD');let onPick=null,onHv=null,locked=false,last=null;
+    const hover=k=>{d.querySelectorAll('.wxPk').forEach(el=>el.classList.toggle('hv',el.dataset.k===k));const e=EVENTS[k];desc.innerHTML=e?`${e.i} <b>${e.n}</b> <span class="tag" style="background:${RAR[e.rar].col};color:#111">${RAR[e.rar].n}</span><br>${e.d}`:''};
+    d.addEventListener('pointerover',e=>{const el=e.target.closest('.wxPk');const k=el?el.dataset.k:null;if(k&&k!==last&&!locked&&mine){last=k;hover(k);onHv&&onHv(k)}});
+    d.addEventListener('pointerdown',e=>{const el=e.target.closest('.wxPk');if(!el||!mine||locked)return;e.preventDefault();hover(el.dataset.k);onPick&&onPick(el.dataset.k)});
+    const u=TWU={kind:'pick',hover,hv(f){onHv=f},on(f){onPick=f},tick(n){const t=d.querySelector('.tl');if(t)t.textContent=n},
+      async pick(k,auto){locked=true;d.querySelectorAll('.wxPk').forEach(el=>el.classList.add(el.dataset.k===k?'win':'lose'));hover(k);
+        d.querySelector('.wxTwHead').firstChild.textContent=auto?'⌛ Час вийшов: погода обрала сама':`⭐ ${CN[c]} замовили погоду`;snd&&snd('good');await sleep(1300)},
+      close(){if(TWU===u)TWU=null;d.kill()}};
+    return u}
+  async function runPick(){
+    const list=pickList();if(!list.length)return null;const c=Math.random()<.5?'w':'b';
+    {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
+    const mine=opt.mode==='friend'||c===human,isBot=opt.mode==='bot'&&c!==human;
+    if(NETM)netSend({t:'pick',c,list});const u=pickUI(list,c,mine);
+    let got=null;const picked=new Promise(r=>got=r);u.on(k=>got(k));if(NETM){u.remote=k=>got(k);u.hv(k=>netSend({t:'phv',k}))}
+    if(isBot){(async()=>{const best=list.map(k=>({k,s:scoreRes(k,c)})).sort((a,b)=>b.s-a.s)[0].k;for(const k of[...shuffleA(list).slice(0,4),best]){await sleep(500+Math.random()*300);if(TWU!==u)return;u.hover(k)}await sleep(500);got(best)})()}
+    let left=8;const tk=setInterval(()=>{left--;u.tick(Math.max(0,left))},1000);
+    let k=await Promise.race([picked,sleep(isBot?9000:8000).then(()=>null)]);clearInterval(tk);if(!me.alive){u.close();return null}
+    const auto=!k;if(!k)k=rnd(list);if(NETM)netSend({t:'pres',k,auto});await u.pick(k,auto);u.close();
+    log.push({e:`⭐ Замовлення погоди — ${CN[c]}: ${EVENTS[k].n}${auto?' (час вийшов)':''}.`});
+    return k}
   /* online: surprise messages are UI only and must not wait in the move queue */
   function twNet(d){
     if(d.t==='tw'&&!HOST){st.twist=TWISTS[d.k]?d.k:null;if(st.twist){twAnnounce(st.twist);render()}return true}
-    if(d.t==='vote'&&!HOST){st.twist=null;const u=voteUI(d.cards);u.on((c,k)=>netSend({t:'vt',c,k}));setTimeout(()=>{if(TWU===u)u.timer(3000)},800);return true}
+    if(d.t==='vote'&&!HOST){st.twist=null;const u=voteUI(d.cards);u.on((c,k)=>netSend({t:'vt',c,k}));u.hv(k=>netSend({t:'vhv',c:human,k}));setTimeout(()=>{if(TWU===u)u.timer(3000)},800);return true}
     if(d.t==='vt'){if(TWU&&TWU.kind==='vote'&&d.c!==human){TWU.votes[d.c]=d.k;TWU.set(d.c,d.k)}return true}
     if(d.t==='vres'&&!HOST){const u=TWU;if(u&&u.kind==='vote')u.result(d.k,d.cand).then(()=>u.close());return true}
-    if(d.t==='lord'&&!HOST){st.twist=null;const u=lordUI(d.k,d.c,d.c===human);u.on(q=>netSend({t:'lsq',q}));let left=5;u.iv=setInterval(()=>{left--;u.tick(Math.max(0,left));if(left<=0)clearInterval(u.iv)},1000);return true}
+    if(d.t==='lord'&&!HOST){st.twist=null;const u=lordUI(d.k,d.c,d.c===human);u.on(q=>netSend({t:'lsq',q}));if(d.c===human)u.hv(q=>netSend({t:'lhv',q}));let left=5;u.iv=setInterval(()=>{left--;u.tick(Math.max(0,left));if(left<=0)clearInterval(u.iv)},1000);return true}
+    if(d.t==='vhv'){if(TWU&&TWU.kind==='vote'&&d.c!==human)TWU.peek(d.c,d.k);return true}
+    if(d.t==='lhv'){if(TWU&&TWU.kind==='lord')TWU.hover(d.q);return true}
+    if(d.t==='phv'){if(TWU&&TWU.kind==='pick')TWU.hover(d.k);return true}
+    if(d.t==='pick'&&!HOST){st.twist=null;const mine=d.c===human;const u=pickUI(d.list.filter(k=>EVENTS[k]),d.c,mine);u.on(k=>netSend({t:'psel',k}));if(mine)u.hv(k=>netSend({t:'phv',k}));let left=8;u.iv=setInterval(()=>{left--;u.tick(Math.max(0,left));if(left<=0)clearInterval(u.iv)},1000);return true}
+    if(d.t==='psel'&&HOST){TWU&&TWU.kind==='pick'&&TWU.remote&&TWU.remote(d.k);return true}
+    if(d.t==='pres'&&!HOST){const u=TWU;if(u&&u.kind==='pick'){clearInterval(u.iv);u.pick(d.k,d.auto).then(()=>u.close())}return true}
     if(d.t==='lsq'&&HOST){TWU&&TWU.remote&&TWU.remote(d.q);return true}
     if(d.t==='lres'&&!HOST){const u=TWU;if(u&&u.kind==='lord'){clearInterval(u.iv);u.pick(d.q).then(()=>u.close())}return true}
     return false}
@@ -1754,7 +1816,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   me._tw=k=>{st.twist=k;nextAt=ply+1;render();return'ok'};
   /* gallery: the whole surprise at once — the card, then the vote or the lord, then the event */
   me._twDemo=k=>{if(busy||over)return'busy';busy=true;(async()=>{await twAnnounce(k);if(!me.alive)return;let ev=null,extra={};
-      if(k==='vote')ev=await runVote(voteCards(rnd(forecast.filter(okEv).length?forecast.filter(okEv):forecast)));else{const r=await runLord();if(r){ev=r.k;if(r.sq)extra={at:r.sq,lord:r.c}}}
+      if(k==='vote')ev=await runVote(voteCards(rnd(forecast.filter(okEv).length?forecast.filter(okEv):forecast)));else if(k==='pick')ev=await runPick();else{const r=await runLord();if(r){ev=r.k;if(r.sq)extra={at:r.sq,lord:r.c}}}
       if(!me.alive)return;if(ev)await runEvent(ev,extra)})().finally(()=>{busy=false;render()});return'ok'};
   me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{test:true,crowP:p||{type:'p',color:'w'},ufoP:p||{type:'n',color:'w'},depSq:k==='depSpin'?rnd(nonKings(mapOf(g))):null}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
   function stop(keepNet){me.alive=false;try{TWU&&TWU.close()}catch(e){}document.querySelectorAll('.wxTw,.wxTwAnn').forEach(e=>e.remove());try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
