@@ -31,7 +31,12 @@ function fenOf(m,turn,oldFen){
 }
 /* returns a legal FEN for the new placement, or null (two kings, no pawns on rank 1/8,
    and the side that just moved must not be left in check) */
+/* Stockfish refuses a position where a side has more than 8 pawns, or more pieces than 8 pawns could ever promote into
+   ("Unsupported position"); the full multi-core engine then goes silent, so the weather must never build one */
+function engineOk(m){for(const c of['w','b']){const n={p:0,n:0,b:0,r:0,q:0};for(const p of Object.values(m))if(p.color===c&&n[p.type]!==undefined)n[p.type]++;
+  if(n.p>8||n.p+Math.max(0,n.q-1)+Math.max(0,n.r-2)+Math.max(0,n.b-2)+Math.max(0,n.n-2)>8)return false}return true}
 function valid(m,turn,oldFen){
+  if(!engineOk(m))return null;
   let kw=0,kb=0;
   for(const[sq,p]of Object.entries(m)){if(p.type==='k'){if(p.color==='w')kw++;else kb++}if(p.type==='p'&&(sq[1]==='1'||sq[1]==='8'))return null}
   if(kw!==1||kb!==1)return null;
@@ -1072,11 +1077,11 @@ function StormRun(opt){
     afterMove(mv,noAnim)};
   /* online: messages are processed strictly one after another */
   if(NETM){
-    NET.handler=d=>{lastIn=Date.now();if(d.t==='hb'){onHb(d);return}if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(twNet(d))return;if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
+    NET.handler=d=>{lastIn=Date.now();if(d.t==='hb'){onHb(d);return}if(d.t==='chat'){showLetter(String(d.m||'').slice(0,140),false);return}if(twNet(d))return;if(d.t==='rate'){if(d.R&&typeof d.i==='number'){RCACHE[d.i]=d.R;if(RWAIT[d.i])RWAIT[d.i](d.R)}return}if(HOST&&d.t==='lvc'){st.live&&st.live._poke.forEach(f=>f());return}if(!HOST&&['live','lvx','lvs','lve'].includes(d.t)){liveRemote(d);return}q=q.then(()=>onNet(d)).catch(e=>console.warn('net',e))};
     NET.onClose=()=>{if(!me.alive)return;if(!over){over=true;busy=false;render({h:'🔌 Друг відключився. Партію зупинено.',k:'bad'})}else foot()};
     /* heartbeat every 2.5 s: each side says how many moves it has. If the friend is one move behind and that move
        was mine, it got lost on the way (phone asleep, connection switched): send it again. */
-    const hb=()=>{if(!me.alive){clearInterval(hbT);document.removeEventListener('visibilitychange',hbVis);return}if(document.hidden)return;/* (debug: sessionStorage.wxOld acts like an old version without heartbeat) */if(sessionStorage.wxOld)return;netSend({t:'hb',ply,busy:!!busy,v:MYV()});oldPeer()};
+    const hb=()=>{if(!me.alive){clearInterval(hbT);document.removeEventListener('visibilitychange',hbVis);return}if(document.hidden)return;/* (debug: sessionStorage.wxOld acts like an old version without heartbeat) */if(sessionStorage.wxOld)return;netSend({t:'hb',ply,busy:!!busy,v:MYV(),es:engScore()});oldPeer()};
     const hbVis=()=>{if(!document.hidden)hb()};
     hbT=setInterval(hb,2500);document.addEventListener('visibilitychange',hbVis);
   }
@@ -1092,7 +1097,9 @@ function StormRun(opt){
     /* guest waiting for the host's move for a long time: ask the host for the position */
     if(!HOST&&peersTurn&&now-lastIn>6000){lastIn=now;netSend({t:'sync?'})}
   }
+  let peerEs=null;
   function onHb(d){
+    if(typeof d.es==='number')peerEs=d.es;
     if(typeof d.v==='string'&&d.v){if(!peerV&&d.v!==(MYV())){const mine=MYV();toast(`⚠️ У вас різні версії тренера (у тебе ${mine}, у друга ${d.v}). ${verLess(d.v,mine)?'Хай друг':'Ти'} закриє сайт і відкриє знову, щоб ходи не губилися.`,9000)}peerV=d.v}
     if(!me.alive||over||busy||typeof d.ply!=='number')return;
     if(lastOut&&d.ply===lastOut.p&&ply===lastOut.p+1){netSend(lastOut);return}
@@ -1225,7 +1232,7 @@ function StormRun(opt){
   }
   async function afterMove(mv,noAnim){
     if(VW!=null)exitView();busy=true;
-    {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const h={fenB,fenA,mv};H.push(h);if(showQ&&!mv.special&&!portalExit(mv))h.rp=liveRate(h)}
+    {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const h={fenB,fenA,mv,wx:{p:ply,train:st.train?{f:st.train.f,at:st.train.at}:null,frozen:Object.keys(st.frozen)}};H.push(h);if(showQ&&!mv.special&&!portalExit(mv))h.rp=liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
     if(st.frozen[mv.to])delete st.frozen[mv.to];
     ply++;
@@ -1640,7 +1647,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     }catch(e){console.warn('fx',e);if(st.hide){st.hide=null;board.skipAnim=true;board.render()}}
   }
   /* test hook: set a position and weather state, read moves */
-  me._setup=(fen,patch)=>{g=new Chess(fen);board.g=g;board.set(g);Object.assign(st,patch||{});board.render();return{targets:sq=>board.targets(sq).map(m=>m.to),over:()=>over,fen:()=>g.fen(),st}};
+  me._setup=(fen,patch)=>{g=new Chess(fen);board.g=g;board.set(g);Object.assign(st,patch||{});board.render();return{targets:sq=>board.targets(sq).map(m=>m.to),over:()=>over,fen:()=>g.fen(),ply:()=>ply,H:()=>H,st}};
   me._mv=(from,to,pr)=>{if(busy||over)return'busy';const mv=playMove({from,to,promotion:pr||'q'});if(!mv)return'illegal';afterMove(mv);return'ok'};
   /* ---- engine helpers shared by the live badges and the review ---- */
   const EVC={};
@@ -1663,10 +1670,29 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const ms=H.filter(x=>x.mv),i=ms.indexOf(h),prev=i>0&&i<10?await rateMove(ms[i-1]):null;
     const book=i>=0&&i<10&&!h.mv.special&&(i===0||(prev&&prev.c==='book'))&&drop<70&&Math.abs(cb)<120&&(!h.mv.captured||h.mv.captured==='p');
     let c;try{c=book?'book':classifyMove(h.fenB,h.mv,cb,mUci(h.mv)===b.best?cb:caN,b.best,b.second)}catch(e){c=null}
-    return h.R={cb,s:ca,e:h.mv.color==='w'?ca:-ca,b:b.best,sc:b.second,c};
+    const w=wxVerdict(h,c);
+    return h.R={cb,s:ca,e:h.mv.color==='w'?ca:-ca,b:b.best,sc:b.second,c:w?w.c:c,why:w?w.why:null};
   }
+  /* Stockfish does not know the weather. A move that answers it (runs from the rails, guards a frozen piece) gets
+     its own badge, ϟ "Погодний хід"; walking into the train is a mistake whatever the engine thinks */
+  function wxVerdict(h,c){const W=h.wx,mv=h.mv;if(!W||!mv||mv.special)return null;const V={p:1,n:3,b:3,r:5,q:9,k:0};
+    if(W.train&&mv.piece!=='k'){const F='abcdefgh'[W.train.f],left=W.train.at-W.p,fromOn=mv.from[0]===F,toOn=mv.to[0]===F;
+      if(fromOn&&!toOn&&left<=4&&c!=='blunder')return{c:'storm',why:`${PNAME[mv.piece]} вчасно втік${mv.piece==='r'?'ла':''} з рейок: поїзд уже близько`};
+      if(!fromOn&&toOn&&left<=2)return{c:V[mv.promotion||mv.piece]>=3?'blunder':'mistake',why:null}}
+    if(W.frozen.length&&c!=='blunder'&&c!=='mistake'){const B=new Chess(h.fenB),A=new Chess(h.fenA),me2=mv.color,op=me2==='w'?'b':'w';
+      for(const s of W.frozen){if(s===mv.from)continue;const p=B.get(s);if(!p||p.color!==me2||p.type==='k')continue;
+        if(attackersOf(B,s,op).length&&!attackersOf(B,s,me2).length&&A.get(s)&&attackersOf(A,s,me2).length)return{c:'storm',why:`захистив${''} замороженого ${PACC[p.type]} на ${s}: він не може втекти`}}}
+    return null}
+  /* online: the side with the stronger engine rates every move and sends the verdicts, so both see the same badges */
+  const RCACHE={},RWAIT={};
+  function engScore(){const e=coachE;return e.native?4:e.multi?3:e.full?2:1}
   async function liveRate(h){
-    const R=await rateMove(h);if(!R||!R.c||!me.alive||RV)return;
+    const i=H.filter(x=>x.mv).indexOf(h);let R=null;
+    if(NETM&&peerEs!=null&&peerEs>engScore()){R=RCACHE[i]||await Promise.race([new Promise(r=>{RWAIT[i]=r}),sleep(8000).then(()=>null)]);delete RWAIT[i];if(R&&h.R===undefined)h.R=R}
+    if(!R)R=await rateMove(h);
+    if(NETM&&R&&!(peerEs!=null&&peerEs>engScore()))netSend({t:'rate',i,R});
+    if(!R||!R.c||!me.alive||RV)return;
+    if(R.c==='storm'&&R.why&&!h.wxLogged){h.wxLogged=1;log.push({e:`ϟ Погодний хід: ${R.why}.`});render()}
     /* the badge belongs to the latest move while its piece still stands where it went (weather events do not wipe it) */
     if(!badgeOk(h))return;liveBadge={h,cls:R.c};if(VW==null&&board.g===g){board.badge={sq:h.mv.to,cls:R.c};board.skipAnim=true;board.render()}
   }

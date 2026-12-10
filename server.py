@@ -92,6 +92,14 @@ class UciEngine:
             self.setopt("Skill Level", int(skill))
             self.sync()
             self.send("position fen " + fen)
+            # Stockfish refuses some positions (e.g. 9 pawns): it says so before readyok; don't wait for a bestmove then
+            self.send("isready")
+            bad = False
+            for line in self.lines_until("readyok"):
+                if "CRITICAL ERROR" in line:
+                    bad = True
+            if bad:
+                raise ValueError("unsupported position")
             go = f"go depth {int(depth)} movetime {int(movetime)}"
             if searchmoves:
                 go += " searchmoves " + searchmoves
