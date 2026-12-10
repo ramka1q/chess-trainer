@@ -1069,7 +1069,8 @@ function StormRun(opt){
     await sleep(700);if(!alive())return;
     /* 1. what is wrong right now (red) */
     const W=b.wx||{};let pre=null;
-    if(W.train&&!m.special&&m.from[0]==='abcdefgh'[W.train.f]){const F=m.from[0];pre=[[{from:F+'8',to:F+'1',c:'r'}],`🚂 Поїзд от-от проїде по лінії <b>${F}</b>, а ${NAME[m.piece]} стоїть на рейках.`]}
+    if(b.railLost&&b.railLost.length&&!(W.train&&m.from[0]===b.RF)){const L=b.railLost[0];pre=[[{from:b.RF+'8',to:b.RF+'1',c:'r'}],`🚂 Поїзд проїде по лінії <b>${b.RF}</b> ${b.TL<=1?'одразу після твого ходу':'після ходу суперника'}: ${NAME[L.t]} на ${L.sq} ${L.run?'загине, якщо не тікати. Але є дещо краще…':'однаково не встигне втекти.'}`,{[L.sq]:'pick'}]}
+    else if(W.train&&!m.special&&m.from[0]==='abcdefgh'[W.train.f]){const F=m.from[0];pre=[[{from:F+'8',to:F+'1',c:'r'}],`🚂 Поїзд от-от проїде по лінії <b>${F}</b>, а ${NAME[m.piece]} стоїть на рейках.`]}
     else if(W.pop)pre=[[],`🫧 ${cap(ACC[W.pop.p])} на ${W.pop.sq} у бульбашці: забрати ${W.pop.p==='r'?'її':'його'} зараз не вийде.`,{[W.pop.sq]:'pick'}];
     else if(m.piece!=='k'&&isHangingAt(t0,m.from)){const a=attackersOf(t0,m.from,op)[0];if(a)pre=[[{from:a.sq,to:m.from,c:'r'}],`Зараз суперник може забрати ${ACC[m.piece]} на <b>${m.from}</b> (червона стрілка).`]}
     if(!pre){const B0=t0.board();for(let r=0;r<8&&!pre;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
@@ -1685,30 +1686,44 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     /* captures always: in a dead-drawn position Stockfish rates everything 0 and may leave a free piece out of its top 5 */
     for(const m of legal){if(m.captured||(st.portals&&portalExit(m))||(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)])||(F&&m.from[0]===F&&m.piece!=='k'))add(m,null)}
     if(st.sun||st.lane||st.rev)for(const q of Object.keys(mapOf(g))){const pc=g.get(q);if(pc&&pc.color===turn&&!st.frozen[q])for(const sp of specialTargets(q))add({...sp,san:spHow(sp)},null)}
+    /* the train, counted for real: Stockfish does not know the rails, so the position it judges is the one AFTER the train.
+       TL = plies left: 1 = it passes right after this move (everyone on the rails is gone), 2 = after the opponent's reply
+       (our pieces still on the rails are gone; theirs get one move to run), 3+ = we can still run next move: no change. */
+    const TL=st.train?st.train.at-ply:99,RF=st.train?'abcdefgh'[st.train.f]:null;
+    const railCut=fa=>{if(TL>2)return{fen:fa,lost:[]};const t=new Chess(fa),mp=mapOf(t),lost=[];
+      for(let r=1;r<=8;r++){const q=RF+r,pc=mp[q];if(!pc||pc.type==='k')continue;if(TL<=1||pc.color===turn){if(pc.color===turn)lost.push({sq:q,t:pc.type,run:!st.frozen[q]&&t0.moves({square:q,verbose:true}).some(x=>x.to[0]!==RF)});delete mp[q]}}
+      if(!Object.keys(mp).length)return{fen:fa,lost:[]};const v=valid(mp,t.turn(),fa);return v?{fen:v,lost}:{fen:fa,lost:[]}};
     let best=null,extra=0;const scored=[];
     for(const c of cands){const m=c.m;let fenA=null,pop=null;
       if(m.special)fenA=specialFen(m.from,m.to);
       else if(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)]){fenA=valid(mapOf(t0),op,fen);pop={sq:capSq(m.from,m.to),p:m.captured}}
       else{const t=new Chess(fen);t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});fenA=t.fen();const ex=st.portals&&portalExit(m);if(ex){const pf=portalFen(fenA,m.to,ex);if(pf)fenA=pf}}
       if(!fenA)continue;
-      let cp=c.cp;if(cp==null||pop||(st.portals&&!m.special&&portalExit(m))){if(++extra>24)continue;const a=await evalFen(fenA);if(!me.alive||g.fen()!==fen)return null;if(!a)continue;cp=-a.cp;c.pv=null;c.after=true}
+      const cut=railCut(fenA),fenE=cut.fen;
+      let cp=c.cp;if(cp==null||pop||fenE!==fenA||(st.portals&&!m.special&&portalExit(m))){if(++extra>30)continue;const a=await evalFen(fenE);if(!me.alive||g.fen()!==fen)return null;if(!a)continue;cp=-a.cp;c.pv=null;c.after=true}
       const loss=wc(cb)-wc(cp),cl=loss<.02?'best':loss<.1?'good':loss<.2?'inaccuracy':loss<.3?'mistake':'blunder';
       const wx=curWx(m);if(pop)wx.pop=pop;
       const v=wxVerdict({fenB:fen,fenA,mv:m,wx},cl,loss,null,null);
       /* specials and portals are already scored by the real position: they get no bonus, only things Stockfish cannot see do */
-      const sc=cp+(v&&v.c==='storm'?(m.special||wx.portal?1:40):v&&v.why?({gamble:-150,inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0):0);
+      /* a train verdict is already inside cp when the train was cut out of the position: no second penalty or bonus for it */
+      const trainV=v&&v.why&&/поїзд|рейк/.test(v.why)&&TL<=2;
+      const sc=cp+(trainV?0:v&&v.c==='storm'?(m.special||wx.portal?1:40):v&&v.why?({gamble:-150,inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0):0);
       /* equal scores: the move that leaves you more material (6 cp per point in a level position, where engine noise is bigger than the gain; 2 otherwise) */
-      const sc2=sc+(Math.abs(cp)<80?6:2)*matFor(fenA,turn);
-      scored.push({sc:sc2,m});if(!best||sc2>best.sc)best={sc:sc2,m,v,wx,cp,pv:c.pv,after:c.after}}
+      const sc2=sc+(Math.abs(cp)<80?6:2)*matFor(fenE,turn);
+      scored.push({sc:sc2,m});if(!best||sc2>best.sc)best={sc:sc2,m,v,wx,cp,pv:c.pv,after:c.after,lost:cut.lost}}
     if(!best)return null;const W=best.m.special||best.wx.portal||(best.v&&best.v.c==='storm');
     const next=scored.filter(x=>x.m!==best.m).sort((a,b)=>b.sc-a.sc)[0];
-    return{from:best.m.from,to:best.m.to,storm:!!W,fen,m:best.m,cp:best.cp,pv:best.pv,after:best.after,wx:best.wx,gap:next?best.sc-next.sc:null,next:next&&next.m,why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
+    return{from:best.m.from,to:best.m.to,storm:!!(W||best.lost.length&&best.m.captured),railLost:best.lost,TL,RF,fen,m:best.m,cp:best.cp,pv:best.pv,after:best.after,wx:best.wx,gap:next?best.sc-next.sc:null,next:next&&next.m,why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
   /* "why is this the best move": the weather first, then what the move does on the board,
      then how much better it is than the next move and what Stockfish expects next */
   function hintWhy(b){
     const m=b.m,fen=b.fen,c=m.color,op=c==='w'?'b':'w',out=[],nm=NAME[m.piece],t0=new Chess(fen),fem=m.piece==='r',cap=w=>w[0].toUpperCase()+w.slice(1);
     if(b.storm&&b.why)out.push(`ϟ <b>Погода:</b> ${b.why}.`);
     if(m.special)out.push(`Цей хід дає тільки погода (${{'☀':'сонце: фігура ходить як король','🌈':'райдуга: по ній фігура їде як тура','🔄':'перевертання: можна бити свої фігури'}[m.san]||'особливий хід'}). Звичайний Stockfish його не бачить.`);
+    if(b.railLost&&b.railLost.length){const L=b.railLost.sort((x,y)=>VAL[y.t]-VAL[x.t])[0];
+      const when=b.TL<=1?'одразу після цього ходу':'після ходу суперника',it=L.t==='r'?'її':'його';
+      out.push(L.run?`🚂 ${cap(ACC[L.t])} на ${L.sq} поїзд зіб'є (${when}), але це не страшно: ${m.captured?`забрати ${ACC[m.captured]} вигідніше, ніж рятувати ${it}`:`цей хід важливіший, ніж рятувати ${it}`}.`
+        :`🚂 ${cap(NAME[L.t])} на ${L.sq} однаково пропаде: втекти ${L.t==='r'?'вона':'він'} не може, а поїзд проїде ${when}${m.captured?`. Тому краще забрати ${ACC[m.captured]}`:''}.`)}
     if(b.wx&&b.wx.portal)out.push(`Фігура стрибне в портал і вийде на <b>${b.wx.portal}</b>.`);
     if(b.wx&&b.wx.pop)out.push(`${cap(ACC[b.wx.pop.p])} на ${b.wx.pop.sq} у бульбашці: забрати не вийде, ${nm} відскочить назад, але бульбашка лопне.`);
     let t=null;if(!m.special&&!(b.wx&&b.wx.pop)){t=new Chess(fen);if(!t.move({from:m.from,to:m.to,promotion:m.promotion||'q'}))t=null}
@@ -1848,8 +1863,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       if(mv.piece!=='k'&&fromOn&&!toOn&&left<=4&&c!=='blunder')return{c:'storm',why:`${PNAME[mv.piece]} вчасно втік${mv.piece==='r'?'ла':''} з рейок: поїзд уже близько`,fair:1};
       if(mv.piece!=='k'&&!fromOn&&toOn&&left<=2)return{c:val(mv.promotion||mv.piece)>=3?'blunder':'mistake',why:`${PNAME[mv.piece]} ${mv.piece==='r'?'стала':'став'} під поїзд`};
       /* left a piece on the rails although the train comes before your next move */
-      if(left<=2&&!(mv.captured&&val(mv.captured)>=3)){const A=new Chess(h.fenA);let worst=null;
-        for(let r=1;r<=8;r++){const q=F+r,pc=A.get(q);if(pc&&pc.color===me2&&pc.type!=='k'&&val(pc.type)>=3&&(!worst||val(pc.type)>val(worst.t)))worst={q,t:pc.type}}
+      if(left<=2){const A=new Chess(h.fenA),B0=new Chess(h.fenB);let worst=null;
+        /* only a piece that COULD have run counts: a frozen or boxed-in one was lost anyway */
+        const couldRun=q=>!(W.frozen&&W.frozen[q])&&B0.moves({square:q,verbose:true}).some(x=>x.to[0]!==F);
+        for(let r=1;r<=8;r++){const q=F+r,pc=A.get(q);if(pc&&pc.color===me2&&pc.type!=='k'&&val(pc.type)>=3&&couldRun(q)&&(!worst||val(pc.type)>val(worst.t)))worst={q,t:pc.type}}
+        if(worst&&mv.captured&&val(mv.captured)>val(worst.t)&&c!=='blunder'&&c!=='mistake')return{c:'storm',why:`віддав поїзду ${ACC[worst.t]}, зате забрав ${ACC[mv.captured]}`,fair:1};
+        if(worst&&mv.captured&&val(mv.captured)>=val(worst.t))worst=null;
         if(worst)return{c:val(worst.t)>=5?'blunder':'mistake',why:`${PNAME[worst.t]} на ${worst.q} ${worst.t==='r'?'лишилась':'лишився'} на рейках, а поїзд от-от проїде`}}}
     /* frozen pieces cannot run */
     const fz=Object.keys(W.frozen||{});

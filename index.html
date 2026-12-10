@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.16.0" defer></script>
-<script src="storm.js?v=2.20.2" defer></script>
+<script src="storm.js?v=2.21.0" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.20.2';
+const APP_VERSION='2.21.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3512,6 +3512,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.21.0':['🚂 Підказка і значки рахують поїзд по-справжньому: оцінюють позицію вже після того, як поїзд зіб\'є фігури. Тепер підказка може порадити віддати поїздові коня, щоб забрати ферзя, або взяти щось, якщо замерзлу фігуру однаково не врятувати','🚂 Хід, що віддає фігуру поїздові, але забирає дорожчу, отримує значок ϟ; хід, коли фігуру й так не можна було врятувати, більше не вважається помилкою'],
   '2.20.2':['↩ Кнопка «Повернутись до гри» під час пояснення підказки тепер прямо на дошці'],
   '2.20.1':['💡 «?» підказки тепер на дошці, як в уроці «Бери безкоштовне»: натиснеш, і на дошці показується, чому хід найкращий — спершу загроза червоною стрілкою, потім хід і як піде далі'],
   '2.20.0':['💡 У підказки є кнопка «?»: пояснює, чому хід найкращий (погода, взяття, вилка, порятунок фігури, наскільки гірші інші ходи, як піде далі)','📱 «Замовлення погоди» на телефоні: усі події влазять без прокрутки; перший дотик показує подію, другий замовляє','📱 Більші кнопки голосування і «?» для пальця'],
