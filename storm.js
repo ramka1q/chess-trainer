@@ -131,6 +131,15 @@ const EVENTS={
   reverse:{i:'🔄',n:'Перевертання',rar:'r',omen:'🔀 Фігури підозріло переглядаються…',
     d:'Наступним ходом кожен може побити СВОЮ фігуру (крім короля), так, як ця фігура зазвичай бʼє. Так можна пожертвувати своїм, щоб відкрити лінію.',
     apply(m0,X){return{fen:X.fen,ch:[],rev:true,note:'Усе перевернулося: наступним ходом кожен може бити свої фігури.'}}},
+  coron:{i:'👑',n:'Коронація',rar:'m',omen:'🔔 Десь далеко бʼють дзвони…',
+    d:'Найдальший пішак кожного, якщо він дійшов хоча б до 5-ї горизонталі (рахуючи від свого боку), одразу коронується й стає ферзем. Буває лише тоді, коли такий пішак справді є.',
+    apply(m0,X){
+      const m={...m0},ch=[],done=[];
+      for(const c of['w','b']){const adv=q=>c==='w'?+q[1]:9-q[1];
+        const ps=Object.keys(m).filter(q=>m[q].type==='p'&&m[q].color===c&&adv(q)>=5&&!(X.ghost&&X.ghost.sq===q)).sort((a,b)=>adv(b)-adv(a)||Math.random()-.5);
+        for(const q of ps){const t={...m,[q]:{type:'q',color:c}};if(!valid(t,X.turn,X.fen))continue;m[q]={type:'q',color:c};ch.push({t:'kill',sq:q,p:{type:'p',color:c},how:'crown'},{t:'add',sq:q,p:{type:'q',color:c},how:'crown'});done.push(`${c==='w'?'білий':'чорний'} пішак на ${q}`);break}}
+      if(!done.length)return null;const fen=valid(m,X.turn,X.fen);if(!fen)return null;
+      return{fen,ch,note:`Коронація! ${done.join(' і ')} ${done.length>1?'стали ферзями':'став ферзем'}.`}}},
   kswap:{i:'👑',n:'Королі міняються',rar:'l',omen:'👑 Корони на королях тихо дзвенять…',
     d:'Білий і чорний королі злітають і міняються місцями. Ударна хвиля від приземлення відкидає фігури, що били б короля на новому місці; кому нема куди відлетіти, той злітає з дошки. Рокіровок після цього вже не буде.',
     apply(m0,X){
@@ -1275,10 +1284,10 @@ function StormRun(opt){
       if(st.ghost&&st.ghost.sq===cs)st.ghost=null;else st.grave.push({type:mv.captured,color:mv.capColor||other(mv.color)})}
     if(st.ghost&&st.ghost.sq===mv.from){st.ghost.sq=mv.to;if(mv.promotion)st.ghost.type=mv.promotion}}
   function followCh(ch){
-    for(const c of ch)if(c.t==='kill'){if(st.ghost&&st.ghost.sq===c.sq)st.ghost=null;else if(c.p&&c.p.type!=='k'&&c.how!=='crow'&&c.how!=='zap'&&c.how!=='ghost')st.grave.push({type:c.p.type,color:c.p.color})}
+    for(const c of ch)if(c.t==='kill'){if(st.ghost&&st.ghost.sq===c.sq)st.ghost=null;else if(c.p&&c.p.type!=='k'&&c.how!=='crow'&&c.how!=='zap'&&c.how!=='ghost'&&c.how!=='crown')st.grave.push({type:c.p.type,color:c.p.color})}
     if(st.ghost){const m=ch.find(c=>c.t==='move'&&c.from===st.ghost.sq);if(m)st.ghost.sq=m.to}
 if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x=>x.t==='kill'&&x.sq===s)){st.sun[c]=null;continue}const m=ch.find(x=>x.t==='move'&&x.from===s);if(m)st.sun[c]=m.to}
-    if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
+    if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k&&c.how!=='crown'))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
   function moveBubble(mv){if(!st.bub)return;if(st.bub[mv.from]){delete st.bub[mv.from];st.bub[mv.to]=1}
     if((mv.flags||'').match(/[kq]/)&&mv.piece==='k'){const r=mv.from[1],a=mv.flags.includes('k')?['h'+r,'f'+r]:['a'+r,'d'+r];if(st.bub[a[0]]){delete st.bub[a[0]];st.bub[a[1]]=1}}}
   /* the square a move would capture on (en passant included), or null */
@@ -1329,7 +1338,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(st.ghost&&ply>=st.ghost.until){if(!g.get(st.ghost.sq))st.ghost=null;else{const r=EVENTS.ghostGone.apply(mapOf(g),{turn:g.turn(),fen:g.fen(),ghost:st.ghost});if(r){await runEvent('ghostGone',{res:r});if(over||!me.alive)return}}}
     if(st.train&&ply>=st.train.at){const t=st.train;await runEvent('trainGo',{train:t});if(over||!me.alive)return}
     /* rarity already decided what got into the forecast: from the forecast every event is equally likely */
-    const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep)&&!(k==='crow'&&st.crow)&&!(k==='ghost'&&(st.ghost||!st.grave.length))&&!(k==='kswap'&&!EVENTS.kswap.apply(mapOf(g),{turn:g.turn(),fen:g.fen()})));return rnd(a.length?a:forecast)};
+    const pickEv=()=>{const a=forecast.filter(k=>!(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep)&&!(k==='crow'&&st.crow)&&!(k==='ghost'&&(st.ghost||!st.grave.length))&&!(k==='kswap'&&!EVENTS.kswap.apply(mapOf(g),{turn:g.turn(),fen:g.fen()}))&&!(k==='coron'&&!EVENTS.coron.apply(mapOf(g),{turn:g.turn(),fen:g.fen(),ghost:st.ghost})));return rnd(a.length?a:forecast)};
     if(ply===nextAt-1&&!upcoming){upcoming=pickEv();snd&&snd('click');render()}
     if(opt.gallery)return;
     if(st.live){if(ply>=nextAt)nextAt=ply+2;return}
