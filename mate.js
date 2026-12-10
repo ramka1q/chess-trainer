@@ -5,6 +5,8 @@
    returns and the red melts away, so the last frame equals the real board. About 6 seconds, drawn on one canvas exactly over the 2D board.
    Only the pieces that really make the mate fight: the checking ones and those that guard the king's escape squares.
    Stalemate (pat:true): the king beats everybody back and survives.
+   Bubble mate (a checker sits in a soap bubble): first the king runs at it and strikes twice, the bubble wobbles,
+   then pops, the king is bounced back home and the piece is still there, pleased with itself. Then the usual fight.
    window.STORM_MATE.play({fen, kingSq, color, checkers, pat, board, H, alive}) -> Promise */
 (function(){
 'use strict';
@@ -88,6 +90,8 @@ async function play(O){
   const order=[];{const n=byA.length,st=n>3?(n%2?2:3):1;let j=0;const idx=[];for(let i=0;i<n;i++){while(idx.includes(j%n))j++;idx.push(j%n);j+=st}for(let i=0;i<PLAN.length;i++)order.push(byA[idx[i%n]])}
   const hits=PLAN.map((kind,i)=>({kind,f:order[i],t:T_FIGHT+i*STEP,at:T_FIGHT+i*STEP+LUNGE*.45}));
   const brk=hits.find(h=>h.kind==='break'),tBreak=brk?brk.at:99;
+  /* bubble mate: the bubbled checker */
+  const bubSq=PAT?null:(O.bub||[]).find(q=>(O.checkers||[]).includes(q)),bubF=bubSq?byA.find(f=>f.sq===bubSq):null,PRE=bubF?2.8:0;let PRE_ON=false;
 
   const cv=document.createElement('canvas');cv.id='mateCv';cv.style.cssText='position:fixed;z-index:950;pointer-events:none;border-radius:4px';document.body.appendChild(cv);
   if(!document.getElementById('mateCss')){const s=document.createElement('style');s.id='mateCss';s.textContent='#board.mateOn img.pc{visibility:hidden!important}';document.head.appendChild(s)}
@@ -152,7 +156,7 @@ async function play(O){
     /* ---- attackers ---- */
     const kill=easeI(seg(t,T_ALL,T_KILL)),dead=t>=T_KILL;
     const draw=[];
-    for(const f of byA){
+    for(const f of byA){if(PRE_ON&&f===bubF)continue;
       const k=ease(seg(t,T_RUN+f.delay,T_FIGHT-.1))*(1-back);
       let d=R_RING,swingA=0,rot=0,hop=0;
       if(k<1&&k>0&&!dead){hop=Math.abs(Math.sin(k*Math.PI*4))*.14;if(Math.random()<dt*10)dust(lerp(f.x,cx+Math.cos(f.a)*d,k),lerp(f.y,cy+Math.sin(f.a)*d,k)+.4,1)}
@@ -176,7 +180,7 @@ async function play(O){
         if(out>0&&!(PAT&&dead&&t>T_KILL+.15))sword(bx+Math.cos(aim)*.3,by-hop+Math.sin(aim)*.26+.06,sa,f.len,false,out)}})}
 
     /* ---- the king ---- */
-    {const m=easeO(seg(t,T_RUN,T_RUN+.5)),leap=Math.sin(seg(t,T_RUN,T_RUN+.5)*Math.PI)*.3;
+    if(!PRE_ON){const m=easeO(seg(t,T_RUN,T_RUN+.5)),leap=Math.sin(seg(t,T_RUN,T_RUN+.5)*Math.PI)*.3;
       const hx=king.x-(PAT?0:.42),hy=king.y-(PAT?0:.42); /* (a fallen king must end lying in the middle of his square) */
       const kx=lerp(king.x,cx,m),ky=lerp(king.y,cy,m)-leap;
       let next=null;for(const h of hits)if(h.kind!=='counter'&&t<h.at+.08){next=h;break}
@@ -223,13 +227,51 @@ async function play(O){
     if(!PAT&&t>T_KILL+1&&O.onDead)once('dead',O.onDead);
   }
 
+  /* ---- bubble mate prelude: board units, camera not zoomed ---- */
+  const AC=O.H&&O.H.ac?O.H.ac():null;
+  const tn=(f,f2,d,g,type='sine',delay=0)=>{if(!AC)return;try{const o=AC.createOscillator(),gg=AC.createGain(),t0=AC.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f2,t0+d);gg.gain.setValueAtTime(0,t0);gg.gain.linearRampToValueAtTime(g,t0+.006);gg.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(gg).connect(AC.destination);o.start(t0);o.stop(t0+d+.03)}catch(e){}};
+  const fizz=(d,g)=>{if(!AC)return;try{const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const sN=AC.createBufferSource(),f=AC.createBiquadFilter(),gg=AC.createGain();f.type='bandpass';f.frequency.value=2600;f.Q.value=1.2;gg.gain.value=g;sN.buffer=b;sN.connect(f).connect(gg).connect(AC.destination);sN.start()}catch(e){}};
+  function soap(px,py,r,sx=1,sy=1,a=1){x.save();x.globalAlpha*=a;x.translate(px,py);x.scale(sx,sy);
+    const g2=x.createRadialGradient(0,0,r*.55,0,0,r);g2.addColorStop(0,'rgba(255,255,255,0)');g2.addColorStop(.6,'rgba(160,220,255,.22)');g2.addColorStop(.82,'rgba(255,170,240,.45)');g2.addColorStop(.94,'rgba(255,255,255,.85)');g2.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g2;x.beginPath();x.arc(0,0,r,0,TAU);x.fill();x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.ellipse(-r*.38,-r*.42,r*.16,r*.09,-.6,0,TAU);x.fill();x.restore()}
+  function prelude(t,dt){
+    const u=cv.width/8;x.setTransform(u,0,0,u,rand(-1,1)*shake*.3*u,rand(-1,1)*shake*.3*u);
+    const KX=king.x,KY=king.y,FX=bubF.x,FY=bubF.y,dd=Math.hypot(FX-KX,FY-KY)||1,ux=(FX-KX)/dd,uy=(FY-KY)/dd,stand=Math.max(0,dd-.82),SX=KX+ux*stand,SY=KY+uy*stand,aim=Math.atan2(uy,ux);
+    const H1=1.05,H2=1.6,BACK=2.3;
+    /* the king: runs up, strikes twice, gets bounced home spinning, then sways dizzily */
+    let kx=KX,ky=KY,hop=0,rot=0,sa=aim+2.2;
+    if(t<.4){}
+    else if(t<.85){const q=ease(seg(t,.4,.85));kx=lerp(KX,SX,q);ky=lerp(KY,SY,q);hop=Math.abs(Math.sin(q*Math.PI*2))*.14}
+    else if(t<H2+.02){kx=SX;ky=SY;const r1=Math.sin(clamp((t-H1)/.3)*Math.PI)*.16*(t>H1?1:0);kx-=ux*r1;ky-=uy*r1}
+    else if(t<BACK){const q=seg(t,H2,BACK);kx=lerp(SX,KX,easeO(q));ky=lerp(SY,KY,easeO(q));hop=Math.sin(q*Math.PI)*.75;rot=-q*TAU*(ux>=0?1:-1)}
+    else{rot=Math.sin((t-BACK)*11)*.22*Math.exp(-(t-BACK)*2.5)}
+    const sw=ts=>t<ts-.38||t>ts+.25?null:t<ts-.1?lerp(0,-1.7,easeO(seg(t,ts-.38,ts-.1))):t<ts?lerp(-1.7,.6,easeI(seg(t,ts-.1,ts))):lerp(.6,0,seg(t,ts,ts+.25));
+    const s1=sw(H1),s2=sw(H2);if(s1!=null)sa=aim+s1;else if(s2!=null)sa=aim+s2;else if(t>H2&&t<BACK)sa=aim+t*14;else if(t>=.4&&t<H2)sa=aim;
+    /* the bubble: wobbles after the first hit, pops on the second */
+    const popped=t>=H2,wob=t>H1?Math.exp(-(t-H1)*5)*Math.sin((t-H1)*32)*.2:0;
+    const smug=t>H2+.15&&t<BACK+.5?Math.abs(Math.sin((t-H2-.15)*10))*.13:0;
+    if(t>=H1-.38)once('pw1',swing);if(t>=H2-.38)once('pw2',swing);
+    if(t>=H1)once('boing',()=>{tn(170,430,.38,.13);tn(340,860,.3,.04,'triangle',.02);tn(260,520,.25,.05,'sine',.12);shake=Math.max(shake,.1);for(let i=0;i<Q(10);i++){const a=aim+Math.PI+rand(-.8,.8),v=rand(1.5,3);add({kind:'spark',x:FX-ux*.45,y:FY-uy*.45,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:4,max:.35,size:.03,col:i%2?'#bfe9ff':'#ffd1f3'})}});
+    if(t>=H2)once('pop',()=>{fizz(.07,.5);tn(1700,380,.12,.1);tn(900,1400,.25,.03,'triangle',.05);shake=Math.max(shake,.25);flash=.25;flashCol='#e1f5fe';
+      for(let i=0;i<Q(34);i++){const a=rand(0,TAU),v=rand(1.5,4.5);add({kind:'dot',x:FX+Math.cos(a)*.45,y:FY+Math.sin(a)*.45,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:5,max:rand(.3,.6),size:rand(.02,.04),col:i%2?'#bfe9ff':'#ffd1f3'})}});
+    if(t>=BACK)once('land',()=>{thunk();dust(KX,KY+.35,10);shake=Math.max(shake,.15)});
+    if(t>=H2+.3)once('ha',()=>{tn(520,700,.12,.05,'triangle');tn(700,940,.14,.05,'triangle',.13)});
+    const dr=[{y:FY,f(){body(bubF,FX,FY-smug,{rot:smug?Math.sin(t*12)*.08:0});if(!popped)soap(FX,FY,.5,1+wob,1-wob);
+        else{const q=seg(t,H2,H2+.35);if(q<1){x.save();x.globalAlpha*=1-q;x.strokeStyle='#e1f5fe';x.lineWidth=.05*(1-q);x.beginPath();x.arc(FX,FY,.45+q*.6,0,TAU);x.stroke();x.restore()}}}},
+      {y:ky+.001,f(){body(king,kx,ky-hop,{rot});const out=easeO(seg(t,.12,.4));if(out>0)sword(kx+Math.cos(sa)*.3,ky-hop+Math.sin(sa)*.26+.06,sa,.85,true,out)}}];
+    dr.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+    /* the king's dizzy stars */
+    if(t>BACK&&t<PRE){x.save();x.globalAlpha*=1-seg(t,PRE-.3,PRE);for(let i=0;i<3;i++){const a=t*5+i*TAU/3;x.fillStyle='#ffe082';x.beginPath();x.arc(KX+Math.cos(a)*.3,KY-.62+Math.sin(a)*.08,.05,0,TAU);x.fill()}x.restore()}
+  }
+  const step=(t,dt)=>{if(t<PRE){PRE_ON=true;frame(0,dt);PRE_ON=false;prelude(t,dt)}else frame(t-PRE,dt)};
+
   /* run (a hidden tab gets no animation frames, so fall back to a timer there) */
   const next=cb=>document.hidden?setTimeout(()=>cb(performance.now()),40):requestAnimationFrame(cb);
   try{await new Promise(res=>{B.classList.add('mateOn');let t0=null,last=0;const f=now=>{
       if(!alive())return res();if(t0===null){t0=now;last=now}
       const sp=window.FX_SPEED||1,t=window.FX_HOLD!=null?window.FX_HOLD:(now-t0)/1000*sp+(window.FX_SEEK||0),dt=Math.min(.05,(now-last)/1000)*sp;last=now;
-      try{frame(t,dt)}catch(e){console.warn('mate',e);return res()}
-      if(t>=T_END)return res();next(f)};next(f)})}
+      try{step(t,dt)}catch(e){console.warn('mate',e);return res()}
+      if(t>=T_END+PRE)return res();next(f)};next(f)})}
   finally{B.classList.remove('mateOn');cv.remove();!PAT&&O.onDead&&alive()&&O.onDead()}
 }
 window.STORM_MATE={play,preload,crew,decode,sample,sprite,drawSword};

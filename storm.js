@@ -40,6 +40,13 @@ function valid(m,turn,oldFen){
   if(t2.in_check())return null;
   return fen;
 }
+/* does the piece on 'from' attack 'to' (map m, blockers count) */
+function hits(m,from,to){const p=m[from];if(!p)return false;const[f,r]=fr(from),[tf,tr]=fr(to),df=tf-f,dr=tr-r,ad=Math.abs(df),ar=Math.abs(dr);if(!ad&&!ar)return false;
+  if(p.type==='p')return ad===1&&dr===(p.color==='w'?1:-1);
+  if(p.type==='n')return(ad===1&&ar===2)||(ad===2&&ar===1);
+  if(p.type==='k')return Math.max(ad,ar)===1;
+  const line=!df||!dr,diag=ad===ar;if(!(p.type==='q'?line||diag:p.type==='r'?line:diag))return false;
+  const sf=Math.sign(df),sr=Math.sign(dr);for(let i=1;i<Math.max(ad,ar);i++)if(m[sqN(f+sf*i,r+sr*i)])return false;return true}
 const nonKings=(m,c)=>Object.keys(m).filter(s=>m[s].type!=='k'&&(!c||m[s].color===c));
 const empties=(m,rmin,rmax)=>{const a=[];for(let r=rmin;r<=rmax;r++)for(let f=0;f<8;f++){const s=sqN(f,r);if(!m[s])a.push(s)}return a};
 
@@ -125,11 +132,23 @@ const EVENTS={
     d:'Наступним ходом кожен може побити СВОЮ фігуру (крім короля), так, як ця фігура зазвичай бʼє. Так можна пожертвувати своїм, щоб відкрити лінію.',
     apply(m0,X){return{fen:X.fen,ch:[],rev:true,note:'Усе перевернулося: наступним ходом кожен може бити свої фігури.'}}},
   kswap:{i:'👑',n:'Королі міняються',rar:'l',omen:'👑 Корони на королях тихо дзвенять…',
-    d:'Білий і чорний королі міняються місцями. Спрацьовує, лише якщо після обміну жоден король не стоїть під шахом. Рокіровок після цього вже не буде.',
+    d:'Білий і чорний королі злітають і міняються місцями. Ударна хвиля від приземлення відкидає фігури, що били б короля на новому місці; кому нема куди відлетіти, той злітає з дошки. Рокіровок після цього вже не буде.',
     apply(m0,X){
       const wk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='w'),bk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='b');if(!wk||!bk)return null;
-      const m={...m0,[wk]:m0[bk],[bk]:m0[wk]},fen=valid(m,X.turn,X.fen);if(!fen||new Chess(fen).in_check())return null;
-      return{fen,ch:[{t:'move',from:wk,to:bk,p:m0[wk]},{t:'move',from:bk,to:wk,p:m0[bk]}],kswap:{w:wk,b:bk},note:`Королі помінялися місцями: білий тепер на ${bk}, чорний на ${wk}.`}}},
+      const m={...m0,[wk]:m0[bk],[bk]:m0[wk]},ch=[{t:'move',from:wk,to:bk,p:m0[wk]},{t:'move',from:bk,to:wk,p:m0[bk]}];
+      const cheb=(a,b)=>{const[f1,r1]=fr(a),[f2,r2]=fr(b);return Math.max(Math.abs(f1-f2),Math.abs(r1-r2))};
+      /* the landing wave: whoever attacks a king on his new square is thrown to the nearest square from where he no longer does */
+      let pushed=0,killed=0;
+      for(let pass=0;pass<4;pass++){let any=false;
+        for(const c of['w','b']){const ks=Object.keys(m).find(q=>m[q].type==='k'&&m[q].color===c);
+          for(const q of Object.keys(m)){const p=m[q];if(p.color===c||p.type==='k'||!hits(m,q,ks))continue;any=true;delete m[q];
+            const to=empties(m,p.type==='p'?1:0,p.type==='p'?6:7).filter(e=>cheb(e,ks)>=cheb(q,ks)&&!hits({...m,[e]:p},e,ks)).sort((a,b)=>cheb(a,q)-cheb(b,q)||Math.random()-.5)[0];
+            if(to){m[to]=p;ch.push({t:'move',from:q,to,p,how:'push'});pushed++}else{ch.push({t:'kill',sq:q,p,how:'fly'});killed++}}}
+        if(!any)break}
+      /* a piece pushed twice: keep only its first start and its last square */
+      const fen=valid(m,X.turn,X.fen);if(!fen||new Chess(fen).in_check())return null;
+      const out=[];for(const c of ch){if(c.t==='move'&&c.how==='push'){const prev=out.find(o=>o.t==='move'&&o.how==='push'&&o.to===c.from);if(prev){prev.to=c.to;continue}}if(c.t==='kill'){const prev=out.find(o=>o.t==='move'&&o.how==='push'&&o.to===c.sq);if(prev){out.splice(out.indexOf(prev),1);out.push({...c,sq:prev.from});continue}}out.push(c)}
+      return{fen,ch:out,kswap:{w:wk,b:bk},note:`Королі помінялися місцями: білий тепер на ${bk}, чорний на ${wk}.${pushed?` Хвиля відкинула фігур: ${pushed}.`:''}${killed?` Злетіли з дошки: ${killed}.`:''}`}}},
   quake:{i:'🌋',n:'Землетрус',rar:'r',omen:'☕ Чай у чашці тремтить…',
     d:'Одна горизонталь тріскається і зсувається вбік на 1 клітинку.',
     apply(m0,X){
@@ -1373,7 +1392,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
         if(!me.alive)return}
       /* checkmate and stalemate end with the fight; an ordinary check plays nothing */
       if(!allMoves().length&&window.STORM_MATE){const king=board.kingSq(g.turn());
-        await window.STORM_MATE.play({fen:g.fen(),kingSq:king,color:mv.color,checkers:attackersOf(g,king,mv.color).map(c=>c.sq),pat:!g.in_check(),board,H:{ac},alive:()=>me.alive,
+        await window.STORM_MATE.play({fen:g.fen(),kingSq:king,color:mv.color,checkers:attackersOf(g,king,mv.color).map(c=>c.sq),pat:!g.in_check(),bub:st.bub?Object.keys(st.bub):[],board,H:{ac},alive:()=>me.alive,
           onDead(){if(st.dead)return;st.dead=king;board.skipAnim=true;board.render()}})}
     }catch(e){console.warn('fx',e);if(st.hide){st.hide=null;board.skipAnim=true;board.render()}}
   }
@@ -1635,6 +1654,7 @@ const GAL_FEN='r1bqk2r/pp1n1ppp/2pbpn2/3p4/2PP4/2N1PN2/PPQ1BPPP/R1B1K2R w KQkq -
 const CHKDEMO=[
   {n:'Мат: бій з королем',fen:'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',m:['h5','f7'],img:'k'},
   {n:'Мат: бій у кутку, мало фігур',fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',m:['a1','a8'],img:'r'},
+  {n:'Мат ферзем у бульбашці',fen:'7k/8/8/8/8/8/6Q1/K7 w - - 0 1',m:['g2','g7'],bub:['g2'],img:'q'},
   {n:'Пат: король відбивається',fen:'7k/8/5K2/8/8/8/8/6Q1 w - - 0 1',m:['g1','g6'],img:'k'},
   {n:'Рокіровка коротка',fen:'r3k2r/pppqbppp/2npbn2/4p3/4P3/2NPBN2/PPPQBPPP/R3K2R w KQkq - 0 8',m:['e1','g1'],img:'r'},
   {n:'Рокіровка довга (чорні)',fen:'r3k2r/pppqbppp/2npbn2/4p3/4P3/2NPBN2/PPPQBPPP/R4RK1 b kq - 0 8',m:['e8','c8'],img:'r'},
@@ -1644,7 +1664,7 @@ const CHKDEMO=[
   {n:'Перетворення в коня (зі взяттям)',fen:'2r5/1P4kp/6p1/8/8/5N2/5PPP/6K1 w - - 0 1',m:['b7','c8','n'],img:'n'},
 ];
 function galleryPick(){
-  const list=[...POOL,'ufoBack','trainGo','depSpin'];
+  const list=[...POOL,'ufoBack','crowBack','ghostGone','trainGo','depSpin'];
   modal(`<h2>🎬 Галерея анімацій</h2><div style="text-align:left;max-height:62vh;overflow:auto">
     <h4 style="margin:12px 0 6px">⚔️ Мат, рокіровка, перетворення</h4><div class="list">${CHKDEMO.map((d,i)=>`<div class="it" data-gx="${i}"><img src="${PIC('w',d.img)}" width="28"><span class="nm">${d.n}</span></div>`).join('')}</div>
     <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='depSpin'?' (крутить)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
@@ -1652,7 +1672,7 @@ function galleryPick(){
     <button class="btn g" style="width:100%;margin-top:10px" onclick="closeModal()">Закрити</button>`);
   $('#galFull').onchange=e=>{GAL_FULL=e.target.checked};
   document.querySelectorAll('[data-gk]').forEach(e=>e.onclick=()=>{closeModal();galleryRun(GAL_FEN,r=>r._ev(e.dataset.gk,{type:'b',color:'b'}))});
-  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>r._mv(...d.m))});
+  document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>{if(d.bub)r._setup(d.fen,{bub:Object.fromEntries(d.bub.map(q=>[q,1])),bubUntil:999});r._mv(...d.m)})});
 }
 function galleryRun(fen,act){
   if(CUR&&CUR.busy&&CUR.busy()){toast('Зачекай, поки закінчиться поточна анімація');return}
