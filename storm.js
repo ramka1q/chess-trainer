@@ -865,6 +865,9 @@ const CSS=`
 .wxNav{display:flex;align-items:center;gap:6px;margin:2px 0 8px}.wxNav .btn{min-width:38px;padding:4px 8px}.wxNavT{flex:1;text-align:center;font-size:13px;opacity:.8}
 .wxPast{background:rgba(255,213,79,.12);border:1px solid rgba(255,213,79,.5);border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:13px}
 .wxLog .e{background:rgba(116,155,191,.16);border-left:3px solid #749BBF;padding:3px 7px;margin:4px 0;border-radius:3px}
+.wxLog .hintQ{width:20px;height:20px;border-radius:50%;border:0;background:#81B64C;color:#fff;font-weight:800;font-size:12px;line-height:20px;padding:0;cursor:pointer;vertical-align:middle;margin-left:4px}.wxLog .hintQ:hover{background:#95c95e}
+@media (pointer:coarse){.wxLog .hintQ{width:28px;height:28px;line-height:28px;font-size:15px}}
+.wxLog .hintWhy{margin-top:5px;padding:6px 8px;background:rgba(0,0,0,.22);border-radius:4px;line-height:1.45;font-size:12.5px}.wxLog .hintWhy>div{margin:2px 0}
 .wxMini{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
 .wxMini .wxMp{position:absolute;pointer-events:none;will-change:transform,opacity}
 .wxMini .wxFx{position:absolute;pointer-events:none;will-change:transform,opacity}
@@ -1193,10 +1196,11 @@ function StormRun(opt){
       <div class="card"><h4>${turnTxt||'Партія'}</h4>${(()=>{const tl=timeline();if(tl.length<2)return'';const cur=VW==null?tl.length-1:VW;const e=tl[cur];
           return`<div class="wxNav"><button class="btn g sm" data-nv="0" title="На початок">⏮</button><button class="btn g sm" data-nv="-1" title="Назад (←)">◀</button><span class="wxNavT">${VW==null?'Зараз':`${cur} / ${tl.length-1}`}</span><button class="btn g sm" data-nv="1" title="Вперед (→)">▶</button><button class="btn sm" data-nv="end" title="До гри">⏭</button></div>
           ${VW!=null?`<div class="wxPast">${e.ev?'Подія':'Хід'}: <b>${esc(e.label)}</b><div class="small mut">Ти дивишся минуле. Натисни ⏭, щоб повернутися до гри.</div></div>`:''}`})()}
-        <div class="wxLog" id="wxLog">${log.map(x=>{const on=VW!=null&&x.h!=null&&timeline()[VW]&&timeline()[VW].h===x.h;const a=x.h!=null?` data-h="${x.h}" style="cursor:pointer${on?';outline:2px solid #ffd54f;border-radius:3px':''}"`:'';return x.e?`<div class="e"${a}>${x.e}</div>`:`<span${a}>${x.s} </span>`}).join('')||'<span class="dim">Ходів ще немає</span>'}</div></div>`;
+        <div class="wxLog" id="wxLog">${log.map(x=>{const on=VW!=null&&x.h!=null&&timeline()[VW]&&timeline()[VW].h===x.h;const a=x.h!=null?` data-h="${x.h}" style="cursor:pointer${on?';outline:2px solid #ffd54f;border-radius:3px':''}"`:'';return x.e?`<div class="e"${a}>${x.e}${x.q?` <button class="hintQ" data-q="${log.indexOf(x)}" title="Чому це найкращий хід?">?</button>${x.open?`<div class="hintWhy">${x.q}</div>`:''}`:''}</div>`:`<span${a}>${x.s} </span>`}).join('')||'<span class="dim">Ходів ще немає</span>'}</div></div>`;
     if(msg)coachSay(msg.h,msg.k||'');
     const lg=$('#wxLog');if(lg){const on=VW!=null&&lg.querySelector('[style*="outline"]');if(on)on.scrollIntoView({block:'nearest'});else lg.scrollTop=lg.scrollHeight}
     document.querySelectorAll('[data-nv]').forEach(b=>b.onclick=()=>{const v=b.dataset.nv;if(v==='end')exitView();else if(v==='0')viewAt(0);else histStep(+v)});
+    document.querySelectorAll('#wxLog .hintQ').forEach(el=>el.onclick=ev=>{ev.stopPropagation();const x=log[+el.dataset.q];if(x){x.open=!x.open;render()}});
     document.querySelectorAll('#wxLog [data-h]').forEach(el=>el.onclick=()=>{const h=+el.dataset.h;const tl=timeline();const i=tl.findIndex(e=>e.h===h);if(i>=0)viewAt(i)});
     foot();
   }
@@ -1458,6 +1462,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   .wxPk{position:relative;padding:6px 3px 5px;border-radius:7px;text-align:center;cursor:pointer;color:#f5ead2;background:linear-gradient(160deg,#5a3c22,#2a1a0d);border:2px solid var(--rc);
     box-shadow:0 3px 8px rgba(0,0,0,.6);transition:transform .15s,box-shadow .15s,opacity .3s,filter .3s;animation:wxTwPop .3s cubic-bezier(.2,1.4,.4,1) backwards}
   .wxPk.wait{cursor:default}
+  .wxPkD .tap2{color:#f7c631;font-weight:700;margin-bottom:2px}
+  /* phones: the board is ~360px, so all 16 tiles must fit without scrolling */
+  @media (max-width:600px){.wxTw{gap:5px}.wxPkGrid{grid-template-columns:repeat(4,1fr);gap:3px;max-height:66%;padding:2px;width:97%}
+    .wxPk{padding:3px 1px 2px;border-width:1.5px}.wxPk .i{font-size:15px}.wxPk b{font-size:8.5px;margin-top:1px}
+    .wxTwCard{padding:8px 4px 6px}.wxTwVb button{padding:7px 2px}}
+  @media (max-width:430px){.wxPkGrid{grid-template-columns:repeat(5,1fr)}.wxPk b{font-size:7.8px;letter-spacing:-.25px}}
   .wxPk .i{display:block;font-size:clamp(17px,3vw,26px);line-height:1.15}
   .wxPk b{display:block;font:700 clamp(9px,1.3vw,11.5px)/1.15 Georgia,serif;color:#ffe9b0;margin-top:2px}
   .wxPk.hv{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 2px #fff,0 0 18px var(--rc);z-index:1}
@@ -1560,7 +1570,11 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const desc=d.querySelector('.wxPkD');let onPick=null,onHv=null,locked=false,last=null;
     const hover=k=>{d.querySelectorAll('.wxPk').forEach(el=>el.classList.toggle('hv',el.dataset.k===k));const e=EVENTS[k];desc.innerHTML=e?`${e.i} <b>${e.n}</b> <span class="tag" style="background:${RAR[e.rar].col};color:#111">${RAR[e.rar].n}</span><br>${e.d}`:''};
     d.addEventListener('pointerover',e=>{const el=e.target.closest('.wxPk');const k=el?el.dataset.k:null;if(k&&k!==last&&!locked&&mine){last=k;hover(k);onHv&&onHv(k)}});
-    d.addEventListener('pointerdown',e=>{const el=e.target.closest('.wxPk');if(!el||!mine||locked)return;e.preventDefault();hover(el.dataset.k);onPick&&onPick(el.dataset.k)});
+    /* phone: no hover, so the first tap only shows the event (and the opponent sees it), the second tap orders it */
+    let sel=null;
+    d.addEventListener('pointerdown',e=>{const el=e.target.closest('.wxPk');if(!el||!mine||locked)return;e.preventDefault();const k=el.dataset.k;
+      if(e.pointerType!=='mouse'&&sel!==k){sel=k;last=k;hover(k);desc.insertAdjacentHTML('afterbegin','<div class="tap2">Тицни ще раз, щоб замовити</div>');onHv&&onHv(k);return}
+      hover(k);onPick&&onPick(k)});
     const u=TWU={kind:'pick',hover,hv(f){onHv=f},on(f){onPick=f},tick(n){const t=d.querySelector('.tl');if(t)t.textContent=n},
       async pick(k,auto){locked=true;d.querySelectorAll('.wxPk').forEach(el=>el.classList.add(el.dataset.k===k?'win':'lose'));hover(k);
         d.querySelector('.wxTwHead').firstChild.textContent=auto?'⌛ Час вийшов: погода обрала сама':`⭐ ${CN[c]} замовили погоду`;snd&&snd('good');await sleep(1300)},
@@ -1594,7 +1608,6 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(d.t==='lsq'&&HOST){TWU&&TWU.remote&&TWU.remote(d.q);return true}
     if(d.t==='lres'&&!HOST){const u=TWU;if(u&&u.kind==='lord'){clearInterval(u.iv);u.pick(d.q).then(()=>u.close())}return true}
     return false}
-  /* the hint arrow: only for the side that got it, only on its own move */
   /* ---- the best move once the weather is counted (for the hint) ----
      Stockfish gives its 5 best moves; to them come the moves only the weather allows (sun, rainbow, reverse),
      moves into portals, "captures" of bubbles and every move of a piece standing on the rails. Each one is
@@ -1607,19 +1620,19 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     try{base=await coachE.analyse(fen,{depth:12,time:500,multipv:5})}catch(e){return null}
     if(!me.alive||g.fen()!==fen)return null;const cb=base.cp;
     const t0=new Chess(fen),legal=t0.moves({verbose:true}).filter(m=>!st.frozen[m.from]),cands=[],seen=new Set();
-    const add=(m,cp)=>{const k=m.from+m.to;if(seen.has(k))return;seen.add(k);cands.push({m,cp})};
-    for(const L of base.lines){const u=L.pv&&L.pv[0];if(!u)continue;const m=legal.find(x=>x.from===u.slice(0,2)&&x.to===u.slice(2,4));if(m)add(m,L.cp)}
+    const add=(m,cp,pv)=>{const k=m.from+m.to;if(seen.has(k))return;seen.add(k);cands.push({m,cp,pv})};
+    for(const L of base.lines){const u=L.pv&&L.pv[0];if(!u)continue;const m=legal.find(x=>x.from===u.slice(0,2)&&x.to===u.slice(2,4));if(m)add(m,L.cp,L.pv)}
     const F=st.train&&st.train.at-ply<=4?'abcdefgh'[st.train.f]:null;
     /* captures always: in a dead-drawn position Stockfish rates everything 0 and may leave a free piece out of its top 5 */
     for(const m of legal){if(m.captured||(st.portals&&portalExit(m))||(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)])||(F&&m.from[0]===F&&m.piece!=='k'))add(m,null)}
     if(st.sun||st.lane||st.rev)for(const q of Object.keys(mapOf(g))){const pc=g.get(q);if(pc&&pc.color===turn&&!st.frozen[q])for(const sp of specialTargets(q))add({...sp,san:spHow(sp)},null)}
-    let best=null,extra=0;
+    let best=null,extra=0;const scored=[];
     for(const c of cands){const m=c.m;let fenA=null,pop=null;
       if(m.special)fenA=specialFen(m.from,m.to);
       else if(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)]){fenA=valid(mapOf(t0),op,fen);pop={sq:capSq(m.from,m.to),p:m.captured}}
       else{const t=new Chess(fen);t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});fenA=t.fen();const ex=st.portals&&portalExit(m);if(ex){const pf=portalFen(fenA,m.to,ex);if(pf)fenA=pf}}
       if(!fenA)continue;
-      let cp=c.cp;if(cp==null||pop||(st.portals&&!m.special&&portalExit(m))){if(++extra>24)continue;const a=await evalFen(fenA);if(!me.alive||g.fen()!==fen)return null;if(!a)continue;cp=-a.cp}
+      let cp=c.cp;if(cp==null||pop||(st.portals&&!m.special&&portalExit(m))){if(++extra>24)continue;const a=await evalFen(fenA);if(!me.alive||g.fen()!==fen)return null;if(!a)continue;cp=-a.cp;c.pv=null;c.after=true}
       const loss=wc(cb)-wc(cp),cl=loss<.02?'best':loss<.1?'good':loss<.2?'inaccuracy':loss<.3?'mistake':'blunder';
       const wx=curWx(m);if(pop)wx.pop=pop;
       const v=wxVerdict({fenB:fen,fenA,mv:m,wx},cl,loss,null,null);
@@ -1627,13 +1640,54 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       const sc=cp+(v&&v.c==='storm'?(m.special||wx.portal?1:40):v&&v.why?({gamble:-150,inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0):0);
       /* equal scores: the move that leaves you more material (2 cp per point) */
       const sc2=sc+2*matFor(fenA,turn);
-      if(!best||sc2>best.sc)best={sc:sc2,m,v,wx}}
+      scored.push({sc:sc2,m});if(!best||sc2>best.sc)best={sc:sc2,m,v,wx,cp,pv:c.pv,after:c.after}}
     if(!best)return null;const W=best.m.special||best.wx.portal||(best.v&&best.v.c==='storm');
-    return{from:best.m.from,to:best.m.to,storm:!!W,why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
+    const next=scored.filter(x=>x.m!==best.m).sort((a,b)=>b.sc-a.sc)[0];
+    return{from:best.m.from,to:best.m.to,storm:!!W,fen,m:best.m,cp:best.cp,pv:best.pv,after:best.after,wx:best.wx,gap:next?best.sc-next.sc:null,next:next&&next.m,why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
+  /* "why is this the best move": the weather first, then what the move does on the board,
+     then how much better it is than the next move and what Stockfish expects next */
+  function hintWhy(b){
+    const m=b.m,fen=b.fen,c=m.color,op=c==='w'?'b':'w',out=[],nm=NAME[m.piece],t0=new Chess(fen),fem=m.piece==='r',cap=w=>w[0].toUpperCase()+w.slice(1);
+    if(b.storm&&b.why)out.push(`ϟ <b>Погода:</b> ${b.why}.`);
+    if(m.special)out.push(`Цей хід дає тільки погода (${{'☀':'сонце: фігура ходить як король','🌈':'райдуга: по ній фігура їде як тура','🔄':'перевертання: можна бити свої фігури'}[m.san]||'особливий хід'}). Звичайний Stockfish його не бачить.`);
+    if(b.wx&&b.wx.portal)out.push(`Фігура стрибне в портал і вийде на <b>${b.wx.portal}</b>.`);
+    if(b.wx&&b.wx.pop)out.push(`${cap(ACC[b.wx.pop.p])} на ${b.wx.pop.sq} у бульбашці: забрати не вийде, ${nm} відскочить назад, але бульбашка лопне.`);
+    let t=null;if(!m.special&&!(b.wx&&b.wx.pop)){t=new Chess(fen);if(!t.move({from:m.from,to:m.to,promotion:m.promotion||'q'}))t=null}
+    if(t){
+      if(t.in_checkmate())out.push('<b>Це мат!</b>');
+      else{
+        if(m.captured){const gain=see(fen,m.to,c).gain,def=attackersOf(t0,m.to,op).length;
+          if(gain>0&&!def)out.push(`Забирає <b>безкоштовн${m.captured==='r'?'у':'ого'} ${ACC[m.captured]}</b>: ${m.captured==='r'?'її':'його'} ніхто не захищав.`);
+          else if(gain>0)out.push(`Забирає ${ACC[m.captured]}, і після всіх розмінів матеріал на твоєму боці.`);
+          else out.push(`Забирає ${ACC[m.captured]} (розмін).`)}
+        if(m.piece!=='k'&&m.piece!=='p'&&isHangingAt(t0,m.from)&&!isHangingAt(t,m.to))out.push(`Рятує ${ACC[m.piece]}: на ${m.from} ${fem?'її':'його'} могли забрати.`);
+        if(m.promotion)out.push('Пішак стає ферзем.');
+        if(t.in_check())out.push('Дає <b>шах</b>.');
+        const fk=forkTargets(t,m.to,op);if(fk>=2)out.push(`<b>Вилка:</b> ${nm} нападає одразу на ${fk} цілі.`);
+        else if(!m.captured){const B=t.board();let tg=null;for(let r=0;r<8&&!tg;r++)for(let f=0;f<8;f++){const q=B[r][f];if(!q||q.color!==op||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
+            if(attackersOf(t,sq,c).some(a=>a.sq===m.to)&&see(t.fen().replace(/ [wb] /,` ${c} `),sq,c).gain>0){tg={sq,type:q.type};break}}
+          if(tg)out.push(`Нападає на ${ACC[tg.type]} на ${tg.sq}: ${tg.type==='r'?'її':'його'} не захищено як слід.`)}
+        const B0=t0.board();let sv=null;for(let r=0;r<8&&!sv;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
+          if(sq!==m.from&&isHangingAt(t0,sq)&&t.get(sq)&&!isHangingAt(t,sq)){sv={sq,type:q.type};break}}
+        if(sv)out.push(`Захищає ${ACC[sv.type]} на ${sv.sq}, ${sv.type==='r'?'яка висіла':'який висів'}.`);
+        const idea=moveIdea(fen,m);if(idea&&!m.captured)out.push(idea);
+        if(!out.length)out.push(m.piece==='k'?'Тихий хід королем: прямого удару тут немає, король просто стає активнішим або безпечнішим. Stockfish порахував варіанти глибше й бачить, що це найкраще.':`Тихий хід: прямого удару тут немає, ${nm} просто стає на краще поле. Stockfish порахував варіанти глибше й бачить, що це найкраще.`);
+      }
+    }
+    if(Math.abs(b.cp)>=9000){const n=Math.max(1,Math.round((10000-Math.abs(b.cp))/10));out.push(b.cp>0?`Веде до <b>мату</b> за ${n} ${plural(n,'хід','ходи','ходів')}.`:'Від мату не врятуватись, але цей хід протримається найдовше.')}
+    else out.push(`Оцінка після ходу: <b>${Math.abs(b.cp)<5?'':b.cp>0?'+':'−'}${(Math.abs(b.cp)/100).toFixed(1)}</b> ${b.cp>=30?'на твою користь':b.cp<=-30?'на користь суперника':'(рівно)'}.`);
+    if(b.next&&b.gap!=null){let ns=b.next.from+'→'+b.next.to;if(!b.next.special){const x=new Chess(fen).move({from:b.next.from,to:b.next.to,promotion:b.next.promotion||'q'});if(x)ns=x.san}ns=esc(ns);
+      if(b.gap>=150)out.push(`Це <b>єдиний</b> сильний хід: наступний найкращий (${ns}) гірший на ${(b.gap/100).toFixed(1)}.`);
+      else if(b.gap>=40)out.push(`Наступний найкращий хід (${ns}) гірший на ${(b.gap/100).toFixed(1)}.`);
+      else if(Math.abs(b.cp)<50&&m.captured)out.push(`Інші ходи (наприклад ${ns}) теж ведуть до рівної позиції, але краще забрати матеріал.`);
+      else out.push(`Майже так само добре було ${ns}: різниця невелика.`)}
+    if(t&&b.pv&&b.pv.length>1&&!b.after){const tt=new Chess(fen),sans=[];for(const u of b.pv.slice(0,4)){const x=tt.move(uciObj(u));if(!x)break;sans.push(x.san)}
+      if(sans.length>1)out.push(`Як може піти далі: <b>${esc(sans.join(' '))}</b>.`)}
+    return out.map(x=>`<div>• ${x}</div>`).join('')}
   /* the hint arrow: only for the side that got it, only on its own move */
   function showHint(){if(!st.hint||over||!me.alive)return;const c=st.hint.c;if(g.turn()!==c)return;if((opt.mode==='bot'||NETM)&&c!==human)return;const fen=g.fen();
     weatherBest().then(b=>{if(!b||!me.alive||g.fen()!==fen||!st.hint)return;const arr=[{from:b.from,to:b.to,c:b.storm?'t':'g'}];board.setArrows(arr);
-      if(!st.hint.shown){st.hint.shown=1;log.push({e:`💡 Підказка: найкращий хід ${b.from}→${b.to}${b.storm?` ϟ з урахуванням погоди${b.why?': '+b.why:''}`:''}`});snd&&snd('good');render();board.setArrows(arr)}}).catch(e=>console.warn('hint',e))}
+      if(!st.hint.shown){st.hint.shown=1;let q='';try{q=hintWhy(b)}catch(e){console.warn('hintWhy',e)}log.push({e:`💡 Підказка: найкращий хід ${b.from}→${b.to}${b.storm?' ϟ з урахуванням погоди':''}`,q});snd&&snd('good');render();board.setArrows(arr)}}).catch(e=>console.warn('hint',e))}
   async function showEvent(k,res){
     if(!me.alive)return;if(VW!=null)exitView();busy=true;const ev=EVENTS[k]||{i:'🌫',n:'Погода'}; /* (a friend with an older version may send a removed event) */
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
