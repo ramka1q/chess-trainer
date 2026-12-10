@@ -274,9 +274,9 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="pieces.js"></script>
 <script src="masters.js"></script>
-<script src="storm-live.js?v=2.12.8" defer></script>
-<script src="storm-fx.js?v=2.12.7" defer></script>
-<script src="storm.js?v=2.13.4" defer></script>
+<script src="storm-live.js?v=2.14.0" defer></script>
+<script src="storm-fx.js?v=2.14.0" defer></script>
+<script src="storm.js?v=2.14.0" defer></script>
 <script src="mate.js?v=2.12.0" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -889,7 +889,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.13.4';
+const APP_VERSION='2.14.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3496,6 +3496,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.14.0':['🫧 Бульбашка тепер легендарна і дістається лише одній фігурі кожного','🫧 Фігуру в бульбашці не може взяти ніхто, навіть король','☀ Пішак на сонці тепер завжди може бити як король, а крок на останню горизонталь робить його ферзем','☀ Мат і пат тепер враховують ходи від сонця й райдуги','🦖 Динозавра прибрано','👻 Нова епічна подія «Привид»: побита фігура повертається на 5 ходів, прозора, з позначкою, чия вона і скільки ходів лишилось','🔄 Нова рідкісна подія «Перевертання»: одним ходом можна побити свою фігуру','👑 Нова легендарна подія «Королі міняються»: королі злітають і міняються місцями','🐦 Ворона тепер забирає фігуру з собою й повертає її через 2 ходи','🎰 Деп тепер шахова шафа з горіха й золота, і стоїть лише 6 ходів'],
   '2.13.4':['🌐 Гра по мережі: тренер попереджає, якщо в друга стара версія, і повторно надсилає хід навіть їй','🌐 Резервний канал зв’язку тримає ходи, поки телефон на мить втратив інтернет'],
   '2.13.3':['🌐 Гра по мережі: якщо хід друга загубився дорогою (телефон заснув, звʼязок перемкнувся), він приходить знову за кілька секунд'],
   '2.13.2':['🌪 Якщо Stockfish на мить завис, значок ходу з’являється через ~3 с, а не через 8'],

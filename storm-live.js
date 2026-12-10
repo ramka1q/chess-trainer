@@ -30,7 +30,6 @@ if(!document.getElementById('wxLiveCss')){const s=document.createElement('style'
 .wxDanger{position:absolute;border:3px solid #ff1744;border-radius:6px;box-shadow:inset 0 0 14px #ff1744,0 0 10px #ff1744;animation:wxPulse .5s infinite;pointer-events:none;transition:left .25s,top .25s}
 `;document.head.appendChild(s)}
 /* ---------- drawings ---------- */
-const DINO='<svg viewBox="0 0 100 80" width="100%" height="100%"><path d="M6 50Q18 38 37 41L50 30Q54 17 69 15L88 17Q97 19 96 28L86 30L93 34Q91 41 80 38L72 40Q66 50 58 54L61 72L52 72L50 59L41 61L43 74L34 74L32 58Q19 58 6 50Z" fill="#5d8a3a" stroke="#28401a" stroke-width="2.2" stroke-linejoin="round"/><path d="M80 31l2 4 2-4 2 4 2-4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="80" cy="23" r="3.6" fill="#fff"/><circle cx="81" cy="23" r="1.8" fill="#111"/><path d="M60 44l7 4-2 3" fill="none" stroke="#28401a" stroke-width="2.4" stroke-linecap="round"/><path d="M40 44q6-5 14-4" fill="none" stroke="#8fbf5a" stroke-width="2"/></svg>';
 const CHICK='<svg viewBox="0 0 60 60" width="100%" height="100%"><path d="M22 50l-2 8M36 50l2 8" stroke="#ff9800" stroke-width="3"/><ellipse cx="30" cy="36" rx="18" ry="15" fill="#fafafa" stroke="#bbb"/><circle cx="40" cy="20" r="9" fill="#fafafa" stroke="#bbb"/><path d="M36 11q3-7 6 0q3-6 5 2" fill="#e53935"/><path d="M48 20l7 2-7 3z" fill="#ffb300"/><circle cx="42" cy="18" r="1.8" fill="#111"/><path d="M41 28q2 4 0 6" fill="none" stroke="#e53935" stroke-width="3"/><path d="M14 34q6 6 14 2" fill="none" stroke="#ccc" stroke-width="2"/></svg>';
 const EGG='<svg viewBox="0 0 40 50" width="100%" height="100%"><ellipse cx="20" cy="27" rx="14" ry="18" fill="#fff3d6" stroke="#d7c39a" stroke-width="1.5"/><ellipse cx="15" cy="19" rx="4" ry="6" fill="#fff" opacity=".8"/></svg>';
 const CURSOR='<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M3 2l15 11-6.5.8 3.8 7.4-3 1.5-3.7-7.5L3 20z" fill="#fff" stroke="#000" stroke-width="1.4"/></svg>';
@@ -66,38 +65,6 @@ const place=(el,c,w,h)=>{el.style.left=(c.x-w/2)+'px';el.style.top=(c.y-h/2)+'px
              same view draws exactly the same thing. Commands marked .now skip the friend's queue. */
 const R_=(a,b)=>a+Math.random()*(b-a);
 return{
-/* 1 ─ the dinosaur hunts the nearest piece */
-dino:{i:'🦖',n:'Динозавр',rar:'e',live:true,omen:'🌿 Земля здригається від важких кроків…',
-  d:'Динозавр зʼявляється якнайдалі від усіх фігур, цілу хвилину дуже повільно ходить по клітинках і йде до найближчої фігури. Не встиг відвести її — зʼїсть. Встиг — він піде до іншої. Короля не чіпає.',
-  view(A){let d=null,mark=null,pos=null;const W=()=>A.sz()*1.3;
-    const flip=(a,b)=>{const s=d.querySelector('svg');s.style.transform=b.x<a.x-1?'scaleX(-1)':b.x>a.x+1?'':s.style.transform};
-    return{
-      spawn(p){pos=p;d=mk(A.lay,`width:${W()}px;height:${W()*.8}px;z-index:6;filter:drop-shadow(0 5px 4px rgba(0,0,0,.55));transition:transform .2s`,DINO);mark=mk(A.lay,'opacity:0');mark.className='wxDanger';
-        const c=A.center(p),left=c.x<A.sz()*4,off={x:left?-W():A.sz()*8+W(),y:c.y};d.querySelector('svg').style.transform=left?'':'scaleX(-1)';
-        place(d,off,W(),W()*.8);snd.roar();return glide(d,off.x-W()/2,off.y-W()*.4,c.x-W()/2,c.y-W()*.55,2200,{hop:A.sz()*.15}).then(()=>snd.thud(.35))},
-      mark(sq){if(!mark)return;if(!sq){mark.style.opacity=0;return}const c=A.center(sq),sz=A.sz();Object.assign(mark.style,{left:(c.x-sz/2)+'px',top:(c.y-sz/2)+'px',width:sz+'px',height:sz+'px',opacity:1})},
-      step(to,ms){if(!d)return;const a=A.center(pos),b=A.center(to);flip(a,b);pos=to;return glide(d,parseFloat(d.style.left),parseFloat(d.style.top),b.x-W()/2,b.y-W()*.55,ms,{hop:A.sz()*.12}).then(()=>{snd.thud();A.shake(2)})},
-      chomp(){if(!d)return;d.style.transform='scale(1.25) rotate(-8deg)';snd.chomp();setTimeout(()=>{if(d)d.style.transform=''},250)},
-      leave(){if(!d)return;mark&&mark.remove();snd.roar();const a=A.center(pos),sz=A.sz(),ex=a.x<sz*4?-W()*1.5:sz*8+W()*.5;return glide(d,a.x-W()/2,a.y-W()*.55,ex,a.y-W()*.55,1200,{hop:sz*.2})},
-      cleanup(){d&&d.remove();mark&&mark.remove()}}},
-  async run(A){
-    /* it appears on the empty square that is the farthest from every piece */
-    const m0=A.map(),men=Object.keys(m0);const far=ALL.filter(s=>!m0[s]).map(s=>({s,d:Math.min(...men.map(p=>cheb(p,s))),e:Math.min(...men.map(p=>manh(p,s))),r:Math.random()})).sort((a,b)=>b.d-a.d||b.e-a.e||b.r-a.r);
-    let pos=far.length?far[0].s:'d4';
-    await A.banner('Динозавр!','Ціла хвилина: відводь фігури, до яких він іде');await A.fx('spawn',pos);await sleep(900);
-    const T0=now();let eaten=0;
-    while(A.alive()&&now()-T0<60000){
-      const m=A.map();const tg=Object.keys(m).filter(s=>m[s].type!=='k');if(!tg.length)break;
-      tg.sort((a,b)=>cheb(a,pos)-cheb(b,pos)||manh(a,pos)-manh(b,pos)||Math.random()-.5);const t=tg[0];A.threat([t]);A.fx('mark',t);
-      if(t===pos){A.fx('chomp');const p=m[t];
-        const ok=A.kill(t,`Динозавр зʼїв ${colName(p.color)} ${PACC[p.type]} на ${t}.`);await sleep(250);
-        if(ok){eaten++;A.flash(t,'#ff1744')}else{snd.squeak();const n=near(pos).filter(s=>!m[s]);if(n.length)pos=rnd(n)}
-        await sleep(1350);await A.fx('step',pos,2700);continue}
-      const[pf,pr]=fr(pos),[tf,tr]=fr(t);pos=sqN(pf+Math.sign(tf-pf),pr+Math.sign(tr-pr));
-      await A.fx('step',pos,3720);await sleep(780)}
-    A.threat(null);A.fx('mark',null);
-    if(A.alive())await A.fx('leave');
-    if(!eaten)A.say('Ти встиг відвести всі фігури. Динозавр пішов голодним!')}},
 /* 2 ─ fire spreads from square to square: particle flames, embers, smoke, charred squares, then rain.
    Slow: 30 s, a new square about every 4 s. A piece's 6 seconds run only on its owner's turn (so waiting
    never hurts the opponent): then the flames roar orange, otherwise they freeze into small blue ones */
