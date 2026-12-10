@@ -1595,9 +1595,45 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(d.t==='lres'&&!HOST){const u=TWU;if(u&&u.kind==='lord'){clearInterval(u.iv);u.pick(d.q).then(()=>u.close())}return true}
     return false}
   /* the hint arrow: only for the side that got it, only on its own move */
+  /* ---- the best move once the weather is counted (for the hint) ----
+     Stockfish gives its 5 best moves; to them come the moves only the weather allows (sun, rainbow, reverse),
+     moves into portals, "captures" of bubbles and every move of a piece standing on the rails. Each one is
+     scored by the position it really leads to, then judged by the same weather judge as the move badges. */
+  const spHow=sp=>sp.capColor===sp.color?'🔄':sunAt(sp.color)===sp.from&&chebD(sp.from,sp.to)===1?'☀':'🌈';
+  function curWx(mv){const pt=st.portals&&!mv.special?portalExit(mv):null,bubB=st.bub?Object.keys(st.bub):[];
+    return{p:ply,train:st.train?{f:st.train.f,at:st.train.at}:null,frozen:{...st.frozen},bubB,bubA:bubB.filter(q=>q!==mv.to).map(q=>q===mv.from?mv.to:q),dep:st.dep?st.dep.sq:null,portal:pt||null,ghost:st.ghost?{...st.ghost}:null}}
+  async function weatherBest(){
+    const fen=g.fen(),turn=g.turn(),op=turn==='w'?'b':'w';let base;
+    try{base=await coachE.analyse(fen,{depth:12,time:500,multipv:5})}catch(e){return null}
+    if(!me.alive||g.fen()!==fen)return null;const cb=base.cp;
+    const t0=new Chess(fen),legal=t0.moves({verbose:true}).filter(m=>!st.frozen[m.from]),cands=[],seen=new Set();
+    const add=(m,cp)=>{const k=m.from+m.to;if(seen.has(k))return;seen.add(k);cands.push({m,cp})};
+    for(const L of base.lines){const u=L.pv&&L.pv[0];if(!u)continue;const m=legal.find(x=>x.from===u.slice(0,2)&&x.to===u.slice(2,4));if(m)add(m,L.cp)}
+    const F=st.train&&st.train.at-ply<=4?'abcdefgh'[st.train.f]:null;
+    /* captures always: in a dead-drawn position Stockfish rates everything 0 and may leave a free piece out of its top 5 */
+    for(const m of legal){if(m.captured||(st.portals&&portalExit(m))||(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)])||(F&&m.from[0]===F&&m.piece!=='k'))add(m,null)}
+    if(st.sun||st.lane||st.rev)for(const q of Object.keys(mapOf(g))){const pc=g.get(q);if(pc&&pc.color===turn&&!st.frozen[q])for(const sp of specialTargets(q))add({...sp,san:spHow(sp)},null)}
+    let best=null,extra=0;
+    for(const c of cands){const m=c.m;let fenA=null,pop=null;
+      if(m.special)fenA=specialFen(m.from,m.to);
+      else if(st.bub&&m.captured&&st.bub[capSq(m.from,m.to)]){fenA=valid(mapOf(t0),op,fen);pop={sq:capSq(m.from,m.to),p:m.captured}}
+      else{const t=new Chess(fen);t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});fenA=t.fen();const ex=st.portals&&portalExit(m);if(ex){const pf=portalFen(fenA,m.to,ex);if(pf)fenA=pf}}
+      if(!fenA)continue;
+      let cp=c.cp;if(cp==null||pop||(st.portals&&!m.special&&portalExit(m))){if(++extra>24)continue;const a=await evalFen(fenA);if(!me.alive||g.fen()!==fen)return null;if(!a)continue;cp=-a.cp}
+      const loss=wc(cb)-wc(cp),cl=loss<.02?'best':loss<.1?'good':loss<.2?'inaccuracy':loss<.3?'mistake':'blunder';
+      const wx=curWx(m);if(pop)wx.pop=pop;
+      const v=wxVerdict({fenB:fen,fenA,mv:m,wx},cl,loss,null,null);
+      /* specials and portals are already scored by the real position: they get no bonus, only things Stockfish cannot see do */
+      const sc=cp+(v&&v.c==='storm'?(m.special||wx.portal?1:40):v&&v.why?({gamble:-150,inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0):0);
+      /* equal scores: the move that leaves you more material (2 cp per point) */
+      const sc2=sc+2*matFor(fenA,turn);
+      if(!best||sc2>best.sc)best={sc:sc2,m,v,wx}}
+    if(!best)return null;const W=best.m.special||best.wx.portal||(best.v&&best.v.c==='storm');
+    return{from:best.m.from,to:best.m.to,storm:!!W,why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
+  /* the hint arrow: only for the side that got it, only on its own move */
   function showHint(){if(!st.hint||over||!me.alive)return;const c=st.hint.c;if(g.turn()!==c)return;if((opt.mode==='bot'||NETM)&&c!==human)return;const fen=g.fen();
-    evalFen(fen).then(a=>{if(!a||!a.best||!me.alive||g.fen()!==fen||!st.hint)return;board.setArrows([{from:a.best.slice(0,2),to:a.best.slice(2,4),c:'g'}]);
-      if(!st.hint.shown){st.hint.shown=1;log.push({e:`💡 Підказка: найкращий хід ${a.best.slice(0,2)}→${a.best.slice(2,4)}`});snd&&snd('good');render();board.setArrows([{from:a.best.slice(0,2),to:a.best.slice(2,4),c:'g'}])}}).catch(()=>{})}
+    weatherBest().then(b=>{if(!b||!me.alive||g.fen()!==fen||!st.hint)return;const arr=[{from:b.from,to:b.to,c:b.storm?'t':'g'}];board.setArrows(arr);
+      if(!st.hint.shown){st.hint.shown=1;log.push({e:`💡 Підказка: найкращий хід ${b.from}→${b.to}${b.storm?` ϟ з урахуванням погоди${b.why?': '+b.why:''}`:''}`});snd&&snd('good');render();board.setArrows(arr)}}).catch(e=>console.warn('hint',e))}
   async function showEvent(k,res){
     if(!me.alive)return;if(VW!=null)exitView();busy=true;const ev=EVENTS[k]||{i:'🌫',n:'Погода'}; /* (a friend with an older version may send a removed event) */
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
