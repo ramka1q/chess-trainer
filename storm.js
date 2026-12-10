@@ -1379,7 +1379,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   }
   /* ---- weather surprises: every 15 moves, they change how the NEXT event arrives ---- */
   function twPick(){const ks=Object.keys(TWISTS);const tot=ks.reduce((a,k)=>a+RAR[TWISTS[k].rar].w,0);let x=Math.random()*tot;for(const k of ks){x-=RAR[TWISTS[k].rar].w;if(x<=0)return k}return ks[0]}
-  const other=c=>c==='w'?'b':'w',CN={w:'Білі',b:'Чорні'},CK={w:'♔',b:'♚'};
+  const oppC=c=>c==='w'?'b':'w',CN={w:'Білі',b:'Чорні'},CK={w:'♔',b:'♚'};
   const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
   function matFor(fen,c){let v=0;for(const row of new Chess(fen).board())for(const p of row)if(p)v+=p.color===c?VAL[p.type]:-VAL[p.type];return v}
   /* how good an event result is for colour c (material only, a little noise) */
@@ -1473,7 +1473,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     let done=null;const allIn=new Promise(r=>done=r);
     u.on((c,k)=>{if(NETM)netSend({t:'vt',c,k});if(u.votes.w&&u.votes.b)done()});
     await sleep(800);if(!me.alive){u.close();return null}u.timer(3000);
-    if(opt.mode==='bot'){const bc=other(human);const best=cards.map(k=>({k,s:scoreRes(k,bc)})).sort((a,b)=>b.s-a.s)[0].k;setTimeout(()=>{if(TWU===u)u.set(bc,best)},700+Math.random()*1300)}
+    if(opt.mode==='bot'){const bc=oppC(human);const best=cards.map(k=>({k,s:scoreRes(k,bc)})).sort((a,b)=>b.s-a.s)[0].k;setTimeout(()=>{if(TWU===u)u.set(bc,best)},700+Math.random()*1300)}
     await Promise.race([allIn.then(()=>sleep(450)),sleep(3000)]);if(!me.alive){u.close();return null}
     const r=voteWinner(cards,u.votes);if(NETM)netSend({t:'vres',k:r.k,cand:r.cand});
     await u.result(r.k,r.cand);u.close();
@@ -1752,8 +1752,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     afterMove(mv);
   }
   me._tw=k=>{st.twist=k;nextAt=ply+1;render();return'ok'};
+  /* gallery: the whole surprise at once — the card, then the vote or the lord, then the event */
+  me._twDemo=k=>{if(busy||over)return'busy';busy=true;(async()=>{await twAnnounce(k);if(!me.alive)return;let ev=null,extra={};
+      if(k==='vote')ev=await runVote(voteCards(rnd(forecast.filter(okEv).length?forecast.filter(okEv):forecast)));else{const r=await runLord();if(r){ev=r.k;if(r.sq)extra={at:r.sq,lord:r.c}}}
+      if(!me.alive)return;if(ev)await runEvent(ev,extra)})().finally(()=>{busy=false;render()});return'ok'};
   me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{test:true,crowP:p||{type:'p',color:'w'},ufoP:p||{type:'n',color:'w'},depSq:k==='depSpin'?rnd(nonKings(mapOf(g))):null}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
-  function stop(keepNet){me.alive=false;try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
+  function stop(keepNet){me.alive=false;try{TWU&&TWU.close()}catch(e){}document.querySelectorAll('.wxTw,.wxTwAnn').forEach(e=>e.remove());try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
     if(W3.on){W3.speed=20}
     if(NETM&&!keepNet){netSend({t:'bye'});netClose()}}
 
@@ -1849,11 +1853,13 @@ function galleryPick(){
   const list=[...POOL,'ufoBack','crowBack','ghostGone','trainGo','depSpin'];
   modal(`<h2>🎬 Галерея анімацій</h2><div style="text-align:left;max-height:62vh;overflow:auto">
     <h4 style="margin:12px 0 6px">⚔️ Мат, рокіровка, перетворення</h4><div class="list">${CHKDEMO.map((d,i)=>`<div class="it" data-gx="${i}"><img src="${PIC('w',d.img)}" width="28"><span class="nm">${d.n}</span></div>`).join('')}</div>
+    <h4 style="margin:12px 0 6px">🎴 Сюрпризи погоди</h4><div class="list">${Object.keys(TWISTS).map(k=>`<div class="it" data-gt="${k}"><span style="font-size:22px;width:30px;text-align:center">${TWISTS[k].i}</span><span class="nm">${TWISTS[k].n}</span><span class="tag" style="background:${RAR[TWISTS[k].rar].col};color:#111">${RAR[TWISTS[k].rar].n}</span></div>`).join('')}</div>
     <h4 style="margin:12px 0 6px">🌪 Погода</h4><div class="list">${list.map(k=>`<div class="it" data-gk="${k}"><span style="font-size:22px;width:30px;text-align:center">${EVENTS[k].i}</span><span class="nm">${EVENTS[k].n}${k==='depSpin'?' (крутить)':''}</span><span class="tag" style="background:${RAR[EVENTS[k].rar].col};color:#111">${RAR[EVENTS[k].rar].n}</span></div>`).join('')}</div></div>
     <label class="small" style="display:flex;gap:6px;margin-top:10px;cursor:pointer;text-align:left"><input type="checkbox" id="galFull" ${GAL_FULL?'checked':''}> 🐢 Погода: повна повільна версія (у грі вона коротка, ~1 сек)</label>
     <button class="btn g" style="width:100%;margin-top:10px" onclick="closeModal()">Закрити</button>`);
   $('#galFull').onchange=e=>{GAL_FULL=e.target.checked};
   document.querySelectorAll('[data-gk]').forEach(e=>e.onclick=()=>{closeModal();galleryRun(GAL_FEN,r=>r._ev(e.dataset.gk,{type:'b',color:'b'}))});
+  document.querySelectorAll('[data-gt]').forEach(e=>e.onclick=()=>{closeModal();galleryRun(GAL_FEN,r=>r._twDemo(e.dataset.gt))});
   document.querySelectorAll('[data-gx]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();closeModal();const d=CHKDEMO[+e.dataset.gx];galleryRun(d.fen,r=>{if(d.bub)r._setup(d.fen,{bub:Object.fromEntries(d.bub.map(q=>[q,1])),bubUntil:999});r._mv(...d.m)})});
 }
 function galleryRun(fen,act){
