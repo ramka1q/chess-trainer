@@ -864,6 +864,9 @@ const CSS=`
 .wxLog{max-height:190px;overflow:auto;font-size:13px;line-height:1.55}
 .wxNav{display:flex;align-items:center;gap:6px;margin:2px 0 8px}.wxNav .btn{min-width:38px;padding:4px 8px}.wxNavT{flex:1;text-align:center;font-size:13px;opacity:.8}
 .wxPast{background:rgba(255,213,79,.12);border:1px solid rgba(255,213,79,.5);border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:13px}
+.hdBoardBack{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:40;padding:10px 18px;border:0;border-radius:22px;background:rgba(20,20,20,.88);color:#fff;font:700 clamp(13px,calc(var(--bs)/28),17px) system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.85);animation:hdIn .3s ease-out}
+.hdBoardBack:hover{background:#81B64C}
+@keyframes hdIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
 .wxLog .e{background:rgba(116,155,191,.16);border-left:3px solid #749BBF;padding:3px 7px;margin:4px 0;border-radius:3px}
 .wxLog .hintQ{width:20px;height:20px;border-radius:50%;border:0;background:#81B64C;color:#fff;font-weight:800;font-size:12px;line-height:20px;padding:0;cursor:pointer;vertical-align:middle;margin-left:4px}.wxLog .hintQ:hover{background:#95c95e}
 @media (pointer:coarse){.wxLog .hintQ{width:28px;height:28px;line-height:28px;font-size:15px}}
@@ -1051,12 +1054,15 @@ function StormRun(opt){
      then the move (green) and how the game goes on, one step at a time with a short caption */
   let DEMO=0,DMSG=null;
   board.onQm=sq=>{if(!me.alive||DEMO||!HQ||sq!==HQ.sq||g.fen()!==HQ.fen)return false;snd&&snd('click');hintDemo(HQ);return true};
-  function demoEnd(){if(!DEMO)return;DEMO=0;DMSG=null;board.g=g;board.marks={};board.arrows=HQ&&g.fen()===HQ.fen?[{from:HQ.from,to:HQ.to,c:HQ.k==='storm'?'t':'g'}]:[];board.last=liveLast0;board.sel=null;board.skipAnim=true;board.render();render()}
+  function demoEnd(){document.querySelectorAll('.hdBoardBack').forEach(e=>e.remove());if(!DEMO)return;DEMO=0;DMSG=null;board.g=g;board.marks={};board.arrows=HQ&&g.fen()===HQ.fen?[{from:HQ.from,to:HQ.to,c:HQ.k==='storm'?'t':'g'}]:[];board.last=liveLast0;board.sel=null;board.skipAnim=true;board.render();render()}
   let liveLast0=null;
   async function hintDemo(Q){
     const my=++DEMO,b=Q.b,m=b.m,fen=Q.fen,c=m.color,op=c==='w'?'b':'w',t0=new Chess(fen),cap=w=>w[0].toUpperCase()+w.slice(1);
     const alive=()=>{const ok=DEMO===my&&me.alive&&g.fen()===fen;if(!ok&&DEMO===my)demoEnd();return ok};
     liveLast0=board.last;const lines=[];
+    /* the way back sits on the board itself, where the eyes already are */
+    {document.querySelectorAll('.hdBoardBack').forEach(e=>e.remove());const bk=document.createElement('button');bk.className='hdBoardBack';bk.textContent='↩ Повернутись до гри';
+      bk.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();demoEnd()});const be=$('#board');if(be)be.appendChild(bk)}
     const say=fin=>{DMSG={k:'good',h:`<div class="t">💡 Чому ${esc(Q.from)}→${esc(Q.to)}?</div>${lines.map(x=>`<div style="margin:3px 0">${x}</div>`).join('')}${fin||''}<div style="margin-top:8px"><button class="chip" id="hdBack" style="background:#eee;color:#222">↩ Повернутись до гри</button></div>`};render(DMSG);const cb=$('#coachBox');if(cb&&cb.getBoundingClientRect().top<0)cb.scrollIntoView({block:'nearest'})};
     const show=(t,last,arrows,marks)=>{board.g=t;board.last=last;board.arrows=arrows||[];board.marks=marks||{};board.badge=null;board.sel=null;board.render(last||undefined)};
     show(new Chess(fen),null,[],{[m.to]:'pick'});say('<div class="mut small">Дивись на дошку…</div>');
@@ -2024,7 +2030,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       if(k==='vote')ev=await runVote(voteCards(rnd(forecast.filter(okEv).length?forecast.filter(okEv):forecast)));else if(k==='pick')ev=await runPick();else{const r=await runLord();if(r){ev=r.k;if(r.sq)extra={at:r.sq,lord:r.c}}}
       if(!me.alive)return;if(ev)await runEvent(ev,extra)})().finally(()=>{busy=false;render()});return'ok'};
   me._ev=(k,p)=>{if(busy||over||(NETM&&!HOST))return'busy';runEvent(k,{test:true,crowP:p||{type:'p',color:'w'},ufoP:p||{type:'n',color:'w'},depSq:k==='depSpin'?rnd(nonKings(mapOf(g))):null}).then(()=>{busy=false;render();sendReady();if(opt.mode==='bot'&&g.turn()!==human&&!over)botMove()});return'ok'};
-  function stop(keepNet){me.alive=false;try{TWU&&TWU.close()}catch(e){}document.querySelectorAll('.wxTw,.wxTwAnn').forEach(e=>e.remove());try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
+  function stop(keepNet){me.alive=false;try{TWU&&TWU.close()}catch(e){}document.querySelectorAll('.wxTw,.wxTwAnn,.hdBoardBack').forEach(e=>e.remove());try{me.closeQuill&&me.closeQuill()}catch(e){}document.querySelectorAll('.wxLetter').forEach(e=>e.remove());document.removeEventListener('keydown',histKey);if(st.live){try{st.live.cleanup()}catch(e){}st.live=null}$('#evalbar').style.visibility='';if(RV&&RV.back){const b=RV.back;RV=null;try{b()}catch(e){}}delete board.targets;delete board.render;$('#board').style.visibility='';board.arrows=[];
     if(W3.on){W3.speed=20}
     if(NETM&&!keepNet){netSend({t:'bye'});netClose()}}
 
