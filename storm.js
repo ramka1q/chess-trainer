@@ -146,7 +146,7 @@ const EVENTS={
         for(const q of ps){const t={...m,[q]:{type:'q',color:c}};if(!valid(t,X.turn,X.fen))continue;m[q]={type:'q',color:c};ch.push({t:'kill',sq:q,p:{type:'p',color:c},how:'crown'},{t:'add',sq:q,p:{type:'q',color:c},how:'crown'});done.push(`${c==='w'?'білий':'чорний'} пішак на ${q}`);break}}
       if(!done.length)return null;const fen=valid(m,X.turn,X.fen);if(!fen)return null;
       return{fen,ch,note:`Коронація! ${done.join(' і ')} ${done.length>1?'стали ферзями':'став ферзем'}.`}}},
-  kswap:{i:'🔀',n:'Королі міняються',rar:'l',omen:'👑 Корони на королях тихо дзвенять…',
+  kswap:{i:'🔀',n:'Королі міняються',rar:'m',omen:'👑 Корони на королях тихо дзвенять…',
     d:'Білий і чорний королі злітають і міняються місцями. Ударна хвиля від приземлення відкидає фігури, що били б короля на новому місці; кому нема куди відлетіти, той злітає з дошки. Рокіровок після цього вже не буде.',
     apply(m0,X){
       const wk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='w'),bk=Object.keys(m0).find(q=>m0[q].type==='k'&&m0[q].color==='b');if(!wk||!bk)return null;
