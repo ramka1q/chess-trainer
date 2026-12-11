@@ -1457,8 +1457,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP,train:extra.train||st.train,depSq:extra.depSq,crowP:extra.crowP,ghost:extra.ghost||st.ghost,grave:st.grave,test:extra.test,at:extra.at,lord:extra.lord};
     let res;
     /* the hint goes to whoever stands worse: the engine decides */
-    if(k==='hint'&&!extra.res){let c=null;try{const a=await Promise.race([evalFen(fen),sleep(2500).then(()=>null)]);if(a&&a.cp!=null)c=a.cp<0?turn:(turn==='w'?'b':'w')}catch(e){}if(!me.alive)return;if(!c)c=turn;
-      extra={...extra,res:{fen,ch:[],hint:{c},note:`Підказка дісталася ${c==='w'?'білим':'чорним'}: у них зараз гірша позиція. Перед їхнім ходом зʼявиться зелена стрілка з найкращим ходом.`}}}
+    /* it starts only on that side's turn, so the arrow shows at once: if the other side is to move, the event waits one move */
+    if(k==='hint'&&!extra.res){let c=st.hintWait||null;st.hintWait=null;
+      if(!c){try{const a=await Promise.race([evalFen(fen),sleep(2500).then(()=>null)]);if(a&&a.cp!=null)c=a.cp<0?turn:(turn==='w'?'b':'w')}catch(e){}if(!me.alive)return;if(!c)c=turn;
+        if(c!==turn){st.hintWait=c;upcoming='hint';nextAt=ply+1;render();return}}
+      c=turn;
+      extra={...extra,res:{fen,ch:[],hint:{c},note:`Підказка дісталася ${c==='w'?'білим':'чорним'}: у них зараз гірша позиція. Зелена стрілка показує найкращий хід.`}}}
     res=extra.res||ev.apply(map0,X);
     if(!res)res={fen,ch:[],miss:true,note:`${ev.n} пройшов${k==='crow'?'ла':''} повз: на дошці нічого не змінилося.`};
     if(NETM)netSend({t:'ev',k,res});
