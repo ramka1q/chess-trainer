@@ -1787,7 +1787,8 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       const modeled=v&&(v.c==='gamble'||/поїзд|рейк/.test(v.why||'')&&TL<=2||/бульбашк/.test(v.why||'')||m.special||wx.portal);
       const sc=cp+(!v||modeled?(v&&v.c==='storm'?1:0):v.c==='storm'?40:({inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0));
       /* equal scores: the move that leaves you more material (6 cp per point in a level position, where engine noise is bigger than the gain; 2 otherwise) */
-      const sc2=sc+(Math.abs(cp)<80?6:2)*matFor(fenE,turn);
+      /* when the engine calls it level (a dead draw, or noise of a few cp) the material on the board decides: a free piece is taken */
+      const sc2=sc+(Math.abs(cp)<80?15:Math.abs(cp)<250?4:2)*matFor(fenE,turn);
       const rec={sc:sc2,m,v,wx,cp,pv:c.pv&&!gamble&&fenE===fenA?c.pv:null,after:!c.pv||gamble||fenE!==fenA,lost:cut.lost,thr:r.thr,dm:r.dm,gamble};
       scored.push(rec);if(!best||sc2>best.sc)best=rec}
     if(!best)return null;
@@ -2259,7 +2260,7 @@ const CHKDEMO=[
 /* the hint's "?" demos for the admin gallery: one scene per idea the hint knows */
 const HINT_DEMOS=[
   {n:'Рятувати фігуру з-під удару',fen:'4k3/p7/8/3p4/4N3/8/8/4K3 w - - 0 1'},
-  {n:'Забрати безкоштовну фігуру',fen:'4k3/p7/8/8/8/8/1n6/2B1K3 w - - 0 1'},
+  {n:'Забрати безкоштовну фігуру',fen:'4k3/p4p2/8/8/8/8/1n3PP1/2B1K3 w - - 0 1'},
   {n:'Поїзд: втекти з рейок',fen:'4k3/p7/8/8/3N4/8/8/4K3 w - - 0 1',st:(s,p)=>{s.train={f:3,dir:1,at:p+1}}},
   {n:'Поїзд: віддати коня, забрати ферзя',fen:'4k3/p7/8/7q/3N4/8/4B3/4K3 w - - 0 1',st:(s,p)=>{s.train={f:3,dir:1,at:p+2}}},
   {n:'Поїзд: замерзлого коня не врятувати',fen:'4k3/p7/7p/8/3N4/8/8/2B1K3 w - - 0 1',st:(s,p)=>{s.frozen={d4:5};s.train={f:3,dir:1,at:p+2}}},
