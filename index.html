@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.16.0" defer></script>
-<script src="storm.js?v=2.23.3" defer></script>
+<script src="storm.js?v=2.24.0" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.23.3';
+const APP_VERSION='2.24.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -3512,6 +3512,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.24.0':['💡 Підказка точніше рахує погоду: бульбашка, що тримає кілька ходів, поїзд, який зараз зіб’є фігуру суперника, привид, що тане, мат через портал','💡 Показ «закрити автомат» тепер іде по черзі: що було б, якби суперник став на автомат, і чому твій хід йому це не дає','🛠 Адмінка: 21 показ підказки замість 11 (мат, вилка, перетворення, мороз, поїзд, портал, привид, перевертання, райдуга)'],
   '2.23.3':['💡 Підказка знає, що бульбашка тримає й на твоєму наступному ході: фігуру в бульбашці не можна просто забрати наступним ходом, тож коли їй нікуди тікати, підказка радить спершу лопнути бульбашку','💡 Фігура у своїй бульбашці не вважається такою, що висить: підказка не радить її рятувати'],
   '2.23.2':['💡 Коли Stockfish вважає позицію рівною (наприклад, нічия), підказка все одно радить забрати безкоштовну фігуру, а не тихий хід'],
   '2.23.1':['💡 Підказка починається тоді, коли ходить той, кому вона дісталася: стрілка з’являється одразу разом з подією, а не після ще одного ходу'],

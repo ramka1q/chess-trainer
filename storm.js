@@ -1075,14 +1075,25 @@ function StormRun(opt){
     await sleep(700);if(!alive())return;
     /* 1. what is wrong right now (red) */
     const W=b.wx||{};let pre=null;
-    if((b.depBlock&&b.depBlock.dm)||(b.depGuard&&b.depGuard.dm)){const D=(b.depBlock&&b.depBlock.dm)||b.depGuard.dm;pre=[[{from:D.from,to:D.to,c:'r'}],`🎰 Інакше суперник став би ${NAME[D.p]==='тура'?'турою':NAME[D.p]==='пішак'?'пішаком':NAME[D.p]==='ферзь'?'ферзем':NAME[D.p]==='кінь'?'конем':'слоном'} на автомат (${D.to}). Він ${b.wNow>.25?'програє, тож йому вигідно ризикнути':'ризикнув би'}.`,{[D.to]:'pick'}]}
+    let depDone=false;
+    if((b.depBlock&&b.depBlock.dm)||(b.depGuard&&b.depGuard.dm)){const D=(b.depBlock&&b.depBlock.dm)||b.depGuard.dm,ON=op==='w'?'білі':'чорні',INS={p:'пішаком',n:'конем',b:'слоном',r:'турою',q:'ферзем'}[D.p]||'фігурою';
+      /* a "what if": the opponent's piece walks onto the machine, then everything goes back and our move shows why it cannot */
+      show(new Chess(fen),null,[{from:D.from,to:D.to,c:'r'}],{[D.to]:'pick'});lines.push(`🎰 Що було б після звичайного ходу: ${ON} стали б ${INS} на автомат (червона стрілка).`);say('');await sleep(1700);if(!alive())return;
+      {const mp=mapOf(t0);mp[D.to]=mp[D.from];delete mp[D.from];const fv=valid(mp,c,fen);if(fv){show(new Chess(fv),[D.from,D.to],[],{[D.to]:'pick'});snd&&snd('move');lines.push(`…і крутили б автомат: ${b.wNow>.25?`${ON} програють, тож ризик їм вигідний: 35%, що фігура покращиться або подвоїться`:'для них це вигідний ризик'}.`);say('');await sleep(1800);if(!alive())return}}
+      const tt=new Chess(fen);tt.move({from:m.from,to:m.to,promotion:m.promotion||'q'});
+      const how=tt.in_check()?`шах, і ${ON} мусять рятувати короля, а не йти на автомат`:attackersOf(tt,D.to,c).length>attackersOf(t0,D.to,c).length?`автомат тепер під ударом: якщо фігура стане туди й уціліє, ти її забереш`:`після нього ставати на автомат ${ON==='білі'?'білим':'чорним'} уже невигідно`;
+      show(new Chess(fen),null,[],{[m.to]:'pick'});lines.push(`Тому граємо інакше: ${how}.`);say('');await sleep(1500);if(!alive())return;depDone=true}
+    if(depDone){}
     else if(b.why&&/заморож/.test(b.why)&&(()=>{const q=Object.keys(st.frozen).find(x=>{const pc=t0.get(x);return pc&&pc.type!=='k'});return q})()){const q=Object.keys(st.frozen).find(x=>{const pc=t0.get(x);return pc&&pc.type!=='k'}),pc=t0.get(q);pre=[[],`❄ ${cap(NAME[pc.type])} на <b>${q}</b> замерз${pc.type==='r'?'ла':''}: ${pc.color===c?'тікати не може, тож його треба берегти':'втекти не може, тож на нього можна напасти'}.`,{[q]:'pick'}]}
     else if(b.gamble){pre=[[],`🎰 Автомат на <b>${b.depSq}</b>: 65% фігура зникне, 35% покращиться або подвоїться. ${b.wNow<-.25?'Ти програєш, тож ризик вигідний.':'Тут ризик вигідний.'}`,{[b.depSq]:'pick'}]}
     else if(b.railLost&&b.railLost.length&&!(W.train&&m.from[0]===b.RF)){const L=b.railLost[0];pre=[[{from:b.RF+'8',to:b.RF+'1',c:'r'}],`🚂 Поїзд проїде по лінії <b>${b.RF}</b> ${b.TL<=1?'одразу після твого ходу':'після ходу суперника'}: ${NAME[L.t]} на ${L.sq} ${L.run?'загине, якщо не тікати. Але є дещо краще…':'однаково не встигне втекти.'}`,{[L.sq]:'pick'}]}
     else if(W.train&&!m.special&&m.from[0]==='abcdefgh'[W.train.f]){const F=m.from[0];pre=[[{from:F+'8',to:F+'1',c:'r'}],`🚂 Поїзд от-от проїде по лінії <b>${F}</b>, а ${NAME[m.piece]} стоїть на рейках.`]}
+    else if((()=>{const q=bubSafe(t0,c,m.from);return q})()){const q=bubSafe(t0,c,m.from),pc=t0.get(q),a=attackersOf(t0,q,op)[0];pre=[[{from:a.sq,to:q,c:'r'}],`🫧 ${cap(NAME[pc.type])} на <b>${q}</b> під ударом, але ${pc.type==='r'?'вона':'він'} у бульбашці: суперник може тільки лопнути її. Тож ${pc.type==='r'?'її':'його'} можна не рятувати.`,{[q]:'pick'}]}
+    else if(ghostMelt(op)){const G=st.ghost;pre=[[],`👻 ${cap(NAME[G.type])}-привид на <b>${G.sq}</b> розтане ще до ходу суперника, тож ${G.type==='r'?'вона':'він'} нічого не захищає.`,{[G.sq]:'pick'}]}
+    else if(b.TL<=1&&b.RF&&(()=>{for(let r=1;r<=8;r++){const pc=t0.get(b.RF+r);if(pc&&pc.color===op&&pc.type!=='k')return true}return false})()){let q=null;for(let r=1;r<=8;r++){const pc=t0.get(b.RF+r);if(pc&&pc.color===op&&pc.type!=='k'){q=b.RF+r;break}}const pc=t0.get(q);pre=[[{from:b.RF+'8',to:b.RF+'1',c:'r'}],`🚂 Поїзд проїде по лінії <b>${b.RF}</b> одразу після твого ходу й сам зіб'є ${ACC[pc.type]} на ${q}. Бити ${pc.type==='r'?'її':'його'} не треба: краще забрати щось інше.`,{[q]:'pick'}]}
     else if(W.pop)pre=[[],`🫧 ${cap(ACC[W.pop.p])} на ${W.pop.sq} у бульбашці: забрати ${W.pop.p==='r'?'її':'його'} зараз не вийде.`,{[W.pop.sq]:'pick'}];
     else if(m.piece!=='k'&&hangW(t0,m.from)){const a=attackersOf(t0,m.from,op)[0];if(a)pre=[[{from:a.sq,to:m.from,c:'r'}],`Зараз суперник може забрати ${ACC[m.piece]} на <b>${m.from}</b> (червона стрілка).`]}
-    if(!pre){const B0=t0.board();for(let r=0;r<8&&!pre;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
+    if(!pre&&!depDone){const B0=t0.board();for(let r=0;r<8&&!pre;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
       if(sq!==m.from&&hangW(t0,sq)){const a=attackersOf(t0,sq,op)[0];if(a){pre=[[{from:a.sq,to:sq,c:'r'}],`Зараз під ударом ${ACC[q.type]} на <b>${sq}</b> (червона стрілка).`];break}}}}
     if(pre){show(new Chess(fen),null,pre[0],pre[2]||{[m.to]:'pick'});lines.push(pre[1]);say('');await sleep(1900);if(!alive())return}
     /* 2. the move itself */
@@ -1093,7 +1104,7 @@ function StormRun(opt){
       if(W.pop){show(new Chess(fen),[m.from,m.to],[{from:m.from,to:m.to,c:'g'}],{[W.pop.sq]:'pick'});snd&&snd('move');lines.push(`1. ${cap(NAME[m.piece])} б'є по бульбашці…`);say('');await sleep(1500);if(!alive())return;
         show(t,null,[{from:m.to,to:m.from,c:'t'}],{});snd&&snd('move');lines.push(`…вона лопає, ${NAME[m.piece]} відскакує назад. Тепер ${ACC[W.pop.p]} знову можна брати.`)}
       else{show(t,[m.from,W.portal||m.to],[{from:m.from,to:m.to,c:'t'}].concat(W.portal?[{from:m.to,to:W.portal,c:'t'}]:[]),{});snd&&snd(m.captured?'capture':'move');
-        lines.push(`1. ${m.special?`🌦 ${cap(NAME[m.piece])} ходить так, як дозволяє тільки погода`:`🌀 ${cap(NAME[m.piece])} стрибає в портал і виходить на <b>${W.portal}</b>`}${m.captured?` і забирає ${ACC[m.captured]}`:''}.`)}
+        lines.push(`1. ${m.special?`🌦 ${cap(NAME[m.piece])} ходить так, як дозволяє тільки погода`:`🌀 ${cap(NAME[m.piece])} стрибає в портал і виходить на <b>${W.portal}</b>`}${m.captured?` і забирає ${ACC[m.captured]}`:''}${t.in_checkmate()?' — <b>мат</b>':t.in_check()?' — шах':''}.`)}
       say('');await sleep(1700);if(!alive())return}
     else{
       t=new Chess(fen);mv=t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});
@@ -1111,7 +1122,8 @@ function StormRun(opt){
           await sleep(1400);if(!alive())return;if(t.game_over())break}}
     }
     /* the point in one line */
-    const key=(Q.why||[]).filter(x=>!/^Оцінка|^Як може|^Майже|^Інші ходи|^Наступний/.test(x)).slice(0,2);
+    const keyAll=(Q.why||[]).filter(x=>!/^Оцінка|^Як може|^Майже|^Інші ходи|^Наступний/.test(x)),mateL=keyAll.find(x=>/Це мат/.test(x));
+    const key=(mateL?[mateL,...keyAll.filter(x=>x!==mateL)]:keyAll).slice(0,3);
     const gap=(Q.why||[]).find(x=>/єдиний/.test(x));
     say(`<div style="margin-top:6px"><b>Висновок:</b> ${(key.length?key:[(Q.why||[])[0]||'']).join(' ')}${gap&&!key.includes(gap)?' '+gap:''}</div>`);
   }
@@ -1750,7 +1762,14 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       if(ctx.bub2&&ctx.bub2.length&&a0.best&&calls<BUDGET){const t3=new Chess(fenE),u=a0.best,x3=t3.move(uciObj(u));
         if(x3&&!t3.game_over()){const bs=ctx.bub2.map(q=>q===x3.from?x3.to:q),all3=t3.moves({verbose:true}),ok3=all3.filter(y=>{if(ctx.fz2&&ctx.fz2[y.from])return false;
             if(y.captured){const cs=y.flags.includes('e')?y.to[0]+y.from[1]:y.to;if(bs.includes(cs))return false}return true});
-          if(ok3.length&&ok3.length<all3.length){calls++;const a3=await evalR(t3.fen(),ok3.map(mUci).join(' '));if(a3&&a3.cp!=null)w0=wc(a3.cp)}}}
+          if(calls<BUDGET){calls++;let a3=null;const sm3=ok3.length&&ok3.length<all3.length?ok3.map(mUci).join(' '):null;
+            try{a3=await coachE.analyse(t3.fen(),{depth:11,time:300,...(sm3?{searchmoves:sm3}:{})})}catch(e){}
+            if(a3&&a3.cp!=null){let pen=0;const pv=(a3.lines&&a3.lines[0]&&a3.lines[0].pv)||[],t4=new Chess(t3.fen());let bb=bs.slice();
+              /* walk the line: our "capture" of a piece whose bubble still holds then gives back that piece's worth */
+              for(let i=0;i<Math.min(pv.length,9);i++){const x4=t4.move(uciObj(pv[i]));if(!x4)break;const cs=x4.captured?(x4.flags.includes('e')?x4.to[0]+x4.from[1]:x4.to):null;
+                if(cs&&bb.includes(cs)){if(x4.color===turn&&ply+2+i<st.bubUntil){pen=100*(VAL[x4.captured]||0);break}bb=bb.filter(q=>q!==cs)}
+                bb=bb.map(q=>q===x4.from?x4.to:q)}
+              w0=wc(a3.cp-pen)}}}}
       if(!dep.length||calls+2>BUDGET)return{w:w0,thr:0};
       /* the opponent's best spin, judged by all three outcomes */
       calls++;const ad=await evalR(fenE,dep.map(mUci).join(' '));if(!ad||!ad.best)return{w:w0,thr:0};
@@ -1796,7 +1815,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       const sc=cp+(!v||modeled?(v&&v.c==='storm'?1:0):v.c==='storm'?40:({inaccuracy:-80,mistake:-250,blunder:-600,good:0}[v.c]||0));
       /* equal scores: the move that leaves you more material (6 cp per point in a level position, where engine noise is bigger than the gain; 2 otherwise) */
       /* when the engine calls it level (a dead draw, or noise of a few cp) the material on the board decides: a free piece is taken */
-      const sc2=sc+(Math.abs(cp)<80?15:Math.abs(cp)<250?4:2)*matFor(fenE,turn);
+      const sc2=sc+(Math.abs(cp)<80?15:10)*matFor(fenE,turn);
       const rec={sc:sc2,m,v,wx,cp,pv:c.pv&&!gamble&&fenE===fenA?c.pv:null,after:!c.pv||gamble||fenE!==fenA,lost:cut.lost,thr:r.thr,dm:r.dm,gamble};
       scored.push(rec);if(!best||sc2>best.sc)best=rec}
     if(!best)return null;
@@ -1817,6 +1836,10 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   /* the part of Stockfish's line worth showing: captures, checks, promotions and new attacks on a piece;
      it stops at the first quiet move, so a plain move shows no line at all and a trade shows just the trade */
   /* hanging, by the storm's rules: a piece in a bubble that still holds for the reply cannot be taken */
+  /* our attacked piece that a bubble keeps safe for the reply (not the one we move) */
+  function bubSafe(t,c,skip){if(!st.bub||!(ply+1<st.bubUntil))return null;for(const q of Object.keys(st.bub)){if(q===skip)continue;const pc=t.get(q);if(pc&&pc.color===c&&pc.type!=='k'&&VAL[pc.type]>=3&&isHangingAt(t,q))return q}return null}
+  /* the opponent's ghost melts before the reply */
+  function ghostMelt(op){const G=st.ghost;return G&&G.color===op&&ply+1>=G.until&&g.get(G.sq)?true:false}
   function hangW(t,sq){return !(st.bub&&st.bub[sq]&&ply+1<st.bubUntil)&&isHangingAt(t,sq)}
   function keyLine(fen0,pv){const tt=new Chess(fen0),out=[];if(!pv)return out;
     for(const u of pv.slice(0,7)){const x=tt.move(uciObj(u));if(!x)break;
@@ -1826,31 +1849,41 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   function hintWhy(b){
     const m=b.m,fen=b.fen,c=m.color,op=c==='w'?'b':'w',out=[],nm=NAME[m.piece],t0=new Chess(fen),fem=m.piece==='r',cap=w=>w[0].toUpperCase()+w.slice(1);
     if(b.storm&&b.why)out.push(`🌦 <b>Погода:</b> ${b.why}.`);
+    {const c0=new Chess(b.fen).turn(),q=bubSafe(new Chess(b.fen),c0,b.m.from);if(q){const pc=new Chess(b.fen).get(q);out.push(`🫧 ${cap(NAME[pc.type])} на ${q} у бульбашці: суперник може тільки лопнути її, тож рятувати не треба.`)}
+     if(ghostMelt(c0==='w'?'b':'w')&&!/привид/.test(b.why||''))out.push(`👻 Привид суперника на ${st.ghost.sq} розтане до його ходу: він нічого не захищає.`)}
     if(m.special)out.push(`Цей хід дає тільки погода (${{'☀':'сонце: фігура ходить як король','🌈':'райдуга: по ній фігура їде як тура','🔄':'перевертання: можна бити свої фігури'}[m.san]||'особливий хід'}). Звичайний Stockfish його не бачить.`);
     if(b.railLost&&b.railLost.length){const L=b.railLost.sort((x,y)=>VAL[y.t]-VAL[x.t])[0];
       const when=b.TL<=1?'одразу після цього ходу':'після ходу суперника',it=L.t==='r'?'її':'його';
       out.push(L.run?`🚂 ${cap(ACC[L.t])} на ${L.sq} поїзд зіб'є (${when}), але це не страшно: ${m.captured?`забрати ${ACC[m.captured]} вигідніше, ніж рятувати ${it}`:`цей хід важливіший, ніж рятувати ${it}`}.`
         :`🚂 ${cap(NAME[L.t])} на ${L.sq} однаково пропаде: втекти ${L.t==='r'?'вона':'він'} не може, а поїзд проїде ${when}${m.captured?`. Тому краще забрати ${ACC[m.captured]}`:''}.`)}
     if(b.gamble)out.push(b.wNow<-.25?`🎰 Ти програєш, тож варто ризикнути на автоматі: 35%, що ${nm} покращиться або таких фігур стане дві.`:`🎰 Ризик на автоматі тут вигідний: навіть якщо ${nm} зникне, позиція тримається.`);
-    if(b.depBlock)out.push(`🎰 Звичайний найкращий хід (${esc(b.depBlock.san)}) пустив би суперника на автомат${b.depBlock.dm?` (${b.depBlock.dm.from}→${b.depBlock.dm.to})`:''}: ${b.wNow>.25?'він програє, тож йому вигідно ризикнути':'для нього це вигідний ризик'}. Цей хід закриває йому автомат.`);
-    if(b.depGuard&&!b.depBlock)out.push(`🎰 Цей хід ще й не пускає суперника на автомат: після ${b.depGuard.n>1?'багатьох інших ходів':'іншого ходу'} він міг би ризикнути (${b.depGuard.dm.from}→${b.depGuard.dm.to})${b.wNow>.25?', а коли програєш, ризик вигідний':''}.`);
+    if(b.depBlock)out.push(`🎰 Звичайний найкращий хід (${esc(b.depBlock.san)}) пустив би суперника на автомат${b.depBlock.dm?` (${b.depBlock.dm.from}→${b.depBlock.dm.to})`:''}: ${b.wNow>.25?'суперник програє, тож йому вигідно ризикнути':'для нього це вигідний ризик'}. Цей хід закриває йому автомат.`);
+    if(b.depGuard&&!b.depBlock)out.push(`🎰 Цей хід ще й не пускає суперника на автомат: після ${b.depGuard.n>1?'багатьох інших ходів':'іншого ходу'} він міг би ризикнути (${b.depGuard.dm.from}→${b.depGuard.dm.to})${b.wNow>.25?': суперник програє, тож ризик йому вигідний':''}.`);
     if(b.depSkip&&!b.depBlock)out.push(`🎰 Stockfish не знає про автомат і радив би ${esc(b.depSkip)}, тобто стати на нього. ${b.wNow>.25?'Але ти виграєш: 65%, що фігура зникне, тож ризикувати не варто.':'Але ризик там не вартий того.'}`);
     if(b.wx&&b.wx.portal)out.push(`Фігура стрибне в портал і вийде на <b>${b.wx.portal}</b>.`);
     if(b.wx&&b.wx.pop)out.push(`${cap(ACC[b.wx.pop.p])} на ${b.wx.pop.sq} у бульбашці: забрати не вийде, ${nm} відскочить назад, але бульбашка лопне.`);
-    let t=null;if(!m.special&&!(b.wx&&b.wx.pop)){t=new Chess(fen);if(!t.move({from:m.from,to:m.to,promotion:m.promotion||'q'}))t=null}
+    let t=null;if(!m.special&&!(b.wx&&b.wx.pop)){t=new Chess(fen);if(!t.move({from:m.from,to:m.to,promotion:m.promotion||'q'}))t=null;else if(b.wx&&b.wx.portal){const pf=portalFen(t.fen(),m.to,b.wx.portal);if(pf)t=new Chess(pf)}}
+    if(m.special){const sf=specialFen(m.from,m.to);if(sf){const ts=new Chess(sf);if(ts.in_checkmate())out.push('<b>Це мат!</b>');else if(ts.in_check())out.push('Дає <b>шах</b>.')}}
+    const dest=(b.wx&&b.wx.portal)||m.to;
+    /* what the weather takes away before the reply: the train passing right now, a melting ghost */
+    let fenX=fen;{const mp=mapOf(t0),gone=[];if(b.TL<=1&&b.RF)for(let r=1;r<=8;r++){const q=b.RF+r,pc=mp[q];if(pc&&pc.color===op&&pc.type!=='k'){gone.push(q);delete mp[q]}}
+      if(ghostMelt(op))delete mp[st.ghost.sq];
+      if(gone.length){const pc=t0.get(gone[0]);out.push(`🚂 Поїзд проїде одразу після твого ходу й зіб'є ${ACC[pc.type]} на ${gone[0]}${gone.length>1?` (і ще ${gone.length-1})`:''}: бити ${pc.type==='r'?'її':'його'} не треба.`)}
+      const v=valid(mp,c,fen);if(v)fenX=v}
+    const tX=new Chess(fenX);
     if(t){
       if(t.in_checkmate())out.push('<b>Це мат!</b>');
       else{
-        if(m.captured){const gain=see(fen,m.to,c).gain,def=attackersOf(t0,m.to,op).length;
+        if(m.captured){const gain=see(fenX,m.to,c).gain,def=attackersOf(tX,m.to,op).length;
           if(gain>0&&!def)out.push(`Забирає <b>безкоштовн${m.captured==='r'?'у':'ого'} ${ACC[m.captured]}</b>: ${m.captured==='r'?'її':'його'} ніхто не захищав.`);
           else if(gain>0)out.push(`Забирає ${ACC[m.captured]}, і після всіх розмінів матеріал на твоєму боці.`);
           else out.push(`Забирає ${ACC[m.captured]} (розмін).`)}
         if(m.piece!=='k'&&m.piece!=='p'&&hangW(t0,m.from)&&!isHangingAt(t,m.to))out.push(`Рятує ${ACC[m.piece]}: на ${m.from} ${fem?'її':'його'} могли забрати.`);
         if(m.promotion)out.push('Пішак стає ферзем.');
         if(t.in_check())out.push('Дає <b>шах</b>.');
-        const fk=forkTargets(t,m.to,op);if(fk>=2)out.push(`<b>Вилка:</b> ${nm} нападає одразу на ${fk} цілі.`);
+        const fk=forkTargets(t,dest,op);if(fk>=2)out.push(`<b>Вилка:</b> ${nm} нападає одразу на ${fk} цілі.`);
         else if(!m.captured){const B=t.board();let tg=null;for(let r=0;r<8&&!tg;r++)for(let f=0;f<8;f++){const q=B[r][f];if(!q||q.color!==op||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
-            if(attackersOf(t,sq,c).some(a=>a.sq===m.to)&&see(t.fen().replace(/ [wb] /,` ${c} `),sq,c).gain>0){tg={sq,type:q.type};break}}
+            if(attackersOf(t,sq,c).some(a=>a.sq===dest)&&see(t.fen().replace(/ [wb] /,` ${c} `),sq,c).gain>0){tg={sq,type:q.type};break}}
           if(tg)out.push(`Нападає на ${ACC[tg.type]} на ${tg.sq}: ${tg.type==='r'?'її':'його'} не захищено як слід.`)}
         const B0=t0.board();let sv=null;for(let r=0;r<8&&!sv;r++)for(let f=0;f<8;f++){const q=B0[r][f];if(!q||q.color!==c||q.type==='k'||VAL[q.type]<3)continue;const sq=String.fromCharCode(97+f)+(8-r);
           if(sq!==m.from&&hangW(t0,sq)&&t.get(sq)&&!isHangingAt(t,sq)){sv={sq,type:q.type};break}}
@@ -2276,9 +2309,19 @@ const HINT_DEMOS=[
   {n:'Поїзд: замерзлого коня не врятувати',fen:'4k3/p7/7p/8/3N4/8/8/2B1K3 w - - 0 1',st:(s,p)=>{s.frozen={d4:5};s.train={f:3,dir:1,at:p+2}}},
   {n:'Мороз: зловити замерзлого коня',fen:'4k3/p7/8/4n3/8/8/P2P4/4K3 w - - 0 1',st:s=>{s.frozen={e5:5}}},
   {n:'Бульбашка береже ферзя',fen:'r3k3/p4p1p/7r/2p5/3Q4/8/5PPP/2B3K1 w - - 0 1',st:(s,p)=>{s.bub={d4:1};s.bubUntil=p+20}},
-  {n:'Бульбашка: лопнути, коли фігурі нікуди тікати',fen:'n5k1/5ppp/8/2P1B3/8/8/5PPP/R5K1 w - - 0 1',st:(s,p)=>{s.bub={a8:1};s.bubUntil=p+20}},
+  {n:'Бульбашка: лопнути, коли фігурі нікуди тікати',fen:'n5k1/2p2ppp/1p6/8/8/8/5PPP/R5K1 w - - 0 1',st:(s,p)=>{s.bub={a8:1};s.bubUntil=p+20}},
   {n:'Деп: програєш, тож ризикнути',fen:'r2q1rk1/p5pp/8/8/8/2Q5/6PP/6K1 w - - 0 1',st:(s,p)=>{s.dep={sq:'e5',until:p+20}}},
-  {n:'Деп: виграєш, тож закрити автомат',fen:'r2q1rk1/p5pp/8/8/8/2Q4P/6P1/6K1 b - - 0 1',st:(s,p)=>{s.dep={sq:'e5',until:p+20}}},
+  {n:'Деп: виграєш, тож закрити автомат',fen:'r2q2k1/p5pp/8/8/8/2Q4P/6P1/6K1 b - - 0 1',st:(s,p)=>{s.dep={sq:'e5',until:p+20}}},
+  {n:'Мат в 1 хід',fen:'6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'},
+  {n:'Вилка конем',fen:'r3k3/pp6/8/3N4/8/8/PP6/4K3 w - - 0 1'},
+  {n:'Перетворення пішака',fen:'8/1P2k3/8/8/8/8/6K1/8 w - - 0 1'},
+  {n:'Віддати пішака за ферзя',fen:'4k3/2p5/3q4/4P3/8/8/8/4K3 w - - 0 1'},
+  {n:'Мороз: захистити свою замерзлу фігуру',fen:'4r1k1/5ppp/8/8/4N3/8/3P1PPP/6K1 w - - 0 1',st:s=>{s.frozen={e4:5}}},
+  {n:'Поїзд: його фігуру забере поїзд, бери іншу',fen:'4k3/8/8/2B5/1n1r4/8/8/4K3 w - - 0 1',st:(s,p)=>{s.train={f:3,dir:1,at:p+1}}},
+  {n:'Портал: мат через портал',fen:'6k1/5ppp/1p6/8/8/8/5PPP/1R4K1 w - - 0 1',st:(s,p)=>{s.portals={list:[['b4','d8']],until:p+16}}},
+  {n:'Привид тане: захисника вже немає',fen:'3r2k1/5ppp/8/3n4/8/7P/r4PP1/3R2K1 w - - 0 1',st:(s,p)=>{s.ghost={sq:'d8',type:'r',color:'b',until:p+1}}},
+  {n:'Перевертання: побити свою фігуру й поставити мат',fen:'B5k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',st:s=>{s.rev={w:true,b:true}}},
+  {n:'Райдуга: кінь їде доріжкою й забирає ферзя',fen:'4k3/p7/8/8/N6q/8/5PPP/6K1 w - - 0 1',st:(s,p)=>{s.lane={axis:'r',idx:3,until:p+6}}},
   {n:'Сонце: сонячний крок',fen:'4k3/p7/8/8/8/8/2r5/2B1K3 w - - 0 1',st:s=>{s.sun={w:'c1',b:null};s.sunT={w:'b',b:null}}},
 ];
 function galleryPick(){
