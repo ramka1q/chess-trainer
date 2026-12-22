@@ -134,9 +134,6 @@ const EVENTS={
   ghostGone:{i:'👻',n:'Привид розтає',rar:'e',hidden:true,omen:'',d:'',
     apply(m0,X){const G=X.ghost;if(!G||!m0[G.sq])return null;const m={...m0};const p=m[G.sq];delete m[G.sq];const fen=valid(m,X.turn,X.fen);
       return fen?{fen,ch:[{t:'kill',sq:G.sq,p,how:'ghost'}],note:`Привид ${GGEN(p)} на ${G.sq} розтанув.`}:null}},
-  reverse:{i:'🔄',n:'Перевертання',rar:'r',omen:'🔁 Фігури підозріло переглядаються…',
-    d:'Наступним ходом кожен може побити СВОЮ фігуру (крім короля), так, як ця фігура зазвичай бʼє. Так можна пожертвувати своїм, щоб відкрити лінію.',
-    apply(m0,X){return{fen:X.fen,ch:[],rev:true,note:'Усе перевернулося: наступним ходом кожен може бити свої фігури.'}}},
   coron:{i:'👑',n:'Коронація',rar:'m',omen:'🔔 Десь далеко бʼють дзвони…',
     d:'Найдальший пішак кожного, якщо він дійшов хоча б до 5-ї горизонталі (рахуючи від свого боку), одразу коронується й стає ферзем. Буває лише тоді, коли такий пішак справді є.',
     apply(m0,X){
@@ -597,13 +594,10 @@ const FX={
   async crow(X){
     SFX.caw();const b=makeBird();b.position.set(-30,12,-60);W3.cleanup.push(()=>{W3.upd.delete(b.userData.flap);W3.scene.remove(b)});
     await camTo('window',800);await birdFly(b,new W3.T.Vector3(0,4.2,-8.6),1800);SFX.caw();await wait(500);
-    const c=X.res.ch[0];const o=W3.pcs[c.from];if(!o)return;const wf=sqW(c.from),wt=sqW(c.to);
+    const c=X.res.ch[0];const o=W3.pcs[c.sq];if(!o)return;const wf=sqW(c.sq);
     camTo('board',1100);await birdFly(b,new W3.T.Vector3(wf.x,1.3,wf.z),1200);
     o.own=true;o.s=1;const grab=every(()=>{o.x=b.position.x;o.z=b.position.z;o.lift=Math.max(0,b.position.y-1.4);o.spin+=.05});
-    await birdFly(b,new W3.T.Vector3(wf.x*.3+wt.x*.7,4,(wf.z+wt.z)/2-1),900);await birdFly(b,new W3.T.Vector3(wt.x,2.6,wt.z),700);
-    grab();SFX.caw();const l0=o.lift;await tween(380,e=>{o.x=wt.x;o.z=wt.z;o.lift=l0*(1-e)},k=>k*k);o.lift=0;o.own=false;
-    delete W3.pcs[c.from];W3.pcs[c.to]=o;o.sq=c.to;
-    birdFly(b,new W3.T.Vector3(0,6,-30),1600);await wait(600);
+    SFX.caw();await birdFly(b,new W3.T.Vector3(wf.x*.3,6,-30),1600);grab();disposePiece(o);delete W3.pcs[c.sq];await wait(300);
   },
   async quake(X){
     await camTo('low',900);SFX.rumble(3.4);
@@ -853,7 +847,6 @@ const CSS=`
 .sq .wxGhostT svg{width:1.05em;height:1.15em;display:block}
 .sq .wxGhostT.w{background:#f4f7fb;color:#1b2330;border:1px solid #90a4ae}.sq .wxGhostT.w svg path{fill:#fff;stroke:#37474f;stroke-width:1.6}.sq .wxGhostT.w svg .e{fill:#263238}
 .sq .wxGhostT.b{background:#1d1f27;color:#eceff1;border:1px solid #7e57c2}.sq .wxGhostT.b svg path{fill:#2b2d36;stroke:#d1c4e9;stroke-width:1.6}.sq .wxGhostT.b svg .e{fill:#ede7f6}
-.sq .wxRev{position:absolute;inset:6%;z-index:1;pointer-events:none;border-radius:50%;border:2px dashed rgba(229,57,53,.75);animation:wxRevS 4s linear infinite}@keyframes wxRevS{to{transform:rotate(-360deg)}}
 .sq .wxIce{position:absolute;inset:5%;z-index:4;border-radius:12%;background:linear-gradient(135deg,rgba(215,245,255,.62),rgba(120,190,235,.32));box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 0 10px rgba(160,220,255,.6);pointer-events:none}
 .sq .wxUfo{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,rgba(143,246,208,.0) 30%,rgba(143,246,208,.35) 70%)}
 #board.wxShake{animation:wxSh .12s linear 14}
@@ -961,7 +954,8 @@ const LETTER_CSS=`.wxLetter{position:fixed;z-index:965;pointer-events:auto;curso
 let cssDone=false;function css(){if(cssDone)return;cssDone=true;const s=document.createElement('style');s.textContent=CSS+LETTER_CSS;document.head.appendChild(s)}
 
 const TW_EVERY=30;       /* a weather surprise every 15 moves; it changes only the next event */
-const TWISTS={vote:{i:'✋',n:'Голосування',rar:'r',s:'Наступну подію обираєте ви: 3 картки, 3 секунди на голос. Голоси розійшлись — монетка.'},
+const VOTE_S=6;          /* seconds to vote */
+const TWISTS={vote:{i:'✋',n:'Голосування',rar:'r',s:`Наступну подію обираєте ви: 3 картки, ${VOTE_S} секунд на голос. Голоси розійшлись — монетка.`},
   pick:{i:'⭐',n:'Замовлення погоди',rar:'l',s:'Один гравець сам обирає наступну подію з усіх, які зараз можуть статися. 8 секунд. Суперник бачить, що він розглядає.'},
   lord:{i:'👑',n:'Владика погоди',rar:'m',s:'Один гравець побачить наступну подію й сам тицне клітинку, куди вона впаде. 5 секунд.'}};
 const FC_EVERY=60;       /* the forecast changes every 30 moves (60 half-moves) */
@@ -1041,7 +1035,7 @@ function StormRun(opt){
   const gapR=FREQ[opt.freq][1];const gap=()=>gapR[0]+Math.floor(Math.random()*(gapR[1]-gapR[0]+1));
   let nextAt=opt.nextAt||Math.max(6,gap()),upcoming=null;
   const tornadoAt=36+Math.floor(Math.random()*9);TORNADO.epic=false;
-  const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null,sun:null,lane:null,bub:null,crow:null,ghost:null,rev:null,grave:[]};
+  const st={frozen:{},ufo:null,dead:null,hide:null,train:null,portals:null,dep:null,lastTo:null,sun:null,lane:null,bub:null,crow:null,ghost:null,grave:[]};
   let VW=null,liveLast=null;   /* VW = index in the history while looking at the past (null = the live game) */
   const showQ=opt.showQ!==false&&!opt.gallery;
   const H=[];            /* every move (fen before/after) and every weather event, for the review */
@@ -1052,7 +1046,7 @@ function StormRun(opt){
   function setForecast(a){a=okFc(a);if(!a.length||a.join()===forecast.join())return;forecast=a;log.push({e:'📻 Прогноз погоди змінився: '+a.map(k=>EVENTS[k].n).join(', ')});toast('📻 Прогноз погоди змінився!',2600);snd&&snd('click')}
   board.clear();board.flip=human==='b';board.set(g);board.showDots=true;
   /* board hooks: frozen pieces cannot move, ice / ufo marks drawn after every render */
-  board.targets=function(from){if(st.frozen[from])return[];const a=Board.prototype.targets.call(this,from);if(this.g!==g)return a;return(st.sun||st.lane||st.rev?a.concat(specialTargets(from)):a).filter(m=>!bubBlocked(m.from,m.to))};
+  board.targets=function(from){if(st.frozen[from])return[];const a=Board.prototype.targets.call(this,from);if(this.g!==g)return a;return(st.sun||st.lane?a.concat(specialTargets(from)):a).filter(m=>!bubBlocked(m.from,m.to))};
   let liveBadge=null;
   /* the hint "?" (like in the lessons): a pulsing circle on the hinted square, only while that exact position is on the board */
   let HQ=null;
@@ -1146,7 +1140,6 @@ function StormRun(opt){
         if(im){im.classList.add('wxGhostPc',c);im.style.animationDelay=`-${Math.round(performance.now()%3200)}ms`}
         d.title=`Привид ${GGEN(st.ghost)}: ще ${n} ${plural(n,'хід','ходи','ходів')}`;
         d.insertAdjacentHTML('beforeend',`<span class="wxGhostM" style="${dl}"></span><span class="wxGhostT ${c}">${GHOST_SVG}<b>${n}</b></span>`)}
-      if(st.rev&&st.rev[g.turn()]){const p=g.get(sq);if(p&&p.color===g.turn()&&p.type!=='k')d.insertAdjacentHTML('beforeend','<span class="wxRev"></span>')}
       /* pieces that castle or promote are drawn by moves.js meanwhile */
       if((st.hide&&st.hide.includes(sq))||(st.liveHide&&st.liveHide.includes(sq))){const im=d.querySelector('img.pc');if(im)im.style.visibility='hidden'}}
   }
@@ -1194,7 +1187,7 @@ function StormRun(opt){
     if(!me.alive)return;
     if(d.t==='mv'){if(over)return;if(typeof d.p==='number'&&d.p!==ply){if(d.p<ply)return;if(!HOST)netSend({t:'sync?'});else sendReady();return}const mv=playMove(uciObj(d.u));if(!mv){if(!HOST)netSend({t:'sync?'});else sendReady();return}if(!HOST)waitHost=true;await afterMove(mv)}
     else if(d.t==='ev'&&!HOST){await showEvent(d.k,d.res)}
-    else if(d.t==='ready'&&!HOST){/* the host's move itself got lost: play it from here, so the board and history stay right */if(d.lm&&d.ply===ply+1&&!over){const mv=playMove(uciObj(d.lm));if(mv){await afterMove(mv);if(!me.alive)return}}if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}if(typeof d.ply==='number')ply=d.ply;nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if('twist' in d)st.twist=TWISTS[d.twist]?d.twist:null;if(Array.isArray(d.forecast))setForecast(d.forecast);waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
+    else if(d.t==='ready'&&!HOST){/* the host's move itself got lost: play it from here, so the board and history stay right */if(d.lm&&d.ply===ply+1&&!over){const mv=playMove(uciObj(d.lm));if(mv){await afterMove(mv);if(!me.alive)return}}if(d.fen&&d.fen!==g.fen()){g=new Chess(d.fen);board.set(g)}if(typeof d.ply==='number')ply=d.ply;nextAt=d.nextAt;upcoming=EVENTS[d.upcoming]?d.upcoming:null;if('twist' in d)st.twist=TWISTS[d.twist]?d.twist:null;if(Array.isArray(d.forecast))setForecast(d.forecast);unstick();waitHost=false;busy=false;if(!over){if(!checkOver())render()}}
     else if(d.t==='sync?'&&HOST){sendReady()}
     else if(d.t==='resign'){finish(human,'Друг здався. Ти переміг!')}
     else if(d.t==='bye'){if(!over){over=true;busy=false;render({h:'Друг вийшов з партії.',k:'bad'})}}
@@ -1267,7 +1260,7 @@ function StormRun(opt){
   function render(msg){
     if(RV)return;if(!msg&&DEMO&&DMSG)msg=DMSG;
     const turnTxt=over?'':opt.mode==='friend'?`Хід ${g.turn()==='w'?'білих':'чорних'}`:g.turn()===human?(waitHost?'Синхронізація…':'Твій хід'):NETM?'Хід друга…':'Бот думає…';
-    const eff=[];if(st.hint)eff.push(`💡 підказка чекає на ${st.hint.c==='w'?'білих':'чорних'}`);const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[sunAt('w')?`білі ${sunAt('w')}`:'',sunAt('b')?`чорні ${sunAt('b')}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);if(st.crow){const n=Math.max(1,Math.ceil((st.crow.at-ply)/2));eff.push(`🐦 ворона несе ${GCOL(st.crow.p)} ${PACC[st.crow.p.type]}, поверне через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ghost){const n=Math.max(1,Math.ceil((st.ghost.until-ply)/2));eff.push(`👻 привид ${GGEN(st.ghost)} на <b>${st.ghost.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.rev){const a=[st.rev.w?'білі':'',st.rev.b?'чорні':''].filter(Boolean).join(' і ');eff.push(`🔄 перевертання: ${a} наступним ходом можуть бити свої фігури`)}
+    const eff=[];if(st.hint)eff.push(`💡 підказка чекає на ${st.hint.c==='w'?'білих':'чорних'}`);const fz=Object.keys(st.frozen);if(fz.length)eff.push(`❄ замерзли: ${fz.join(', ')}`);if(st.sun){const a=[sunAt('w')?`білі ${sunAt('w')}`:'',sunAt('b')?`чорні ${sunAt('b')}`:''].filter(Boolean);if(a.length)eff.push(`☀ сонце: ${a.join(', ')} (наступний хід ще й як король)`)}if(st.lane){const n=Math.max(1,Math.ceil((st.lane.until-ply)/2));eff.push(`🌈 доріжка: ${st.lane.axis==='r'?st.lane.idx+1+'-а горизонталь':'вертикаль '+FILES[st.lane.idx]}, ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.bub&&Object.keys(st.bub).length)eff.push(`🫧 бульбашки: ${Object.keys(st.bub).join(', ')}`);if(st.train){const n=Math.max(1,Math.ceil((st.train.at-ply)/2));eff.push(`🚂 поїзд на вертикалі <b>${FILES[st.train.f]}</b> через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.dep){const n=Math.max(1,Math.ceil((st.dep.until-ply)/2));eff.push(`🎰 деп на <b>${st.dep.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.portals){const n=Math.max(1,Math.ceil((st.portals.until-ply)/2));eff.push(`🌀 портали: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ufo)eff.push(`🛸 НЛО повернеться через ${Math.max(1,Math.ceil((st.ufo.at-ply)/2))} хід`);if(st.crow){const n=Math.max(1,Math.ceil((st.crow.at-ply)/2));eff.push(`🐦 ворона несе ${GCOL(st.crow.p)} ${PACC[st.crow.p.type]}, поверне через ${n} ${plural(n,'хід','ходи','ходів')}`)}if(st.ghost){const n=Math.max(1,Math.ceil((st.ghost.until-ply)/2));eff.push(`👻 привид ${GGEN(st.ghost)} на <b>${st.ghost.sq}</b>: ще ${n} ${plural(n,'хід','ходи','ходів')}`)}
     const left=Math.max(0,nextAt-ply);
     $('#pb').innerHTML=`${msg?`<div id="coachBox"></div>`:''}
       ${upcoming&&!over?`<div class="wxOmen">${EVENTS[upcoming].omen}<div class="small mut" style="margin-top:3px">Щось насувається…</div></div>`:''}
@@ -1321,27 +1314,27 @@ function StormRun(opt){
     if(VW!=null)exitView();busy=true;
     {const fenA=g.fen();let fenB=mv.fenB;if(!mv.special){g.undo();fenB=g.fen();g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}const pt=portalExit(mv),bubB=st.bub?Object.keys(st.bub):[];const h={fenB,fenA,mv,wx:{p:ply,train:st.train?{f:st.train.f,at:st.train.at}:null,frozen:{...st.frozen},bubB,bubA:bubB.filter(q=>q!==mv.to).map(q=>q===mv.from?mv.to:q),dep:st.dep?st.dep.sq:null,portal:pt||null,ghost:st.ghost?{...st.ghost}:null}};H.push(h);if(showQ&&!pt)h.rp=liveRate(h)}
     {const n=+g.fen().split(' ')[5];log.push({s:(mv.color==='w'?n+'.':(n-1)+'…')+' '+mv.san,h:H.length-1})}
-    if(st.frozen[mv.to])delete st.frozen[mv.to];
+    /* a capture of a bubbled piece only pops the bubble: the piece stays (frozen, if it was) and nothing promotes */
+    const capB=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to,bubHit=!!(st.bub&&mv.captured&&st.bub[capB]);let popped=false;
+    if(!bubHit)delete st.frozen[capB];
     ply++;
     if(st.sun&&st.sun[mv.color]!==undefined){st.sun[mv.color]=null;if(!st.sun.w&&!st.sun.b)st.sun=null}
     if(st.hint&&st.hint.c===mv.color&&(st.hint.shown||((opt.mode==='bot'||NETM)&&mv.color!==human)))st.hint=null;
-    if(st.rev&&st.rev[mv.color]){st.rev[mv.color]=false;if(!st.rev.w&&!st.rev.b)st.rev=null}
     if(st.lane&&ply>=st.lane.until){st.lane=null;log.push({e:'🌈 Райдуга розтанула.'})}
     if(st.bub&&ply>=st.bubUntil){st.bub=null;log.push({e:'🫧 Бульбашки полопались самі.'})}
     if(!TORNADO.epic&&ply>=tornadoAt){TORNADO.epic=true;log.push({e:'🌪 Торнадо стало епічним: тепер воно випадає частіше.'})}
     for(const k of Object.keys(st.frozen)){st.frozen[k]--;if(st.frozen[k]<=0)delete st.frozen[k]}
     board.last=[mv.from,mv.to];board.arrows=[];board.badge=null;liveBadge=null;
     /* castling and promotion have their own animation: no sliding, the real pieces stay hidden until it ends */
-    if(window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
+    if(!bubHit&&window.STORM_MOVES&&STORM_MOVES.ready()){const r=mv.from[1];if(mv.flags.includes('k'))st.hide=['g'+r,'f'+r];else if(mv.flags.includes('q'))st.hide=['c'+r,'d'+r];else if(mv.flags.includes('p'))st.hide=[mv.to];if(st.hide)board.skipAnim=true}
     /* the bubble moves with its piece in the same render (unless this move hits a bubble) */
-    const capB=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to,bubHit=!!(st.bub&&mv.captured&&st.bub[capB]);
     if(!bubHit){moveBubble(mv);followMove(mv)}
     board.render(noAnim?undefined:[mv.from,mv.to]);moveSound(mv,g);
     /* the bubble will bounce the attacker home (same test as bubbleHit): the rating must know before it starts */
     if(bubHit){const hh=H[H.length-1];if(hh&&hh.mv===mv&&valid(mapOf(new Chess(hh.fenB)),other(mv.color),hh.fenB))hh.wx.pop={sq:capB,p:mv.captured}}
-    if(bubHit){if(await bubbleHit(mv,H[H.length-1].fenB,noAnim)){if(!me.alive)return;render();sendReady();busy=false;if(opt.mode==='bot'&&g.turn()!==human)botMove();return}moveBubble(mv);followMove(mv);board.skipAnim=true;board.render()}
-    if(st.live)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
-    st.lastTo=mv.piece==='k'?null:mv.to;await teleport(mv,noAnim);if(!me.alive)return;
+    if(bubHit){if(await bubbleHit(mv,H[H.length-1].fenB,noAnim)){if(!me.alive)return;popped=true}else{moveBubble(mv);followMove(mv);board.skipAnim=true;board.render()}}
+    if(st.live&&!popped)st.live.moveFns.forEach(f=>{try{f(mv)}catch(e){console.warn(e)}});
+    st.lastTo=popped||mv.piece==='k'?null:mv.to;if(!popped)await teleport(mv,noAnim);if(!me.alive)return;
     {const hh=H[H.length-1];if(showQ&&hh&&hh.mv===mv&&hh.wx&&hh.wx.portal&&!hh.rp){hh.fenA=g.fen();hh.rp=liveRate(hh)}}
     if(st.portals&&ply>=st.portals.until){st.portals=null;log.push({e:'🌀 Портали закрилися.'});board.skipAnim=true;board.render()}
     if(st.dep&&ply>=st.dep.until&&st.lastTo!==st.dep.sq){st.dep=null;log.push({e:'🎰 Автомат зник.'});board.skipAnim=true;board.render()}
@@ -1364,36 +1357,34 @@ function StormRun(opt){
     if(sunAt(p.color)===from){const[f,r]=fr(from);for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const ff=f+df,rr=r+dr;if(ff<0||ff>7||rr<0||rr>7)continue;const to=sqN(ff,rr);if(ok(to))out.add(to)}}
     if(st.lane&&onLane(from)){const[f,r]=fr(from),dirs=st.lane.axis==='r'?[[1,0],[-1,0]]:[[0,1],[0,-1]];
       for(const[a,b]of dirs){let ff=f+a,rr=r+b;while(ff>=0&&ff<8&&rr>=0&&rr<8){const to=sqN(ff,rr),q=g.get(to);if(q){if(ok(to))out.add(to);break}if(ok(to))out.add(to);ff+=a;rr+=b}}}
-    if(st.rev&&st.rev[p.color])ownHits(from,p).forEach(to=>out.add(to));
     const normal=new Set(g.moves({square:from,verbose:true}).map(m=>m.to));
-    return[...out].filter(to=>!normal.has(to)&&specialFen(from,to)).map(to=>{const q=g.get(to);return{from,to,color:p.color,piece:p.type,captured:q?q.type:undefined,capColor:q?q.color:undefined,flags:q?'c':'n',san:'',special:true,promotion:p.type==='p'&&(to[1]==='1'||to[1]==='8')?'q':undefined}})}
-  /* reverse: the squares of own pieces (not the king, not in a bubble) this piece attacks the way it captures */
-  function ownHits(from,p){const[f,r]=fr(from),out=[];const own=(ff,rr)=>{if(ff<0||ff>7||rr<0||rr>7)return null;const q=sqN(ff,rr),x=g.get(q);return{q,x}};
-    const take=o=>{if(o&&o.x&&o.x.color===p.color&&o.x.type!=='k'&&!(st.bub&&st.bub[o.q]))out.push(o.q)};
-    if(p.type==='p'){const d=p.color==='w'?1:-1;take(own(f-1,r+d));take(own(f+1,r+d))}
-    else if(p.type==='n')[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(([a,b])=>take(own(f+a,r+b)));
-    else{const dirs=[];if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
-      for(const[a,b]of dirs){let ff=f+a,rr=r+b;while(ff>=0&&ff<8&&rr>=0&&rr<8){const o=own(ff,rr);if(o.x){take(o);break}ff+=a;rr+=b}}}
-    return out}
+    return[...out].filter(to=>!normal.has(to)&&specialFen(from,to)).map(to=>{const q=g.get(to);return{from,to,color:p.color,piece:p.type,captured:q?q.type:undefined,flags:q?'c':'n',san:'',special:true,promotion:p.type==='p'&&(to[1]==='1'||to[1]==='8')?'q':undefined}})}
   /* plays a normal move, or one of the weather moves; returns the move or null */
   function playMove(o){
     if(bubBlocked(o.from,o.to))return null;
     const mv=g.move(o);if(mv)return mv;
     const sp=specialTargets(o.from).find(m=>m.to===o.to);if(!sp)return null;
     const fenB=g.fen(),fen=specialFen(sp.from,sp.to);if(!fen)return null;
-    const how=sp.capColor===sp.color?'🔄':sunAt(sp.color)===sp.from&&Math.max(Math.abs(fr(sp.from)[0]-fr(sp.to)[0]),Math.abs(fr(sp.from)[1]-fr(sp.to)[1]))===1?'☀':'🌈';
+    const how=sunAt(sp.color)===sp.from&&Math.max(Math.abs(fr(sp.from)[0]-fr(sp.to)[0]),Math.abs(fr(sp.from)[1]-fr(sp.to)[1]))===1?'☀':'🌈';
     g=new Chess(fen);board.g=g;return{...sp,fenB,san:(sp.piece==='p'?'':sp.piece.toUpperCase())+(sp.captured?'x':'')+sp.to+how}}
 
+  /* fen a was meant to become fen b, but a live event (fire, chicken…) may have changed the board during the animation:
+     only the squares this change is about are taken from b, the rest stays as it is now */
+  function rebase(a,b){if(g.fen()===a)return b;const A=mapOf(new Chess(a)),B=mapOf(new Chess(b)),m=mapOf(g),id=p=>p?p.color+p.type:'';
+    for(const q of new Set([...Object.keys(A),...Object.keys(B)]))if(id(A[q])!==id(B[q])&&id(m[q])===id(A[q])){if(B[q])m[q]=B[q];else delete m[q]}
+    return valid(m,b.split(' ')[1],b)||b}
   /* bubbles follow their pieces */
   /* the sunlit piece of a colour, or null: the glow and the king step both ask this, so they can never disagree */
   function sunAt(c){const s=st.sun&&st.sun[c];if(!s)return null;const p=g.get(s);if(!p||p.color!==c||p.type==='k'||p.type==='q'||(st.sunT&&st.sunT[c]&&st.sunT[c]!==p.type))return null;return s}
   /* a move: what it captured goes to the graveyard (a ghost just vanishes), and the ghost follows its own moves */
   function followMove(mv){
     if(mv.captured){const cs=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to;
-      if(st.ghost&&st.ghost.sq===cs)st.ghost=null;else st.grave.push({type:mv.captured,color:mv.capColor||other(mv.color)})}
+      if(st.ghost&&st.ghost.sq===cs)st.ghost=null;else st.grave.push({type:mv.captured,color:other(mv.color)})}
     if(st.ghost&&st.ghost.sq===mv.from){st.ghost.sq=mv.to;if(mv.promotion)st.ghost.type=mv.promotion}}
   function followCh(ch){
-    for(const c of ch)if(c.t==='kill'){if(st.ghost&&st.ghost.sq===c.sq)st.ghost=null;else if(c.p&&c.p.type!=='k'&&c.how!=='crow'&&c.how!=='zap'&&c.how!=='ghost'&&c.how!=='crown')st.grave.push({type:c.p.type,color:c.p.color})}
+    /* all pieces move at once (a tornado turns whole rings), so every frozen square is looked up in the old position */
+    {const nf={};for(const k of Object.keys(st.frozen)){if(ch.some(c=>c.t==='kill'&&c.sq===k))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nf[m?m.to:k]=st.frozen[k]}st.frozen=nf}
+    for(const c of ch)if(c.t==='kill'){if(st.ghost&&st.ghost.sq===c.sq)st.ghost=null;else if(c.p&&c.p.type!=='k'&&c.how!=='crow'&&c.how!=='zap'&&c.how!=='ghost'&&!ch.some(x=>x.t==='add'&&x.sq===c.sq))st.grave.push({type:c.p.type,color:c.p.color})}
     if(st.ghost){const m=ch.find(c=>c.t==='move'&&c.from===st.ghost.sq);if(m)st.ghost.sq=m.to}
 if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x=>x.t==='kill'&&x.sq===s)){st.sun[c]=null;continue}const m=ch.find(x=>x.t==='move'&&x.from===s);if(m)st.sun[c]=m.to}
     if(!st.bub)return;const nb={};for(const k of Object.keys(st.bub)){if(ch.some(c=>c.t==='kill'&&c.sq===k&&c.how!=='crown'))continue;const m=ch.find(c=>c.t==='move'&&c.from===k);nb[m?m.to:k]=1}st.bub=nb}
@@ -1401,17 +1392,20 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if((mv.flags||'').match(/[kq]/)&&mv.piece==='k'){const r=mv.from[1],a=mv.flags.includes('k')?['h'+r,'f'+r]:['a'+r,'d'+r];if(st.bub[a[0]]){delete st.bub[a[0]];st.bub[a[1]]=1}}}
   /* the square a move would capture on (en passant included), or null */
   function capSq(from,to){const p=g.get(from);if(!p)return null;if(g.get(to))return to;if(p.type==='p'&&to===g.fen().split(' ')[3])return to[0]+from[1];return null}
+  /* castling moves the rook too, so a frozen rook cannot castle */
+  function rookFrozen(from,to){const p=g.get(from);return!!p&&p.type==='k'&&from[0]==='e'&&from[1]===to[1]&&(to[0]==='g'||to[0]==='c')&&!!st.frozen[(to[0]==='g'?'h':'a')+from[1]]}
   /* a bubbled piece can never be taken: if the attacker could not bounce back (its king would stay in check), the move is simply not allowed */
-  function bubBlocked(from,to){if(!st.bub)return false;const c=capSq(from,to);if(!c||!st.bub[c])return false;const p=g.get(from),q=g.get(c);if(!p||!q||q.color===p.color)return false;return!valid(mapOf(g),other(p.color),g.fen())}
+  function bubBlocked(from,to){if(rookFrozen(from,to))return true;if(!st.bub)return false;const c=capSq(from,to);if(!c||!st.bub[c])return false;const p=g.get(from),q=g.get(c);if(!p||!q||q.color===p.color)return false;return!valid(mapOf(g),other(p.color),g.fen())}
   /* every move the side to move really has: normal ones and weather ones, minus the forbidden bubble captures */
-  function allMoves(){const a=g.moves({verbose:true}).filter(m=>!bubBlocked(m.from,m.to));if(st.sun||st.lane||st.rev){const c=g.turn();for(const sq of Object.keys(mapOf(g)))if(g.get(sq).color===c)a.push(...specialTargets(sq).filter(m=>!bubBlocked(m.from,m.to)))}return a}
+  function allMoves(){const a=g.moves({verbose:true}).filter(m=>!bubBlocked(m.from,m.to));if(st.sun||st.lane){const c=g.turn();for(const sq of Object.keys(mapOf(g)))if(g.get(sq).color===c)a.push(...specialTargets(sq).filter(m=>!bubBlocked(m.from,m.to)))}return a}
   /* a capture on a bubble: it pops, the attacker bounces back and the turn passes */
   async function bubbleHit(mv,fenB,noAnim){
     if(!st.bub||!mv.captured)return false;const cap=(mv.flags||'').includes('e')?mv.to[0]+mv.from[1]:mv.to;if(!st.bub[cap])return false;
-    delete st.bub[cap];const back=valid(mapOf(new Chess(fenB)),other(mv.color),fenB);
+    delete st.bub[cap];let back=valid(mapOf(new Chess(fenB)),other(mv.color),fenB);
+    if(back&&mv.color==='b'){const sp=back.split(' ');sp[5]=String((+sp[5]||1)+1);back=sp.join(' ')}
     if(!back){log.push({e:`🫧 Бульбашка на ${cap} лопнула, але відскочити не можна: удар рахується.`});return false}
-    if(!noAnim)await sleep(250);if(!me.alive)return true;
-    const commit=()=>{if(g.fen()===back)return;g=new Chess(back);board.last=[mv.to,mv.from];board.skipAnim=true;board.set(g)};
+    const from=g.fen();if(!noAnim)await sleep(250);if(!me.alive)return true;
+    let done=false;const commit=()=>{if(done)return;done=true;g=new Chess(rebase(from,back));board.last=[mv.to,mv.from];board.skipAnim=true;board.set(g)};
     if(window.STORM_FX)try{await STORM_FX.play('pop',{res:{ch:[{t:'move',from:mv.to,to:mv.from,p:{type:mv.piece,color:mv.color}}],at:cap,victim:{type:mv.captured,color:other(mv.color)}},board,H:{noise,tone,SFX,ac},speed:1},commit)}catch(e){console.warn('fx',e)}
     commit();const note=`Бульбашка на ${cap} лопнула: удар не рахується, ${PNAME[mv.piece]} відскочив назад.`;log.push({e:'🫧 '+note,h:H.length});H.push({ev:'bubble',i:'🫧',note,fen:g.fen()});return true}
 
@@ -1424,9 +1418,9 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   async function teleport(mv,noAnim){
     const to=portalExit(mv);if(!to)return;const fen=portalFen(g.fen(),mv.to,to);
     if(!fen){log.push({e:'🌀 Портал не спрацював.'});return}
-    if(!noAnim)await sleep(330);if(!me.alive)return;
+    const from=g.fen();if(!noAnim)await sleep(330);if(!me.alive)return;
     const p={type:mv.promotion||mv.piece,color:mv.color},col=st.portals.list[0].includes(to)?0:1;
-    const commit=()=>{if(g.fen()===fen||!me.alive)return;g=new Chess(fen);board.last=[mv.from,to];board.skipAnim=true;board.set(g);if(st.frozen[mv.to]){st.frozen[to]=st.frozen[mv.to];delete st.frozen[mv.to]}};
+    let done=false;const commit=()=>{if(done||!me.alive)return;done=true;g=new Chess(rebase(from,fen));board.last=[mv.from,to];board.skipAnim=true;board.set(g);if(st.frozen[mv.to]){st.frozen[to]=st.frozen[mv.to];delete st.frozen[mv.to]}};
     if(window.STORM_FX)try{await STORM_FX.play('tele',{res:{ch:[{t:'move',from:mv.to,to,p}],col},board,H:{noise,tone,SFX,ac},speed:1},commit)}catch(e){console.warn('fx',e)}
     if(st.bub&&st.bub[mv.to]){delete st.bub[mv.to];st.bub[to]=1}
     if(st.ghost&&st.ghost.sq===mv.to)st.ghost.sq=to;
@@ -1434,7 +1428,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     log.push({e:'🌀 '+note,h:H.length});H.push({ev:'portal',i:'🌀',note,fen:g.fen()});if(g.in_check()&&!g.in_checkmate())snd&&snd('check')}
 
   /* a side whose only legal moves belong to frozen pieces gets them unfrozen */
-  function unstick(){const ms=g.moves({verbose:true});if(ms.length&&ms.every(m=>st.frozen[m.from])){st.frozen={};board.render()}}
+  function unstick(){const ms=allMoves();if(ms.length&&ms.every(m=>st.frozen[m.from])){st.frozen={};board.render()}}
 
   /* can this event do something right now? */
   function okEv(k){return !(k==='train'&&st.train)&&!(k==='portal'&&st.portals)&&!(k==='dep'&&st.dep)&&!(k==='crow'&&st.crow)&&!(k==='ghost'&&(st.ghost||!st.grave.length))&&!(k==='kswap'&&!EVENTS.kswap.apply(mapOf(g),{turn:g.turn(),fen:g.fen()}))&&!(k==='coron'&&!EVENTS.coron.apply(mapOf(g),{turn:g.turn(),fen:g.fen(),ghost:st.ghost}))}
@@ -1463,14 +1457,14 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       await runEvent(k,extra)}
   }
   async function runEvent(k,extra){
-    if(!me.alive)return;busy=true;const ev=EVENTS[k];
+    if(!me.alive||over)return; /* (the friend may resign during a vote) */busy=true;const ev=EVENTS[k];
     if(ev.live){if(st.live)return;return startLive(k)}
     const fen=g.fen();const map0=mapOf(g);const turn=g.turn();
     const X={turn,fen,human:NETM?null:human,ufoP:extra.ufoP,train:extra.train||st.train,depSq:extra.depSq,crowP:extra.crowP,ghost:extra.ghost||st.ghost,grave:st.grave,test:extra.test,at:extra.at,lord:extra.lord};
     let res;
     /* the hint goes to whoever stands worse: the engine decides */
     /* it starts only on that side's turn, so the arrow shows at once: if the other side is to move, the event waits one move */
-    if(k==='hint'&&!extra.res){let c=st.hintWait||null;st.hintWait=null;
+    if(k==='hint'&&!extra.res){let c=opt.gallery?turn:st.hintWait||null;st.hintWait=null;
       if(!c){try{const a=await Promise.race([evalFen(fen),sleep(2500).then(()=>null)]);if(a&&a.cp!=null)c=a.cp<0?turn:(turn==='w'?'b':'w')}catch(e){}if(!me.alive)return;if(!c)c=turn;
         if(c!==turn){st.hintWait=c;upcoming='hint';nextAt=ply+1;render();return}}
       c=turn;
@@ -1569,9 +1563,9 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const d=twBox('wxTwAnn');d.innerHTML=`<div style="--rc:${RAR[T.rar].col}"><div class="i">${T.i}</div><b>${T.n}</b><span class="tag">${RAR[T.rar].n}</span><br><small>${T.s}</small></div>`;await sleep(2000);d.kill()}
   /* the live voting / lord screen, shared by host, guest, friend and bot games */
   let TWU=null;
-  function voteUI(cards){
+  function voteUI(cards,sec=VOTE_S){
     if(TWU)TWU.close();const d=twBox('wxTw');const loc=opt.mode==='friend'?['w','b']:[human];const votes={w:null,b:null};
-    d.innerHTML=`<div class="wxTwHead">✋ Голосування<small>${loc.length>1?'Кожен тисне свою кнопку на картці':'Тисни картку, яку хочеш'} · 3 секунди</small></div>
+    d.innerHTML=`<div class="wxTwHead">✋ Голосування<small>${loc.length>1?'Кожен тисне свою кнопку на картці':'Тисни картку, яку хочеш'} · ${sec} ${plural(sec,'секунда','секунди','секунд')}</small></div>
       <div class="wxTwCards">${cards.map((k,i)=>{const e=EVENTS[k];return`<div class="wxTwCard" data-k="${k}" style="--rc:${RAR[e.rar].col};--rt:${(i-1)*2.5}deg;animation-delay:${i*.12}s"><div class="wxTwChips"></div><div class="i">${e.i}</div><b>${e.n}</b><span class="tag">${RAR[e.rar].n}</span><div class="d">${e.d}</div>${loc.length>1?`<div class="wxTwVb">${loc.map(c=>`<button data-c="${c}">${CK[c]} ${CN[c]}</button>`).join('')}</div>`:''}</div>`}).join('')}</div>
       <div class="wxTwBar"><i></i></div><div class="wxTwMsg"></div>`;
     const card=k=>d.querySelector(`.wxTwCard[data-k="${k}"]`);let onVote=null,locked=false;
@@ -1599,12 +1593,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   async function runVote(cards){
     if(!cards||cards.length<2)return cards&&cards[0];
     {const r0=$('#board').getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight){$('#board').scrollIntoView({block:'center'});await sleep(250)}}
-    if(NETM)netSend({t:'vote',cards});const u=voteUI(cards);
+    if(NETM)netSend({t:'vote',cards,s:VOTE_S});const u=voteUI(cards);
     let done=null;const allIn=new Promise(r=>done=r);
     u.on((c,k)=>{if(NETM)netSend({t:'vt',c,k});if(u.votes.w&&u.votes.b)done()});if(NETM)u.hv(k=>netSend({t:'vhv',c:human,k}));
-    await sleep(800);if(!me.alive){u.close();return null}u.timer(3000);
+    await sleep(800);if(!me.alive){u.close();return null}u.timer(VOTE_S*1000);
     if(opt.mode==='bot'){const bc=oppC(human);const best=cards.map(k=>({k,s:scoreRes(k,bc)})).sort((a,b)=>b.s-a.s)[0].k;(async()=>{for(const k of[...shuffleA(cards).slice(0,2),best]){await sleep(350+Math.random()*250);if(TWU!==u)return;u.peek(bc,k)}await sleep(250);if(TWU===u){u.peek(bc,null);u.set(bc,best)}})()}
-    await Promise.race([allIn.then(()=>sleep(450)),sleep(3000)]);if(!me.alive){u.close();return null}
+    await Promise.race([allIn.then(()=>sleep(450)),sleep(VOTE_S*1000)]);if(!me.alive){u.close();return null}
     const r=voteWinner(cards,u.votes);if(NETM)netSend({t:'vres',k:r.k,cand:r.cand});
     await u.result(r.k,r.cand);u.close();
     log.push({e:`✋ Голосування: ${['w','b'].map(c=>`${CN[c]} — ${u.votes[c]?EVENTS[u.votes[c]].n:'не встигли'}`).join(', ')}. Обрано ${EVENTS[r.k].n}${r.cand?' (монетка)':''}.`});
@@ -1682,8 +1676,8 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   /* online: surprise messages are UI only and must not wait in the move queue */
   function twNet(d){
     if(d.t==='tw'&&!HOST){st.twist=TWISTS[d.k]?d.k:null;if(st.twist){twAnnounce(st.twist);render()}return true}
-    if(d.t==='vote'&&!HOST){st.twist=null;const u=voteUI(d.cards);u.on((c,k)=>netSend({t:'vt',c,k}));u.hv(k=>netSend({t:'vhv',c:human,k}));setTimeout(()=>{if(TWU===u)u.timer(3000)},800);return true}
-    if(d.t==='vt'){if(TWU&&TWU.kind==='vote'&&d.c!==human){TWU.votes[d.c]=d.k;TWU.set(d.c,d.k)}return true}
+    if(d.t==='vote'&&!HOST){st.twist=null;const sec=d.s||3,u=voteUI(d.cards,sec); /* (an older host sends no time: it waits 3 s) */u.on((c,k)=>netSend({t:'vt',c,k}));u.hv(k=>netSend({t:'vhv',c:human,k}));setTimeout(()=>{if(TWU===u)u.timer(sec*1000)},800);return true}
+    if(d.t==='vt'){if(TWU&&TWU.kind==='vote'&&d.c!==human){TWU.set(d.c,d.k)}return true}
     if(d.t==='vres'&&!HOST){const u=TWU;if(u&&u.kind==='vote')u.result(d.k,d.cand).then(()=>u.close());return true}
     if(d.t==='lord'&&!HOST){st.twist=null;const u=lordUI(d.k,d.c,d.c===human);u.on(q=>netSend({t:'lsq',q}));if(d.c===human)u.hv(q=>netSend({t:'lhv',q}));let left=5;u.iv=setInterval(()=>{left--;u.tick(Math.max(0,left));if(left<=0)clearInterval(u.iv)},1000);return true}
     if(d.t==='vhv'){if(TWU&&TWU.kind==='vote'&&d.c!==human)TWU.peek(d.c,d.k);return true}
@@ -1696,10 +1690,10 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(d.t==='lres'&&!HOST){const u=TWU;if(u&&u.kind==='lord'){clearInterval(u.iv);u.pick(d.q).then(()=>u.close())}return true}
     return false}
   /* ---- the best move once the weather is counted (for the hint) ----
-     Stockfish gives its 5 best moves; to them come the moves only the weather allows (sun, rainbow, reverse),
+     Stockfish gives its 5 best moves; to them come the moves only the weather allows (sun, rainbow),
      moves into portals, "captures" of bubbles and every move of a piece standing on the rails. Each one is
      scored by the position it really leads to, then judged by the same weather judge as the move badges. */
-  const spHow=sp=>sp.capColor===sp.color?'🔄':sunAt(sp.color)===sp.from&&chebD(sp.from,sp.to)===1?'☀':'🌈';
+  const spHow=sp=>sunAt(sp.color)===sp.from&&chebD(sp.from,sp.to)===1?'☀':'🌈';
   function curWx(mv){const pt=st.portals&&!mv.special?portalExit(mv):null,bubB=st.bub?Object.keys(st.bub):[];
     return{p:ply,train:st.train?{f:st.train.f,at:st.train.at}:null,frozen:{...st.frozen},bubB,bubA:bubB.filter(q=>q!==mv.to).map(q=>q===mv.from?mv.to:q),dep:st.dep?st.dep.sq:null,portal:pt||null,ghost:st.ghost?{...st.ghost}:null}}
   /* ---- weather-aware search for the hint ----
@@ -1716,7 +1710,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     return RVC[k]=coachE.analyse(fen,{depth:11,time:300,searchmoves:sm}).then(a=>({cp:a.cp,best:a.best})).catch(()=>{delete RVC[k];return evalFen(fen)})}
   async function weatherBest(){
     const fen=g.fen(),turn=g.turn(),op=turn==='w'?'b':'w',V={p:1,n:3,b:3,r:5,q:9,k:0};let calls=0;const BUDGET=48;
-    const t0=new Chess(fen),all0=t0.moves({verbose:true}),legal=all0.filter(m=>!st.frozen[m.from]);
+    const t0=new Chess(fen),all0=t0.moves({verbose:true}),legal=all0.filter(m=>!st.frozen[m.from]&&!bubBlocked(m.from,m.to));
     const bubCap=m=>st.bub&&m.captured&&st.bub[capSq(m.from,m.to)];
     /* our root moves: no frozen pieces; bubble "captures" are judged apart */
     const rootOk=legal.filter(m=>!bubCap(m)),smRoot=rootOk.length&&rootOk.length<all0.length?rootOk.map(mUci).join(' '):null;
@@ -1730,7 +1724,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const DS=st.dep&&ply+1<st.dep.until?st.dep.sq:null;
     /* weather moves first, then the dep: step on it, or take away / watch the pieces that could step on it */
     for(const m of legal)if((st.portals&&portalExit(m))||bubCap(m)||(F&&m.from[0]===F&&m.piece!=='k'))add(m,null);
-    if(st.sun||st.lane||st.rev)for(const q of Object.keys(mapOf(g))){const pc=g.get(q);if(pc&&pc.color===turn&&!st.frozen[q])for(const sp of specialTargets(q))add({...sp,san:spHow(sp)},null)}
+    if(st.sun||st.lane)for(const q of Object.keys(mapOf(g))){const pc=g.get(q);if(pc&&pc.color===turn&&!st.frozen[q])for(const sp of specialTargets(q))add({...sp,san:spHow(sp)},null)}
     if(DS){const n0=attackersOf(t0,DS,turn).length;for(const m of legal){if(m.to===DS&&m.piece!=='k'){add(m,null);continue}
       const t=new Chess(fen);t.move({from:m.from,to:m.to,promotion:m.promotion||'q'});if(attackersOf(t,DS,turn).length>n0)add(m,null)}}
     /* frozen pieces cannot run: moves that hit an enemy one, or guard our own, are always looked at */
@@ -1830,7 +1824,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       depBlock:top&&top!==best&&top.thr>.04&&best.thr<top.thr-.03?{san:top.m.san,dm:top.dm}:null,
       depSkip:sfTop&&st.dep&&sfTop.to===st.dep.sq&&!best.gamble?sfTop.san:null,
       depGuard:(()=>{if(best.thr>.01)return null;const o=scored.filter(x=>x.thr>.04&&x.dm).sort((a,b)=>b.thr-a.thr)[0];return o?{dm:o.dm,n:scored.filter(x=>x.thr>.04).length}:null})(),
-      why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою','🔄':'взяття своєї фігури'}[best.m.san]||null:null}}
+      why:best.v&&best.v.c==='storm'?best.v.why:best.wx.portal?`через портал фігура вийде на ${best.wx.portal}`:best.m.special?{'☀':'сонячний крок','🌈':'проїзд райдугою'}[best.m.san]||null:null}}
   /* "why is this the best move": the weather first, then what the move does on the board,
      then how much better it is than the next move and what Stockfish expects next */
   /* the part of Stockfish's line worth showing: captures, checks, promotions and new attacks on a piece;
@@ -1851,7 +1845,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(b.storm&&b.why)out.push(`🌦 <b>Погода:</b> ${b.why}.`);
     {const c0=new Chess(b.fen).turn(),q=bubSafe(new Chess(b.fen),c0,b.m.from);if(q){const pc=new Chess(b.fen).get(q);out.push(`🫧 ${cap(NAME[pc.type])} на ${q} у бульбашці: суперник може тільки лопнути її, тож рятувати не треба.`)}
      if(ghostMelt(c0==='w'?'b':'w')&&!/привид/.test(b.why||''))out.push(`👻 Привид суперника на ${st.ghost.sq} розтане до його ходу: він нічого не захищає.`)}
-    if(m.special)out.push(`Цей хід дає тільки погода (${{'☀':'сонце: фігура ходить як король','🌈':'райдуга: по ній фігура їде як тура','🔄':'перевертання: можна бити свої фігури'}[m.san]||'особливий хід'}). Звичайний Stockfish його не бачить.`);
+    if(m.special)out.push(`Цей хід дає тільки погода (${{'☀':'сонце: фігура ходить як король','🌈':'райдуга: по ній фігура їде як тура'}[m.san]||'особливий хід'}). Звичайний Stockfish його не бачить.`);
     if(b.railLost&&b.railLost.length){const L=b.railLost.sort((x,y)=>VAL[y.t]-VAL[x.t])[0];
       const when=b.TL<=1?'одразу після цього ходу':'після ходу суперника',it=L.t==='r'?'її':'його';
       out.push(L.run?`🚂 ${cap(ACC[L.t])} на ${L.sq} поїзд зіб'є (${when}), але це не страшно: ${m.captured?`забрати ${ACC[m.captured]} вигідніше, ніж рятувати ${it}`:`цей хід важливіший, ніж рятувати ${it}`}.`
@@ -1924,18 +1918,16 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     board.sel=null;board.render();
     let applied=false;
     const apply=()=>{if(applied||!me.alive)return;applied=true;
-      if(res.fen!==g.fen()){g=new Chess(res.fen);board.set(g)}
+      const nf=rebase(fen,res.fen);if(nf!==g.fen()){g=new Chess(nf);board.set(g)}
       board.last=null;board.arrows=[];board.badge=null;
-      if(res.freeze)res.freeze.forEach(s=>st.frozen[s]=4);
+      if(res.freeze)res.freeze.forEach(s=>{if(g.get(s))st.frozen[s]=4});
       if(res.ufo)st.ufo={p:res.ufo.p,at:ply+4};
-      if(res.crow)st.crow={p:res.crow.p,at:ply+4};if(res.ghost)st.ghost={sq:res.ghost.sq,type:res.ghost.p.type,color:res.ghost.p.color,until:ply+10};if(res.rev)st.rev={w:true,b:true};if(res.hint)st.hint={c:res.hint.c};
+      if(res.crow)st.crow={p:res.crow.p,at:ply+4};if(res.ghost)st.ghost={sq:res.ghost.sq,type:res.ghost.p.type,color:res.ghost.p.color,until:ply+10};if(res.hint)st.hint={c:res.hint.c};
       if(res.train)st.train={...res.train,at:ply+6};if(res.trainGo)st.train=null;
       if(k==='depSpin')st.dep=null; /* one spin only */
       if(res.depSq)st.dep={sq:res.depSq,until:ply+16};
-      if(res.sun){st.sun={...res.sun};st.sunT={w:res.sun.w&&g.get(res.sun.w)?g.get(res.sun.w).type:null,b:res.sun.b&&g.get(res.sun.b)?g.get(res.sun.b).type:null}}if(res.lane)st.lane={...res.lane,until:ply+6};if(res.bub){st.bub=st.bub||{};res.bub.forEach(q=>st.bub[q]=1);st.bubUntil=ply+20}
+      if(res.sun){st.sun={...res.sun};st.sunT={w:res.sun.w&&g.get(res.sun.w)?g.get(res.sun.w).type:null,b:res.sun.b&&g.get(res.sun.b)?g.get(res.sun.b).type:null}}if(res.lane)st.lane={...res.lane,until:ply+6};if(res.bub){st.bub=st.bub||{};res.bub.forEach(q=>{if(g.get(q))st.bub[q]=1});st.bubUntil=ply+20}
       if(res.portals)st.portals={list:res.portals,until:ply+16};
-      for(const c of res.ch)if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}
-      for(const c of res.ch)if(c.t==='kill')delete st.frozen[c.sq];
       followCh(res.ch);
       board.skipAnim=true;board.render()};
     if(!(opt.gallery&&GAL_FULL)){board.sel=null;if(window.STORM_FX){try{await window.STORM_FX.play(k,{res,board,H:{noise,tone,SFX,ac},speed:1},apply)}catch(e){console.warn('fx',e)}}else await playMini(k,ctx)}
@@ -1966,7 +1958,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
   }
   /* test hook: set a position and weather state, read moves */
   me._hintDemo=async d=>{if(busy||over)return'busy';g=new Chess(d.fen);board.g=g;board.set(g);board.arrows=[];HQ=null;
-    Object.assign(st,{frozen:{},train:null,bub:null,dep:null,sun:null,lane:null,portals:null,ghost:null,rev:null});if(d.st)d.st(st,ply);
+    Object.assign(st,{frozen:{},train:null,bub:null,dep:null,sun:null,lane:null,portals:null,ghost:null});if(d.st)d.st(st,ply);
     st.hint={c:g.turn()};board.render();render();showHint();
     for(let i=0;i<80&&!(HQ&&HQ.fen===g.fen());i++){await sleep(250);if(!me.alive)return'gone'}
     if(!HQ)return'none';await sleep(900);if(me.alive&&HQ)hintDemo(HQ);return'ok'};
@@ -2007,9 +1999,9 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const bad=c==='blunder'||c==='mistake';
     /* a capture of a bubbled piece: the bubble pops, the attacker bounces home, the piece stays */
     if(W.pop){const v=val(W.pop.p);return v>=3?{c:'storm',why:`лопнув бульбашку на ${W.pop.sq}: тепер ${PACC[W.pop.p]} знову можна взяти`,fair:1}:{c:'inaccuracy',why:`хід витрачено на бульбашку пішака`,fair:1}}
-    /* weather moves the engine cannot play: the sun's king step, the rainbow ride, taking your own piece in reverse */
-    if(mv.special){const how=(mv.san||'').slice(-2).includes('☀')?'sun':(mv.san||'').includes('🌈')?'lane':'rev';
-      const nm={sun:'сонячний крок королем',lane:'проїзд райдугою',rev:'взяття своєї фігури під час перевертання'}[how];
+    /* weather moves the engine cannot play: the sun's king step, the rainbow ride */
+    if(mv.special){const how=(mv.san||'').slice(-2).includes('☀')?'sun':'lane';
+      const nm={sun:'сонячний крок королем',lane:'проїзд райдугою'}[how];
       if(loss==null)return null;
       if(loss<.04)return{c:'storm',why:`${nm}: найкраще, що дала погода`,fair:1};return{c:loss<.1?'good':loss<.2?'inaccuracy':loss<.3?'mistake':'blunder',why:null}}
     /* through a portal */
@@ -2159,8 +2151,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       set(m,ch,note,o){
         if(!A.alive())return false;const fen=valid(m,g.turn(),g.fen());if(!fen)return false;if(VW!=null)exitView();
         g=new Chess(fen);
-        followCh(ch);for(const c of ch){if(c.t==='kill')delete st.frozen[c.sq];
-          if(c.t==='move'&&st.frozen[c.from]){st.frozen[c.to]=st.frozen[c.from];delete st.frozen[c.from]}}
+        followCh(ch);
         board.last=null;board.arrows=[];board.badge=null;const sl=o&&o.slide;board.skipAnim=!sl;board.animDur=sl||null;board.set(g);board.animDur=null;
         A.logL(note);if(NH)netSend({t:'lvs',fen,note:note||null,slide:sl||0});if(note&&!busy&&!RV)render();
         if(checkOver()){A.ended=true;return true}
@@ -2170,7 +2161,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
       kill(sq,note){const m=mapOf(g);const p=m[sq];if(!p||p.type==='k')return false;delete m[sq];return A.set(m,[{t:'kill',sq,p}],note)},
       move(from,to,note,o){const m=mapOf(g);const p=m[from];if(!p||m[to]||p.type==='k')return false;if(p.type==='p'&&(to[1]==='1'||to[1]==='8'))return false;delete m[from];m[to]=p;return A.set(m,[{t:'move',from,to}],note,o)},
       add(sq,p,note){const m=mapOf(g);if(m[sq])return false;m[sq]=p;return A.set(m,[{t:'add',sq}],note)},
-      randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]);if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
+      randomMove(){if(over||!me.alive||busy)return;const ms=g.moves({verbose:true}).filter(m=>!st.frozen[m.from]&&!bubBlocked(m.from,m.to));if(!ms.length)return;const mv=g.move(rnd(ms));if(mv)afterMove(mv)},
       cleanup(){if(A.done)return;A.done=true;A.ended=true;st.threat=null;if(A.hid){st.liveHide=null;A.hid=false}lay.remove();page.remove();try{A.v&&A.v.cleanup&&A.v.cleanup()}catch(e){}A._clean.forEach(f=>{try{f()}catch(e){}})}};
     return A;
   }
@@ -2320,7 +2311,6 @@ const HINT_DEMOS=[
   {n:'Поїзд: його фігуру забере поїзд, бери іншу',fen:'4k3/8/8/2B5/1n1r4/8/8/4K3 w - - 0 1',st:(s,p)=>{s.train={f:3,dir:1,at:p+1}}},
   {n:'Портал: мат через портал',fen:'6k1/5ppp/1p6/8/8/8/5PPP/1R4K1 w - - 0 1',st:(s,p)=>{s.portals={list:[['b4','d8']],until:p+16}}},
   {n:'Привид тане: захисника вже немає',fen:'3r2k1/5ppp/8/3n4/8/7P/r4PP1/3R2K1 w - - 0 1',st:(s,p)=>{s.ghost={sq:'d8',type:'r',color:'b',until:p+1}}},
-  {n:'Перевертання: побити свою фігуру й поставити мат',fen:'B5k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',st:s=>{s.rev={w:true,b:true}}},
   {n:'Райдуга: кінь їде доріжкою й забирає ферзя',fen:'4k3/p7/8/8/N6q/8/5PPP/6K1 w - - 0 1',st:(s,p)=>{s.lane={axis:'r',idx:3,until:p+6}}},
   {n:'Сонце: сонячний крок',fen:'4k3/p7/8/8/8/8/2r5/2B1K3 w - - 0 1',st:s=>{s.sun={w:'c1',b:null};s.sunT={w:'b',b:null}}},
 ];

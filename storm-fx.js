@@ -257,19 +257,6 @@ async function play(k,X,commit){
       if(k<1){drawPiece(x,img,at.x+Math.sin(t*6)*s*.06,at.y-k*s*1.4,s*(1-k*.2),{a:.62*(1-k),glow:white?'#b3e5fc':'#9575cd'});if(Math.random()<dt*50)add({kind:'soft',x:at.x+rand(-.3,.3)*s,y:at.y-k*s*1.4+s*.3,vx:rand(-10,10),vy:rand(-50,-20),size:s*.14,grow:1.5,max:.8,col:tint.replace('A','.4'),add:true})}
       stepP(dt);drawP()}}}
 
-  else if(k==='reverse'){
-    /* the board turns over once, red arrows chase round it: for one move each, pieces may hit their own */
-    const D=1.9,s=sz0,cx=b0.left+b0.width/2,cy=b0.top+b0.height/2,R=b0.width*.62;
-    rec('swing1',.6,.8);setTimeout(()=>rec('swing3',.6,.65),450);setTimeout(()=>rec('clash2',.35,.7),1150);
-    try{B.animate([{transform:'perspective(1100px) rotateX(0deg)'},{transform:'perspective(1100px) rotateX(180deg) scale(.92)',offset:.5},{transform:'perspective(1100px) rotateX(360deg)'}],{duration:1150,easing:'cubic-bezier(.45,0,.3,1)',delay:150})}catch(e){}
-    E={dur:D,frame(t,dt){const env=clamp(t/.3)*(1-seg(t,D-.4,D));
-      x.save();x.translate(cx,cy);x.rotate(-t*4.2);x.globalAlpha=env;
-      for(let i=0;i<2;i++){x.save();x.rotate(i*Math.PI);x.strokeStyle=i?'#e53935':'#8e24aa';x.lineWidth=s*.16;x.lineCap='round';x.shadowColor=x.strokeStyle;x.shadowBlur=s*.3;
-        x.beginPath();x.arc(0,0,R,.2,Math.PI-.5);x.stroke();const a=Math.PI-.5;x.fillStyle=x.strokeStyle;x.translate(Math.cos(a)*R,Math.sin(a)*R);x.rotate(a+Math.PI/2);x.beginPath();x.moveTo(s*.32,0);x.lineTo(-s*.12,-s*.3);x.lineTo(-s*.12,s*.3);x.closePath();x.fill();x.restore()}
-      x.restore();
-      if(t>.7&&t<.75)once('fl',()=>{for(let i=0;i<Q(40);i++){const a=rand(0,TAU),v=rand(100,380);add({kind:'dot',x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,size:rand(1.5,3),max:rand(.4,.8),col:i%2?'#ff5252':'#ce93d8',add:true})}});
-      if(t>D-.4)doCommit();stepP(dt);drawP()}}}
-
   else if(k==='kswap'&&moves.filter(c=>c.p.type==='k').length===2){
     /* both kings rise in golden light, circle round each other across the board and land on each other's square */
     let D=3.9;const s=sz0,K=moves.filter(c=>c.p.type==='k').map(c=>({c,a:C(c.from),b:C(c.to),img:im(c.p)}));K.forEach(h=>hide(h.c.from));
