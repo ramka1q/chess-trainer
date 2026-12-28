@@ -280,7 +280,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="storm.js?v=2.29.6" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
-<script src="icons.js?v=2.12.0" defer></script>
+<script src="icons.js?v=2.30.0" defer></script>
 <script>
 "use strict";
 /* ================= UTIL ================= */
@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.8';
+const APP_VERSION='2.30.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1005,6 +1005,7 @@ const OPENINGS=[
   intro:'Найнадійніша відповідь на 1.d4: тримаємо d5 пішаком e6, розвиваємо фігури, рокіруємося.',
   lines:[
    {id:'qg1',name:'Ортодоксальний захист',moves:[['d4','Білі займають центр.'],['d5','Ми теж.'],['c4','Ферзевий гамбіт: білі пропонують пішака.'],['e6','Відмовляємося і надійно тримаємо d5.'],['Nc3','Тиск на d5.'],['Nf6','Ще один захисник d5.'],['Bg5','Зв’язка коня f6.'],['Be7','Розв’язуємося і готуємо рокіровку.'],['e3','Білі розвиваються.'],['O-O','Король у безпеці.'],['Nf3','Розвиток.'],['Nbd7','Кінь розвивається і готує c5 або e5.']]},
+   {id:'qg2',name:'Розмінний варіант',moves:[['d4','Білі займають центр.'],['d5','Ми теж.'],['c4','Ферзевий гамбіт.'],['e6','Тримаємо d5.'],['Nc3','Тиск на d5.'],['Nf6','Захищаємо d5.'],['cxd5','Білі розмінюють пішаків.'],['exd5','Беремо пішаком e: слон c8 тепер вільний.'],['Bg5','Зв’язка коня.'],['Be7','Знімаємо зв’язку.'],['e3','Білі відкривають слона f1.'],['O-O','Король у безпеці.'],['Bd3','Слон цілить у h7.'],['Nbd7','Підтримуємо коня f6. Далі Re8 і c6.']]},
   ]},
  {id:'legal',name:'Пастка: Мат Легаля',color:'w',icon:'🪤',lvl:'пастка',
   intro:'Знаменита пастка: ти «віддаєш» ферзя, а ставиш мат малими фігурами. Спрацьовує, коли чорні жадібно беруть ферзя.',
@@ -1025,6 +1026,24 @@ const OPENINGS=[
   intro:'Хитрий гамбіт за чорних проти 1.d4. Якщо білі грають природно, але неуважно, отримують мат на c1! ⚠️ Чесно: Стокфіш вважає цей гамбіт слабшим за звичайні ходи (1…d5 чи 1…Nf6). Вчимо його, щоб ти знав пастку і сам ніколи в неї не потрапив за білих. У серйозній партії грай Ферзевий гамбіт.',
   lines:[
    {id:'en1',name:'Мат на c1',moves:[['d4','Білі.'],['e5','Гамбіт! Віддаємо пішака.'],['dxe5','Білі беруть.'],['Nc6','Нападаємо на e5.'],['Nf3','Захист.'],['Qe7','Ферзь теж нападає на e5.'],['Bf4','Природний, але небезпечний хід.'],['Qb4+','Шах і водночас напад на b2!'],['Bd2','Здається, все гаразд…'],['Qxb2','Беремо пішака, і тура a1 під ударом.'],['Bc3','Білі нападають на ферзя.'],['Bb4','Зв’язка! Слон c3 зв’язаний.'],['Qd2','Білі захищаються…'],['Bxc3','Беремо слона.'],['Qxc3','Білі забирають…'],['Qc1#','МАТ! Ферзь на c1, король заблокований своїми фігурами.']]},
+  ]},
+ {id:'french',name:'Французький захист',color:'b',icon:'🇫🇷',lvl:'чорними',
+  intro:'Міцна відповідь на 1.e4: спершу e6, потім d5. Далі б’ємо по центру білих ходом c5.',
+  lines:[
+   {id:'fr1',name:'Закритий центр (3.e5)',moves:[['e4','Білі займають центр.'],['e6','Готуємо d5.'],['d4','Білі беруть увесь центр.'],['d5','Нападаємо на e4.'],['e5','Білі йдуть уперед і закривають центр.'],['c5','Головний удар: підриваємо d4, основу центру.'],['c3','Білі підтримують d4.'],['Nc6','Другий нападник на d4.'],['Nf3','Захист d4.'],['Qb6','Третій нападник на d4, ще й тиск на b2.'],['a3','Білі готують b4.'],['Nh6','Кінь іде на f5, звідки теж битиме d4.']]},
+   {id:'fr2',name:'Розмінний варіант (3.exd5)',moves:[['e4','Білі займають центр.'],['e6','Готуємо d5.'],['d4','Центр.'],['d5','Нападаємо на e4.'],['exd5','Білі розмінюють.'],['exd5','Слон c8 відкрився, проблем уже немає.'],['Nf3','Розвиток.'],['Nf6','Розвиток.'],['Bd3','Слон цілить у h7.'],['Bd6','Відповідаємо так само.'],['O-O','Рокіровка.'],['O-O','І ми в безпеці. Позиція рівна.']]},
+  ]},
+ {id:'sicilian',name:'Сицилійський захист',color:'b',icon:'🐉',lvl:'чорними',
+  intro:'Найпопулярніша відповідь на 1.e4 у сильних гравців. Боремося за d4 пішаком c і граємо на перемогу, а не на рівність.',
+  lines:[
+   {id:'si1',name:'Варіант дракона',moves:[['e4','Білі займають центр.'],['c5','Пішак c контролює d4.'],['Nf3','Білі готують d4.'],['d6','Контролюємо e5 і відкриваємо слона c8.'],['d4','Білі відкривають центр.'],['cxd4','Міняємо бічного пішака на центрального: це наш плюс.'],['Nxd4','Кінь у центрі.'],['Nf6','Розвиток з нападом на e4.'],['Nc3','Захист e4.'],['g6','Слон піде на g7, на довгу діагональ. Це і є «дракон».'],['Be3','Розвиток.'],['Bg7','Слон б’є через увесь центр.'],['f3','Білі не пускають коня на g4.'],['O-O','Король у безпеці.'],['Qd2','Білі готують довгу рокіровку й атаку.'],['Nc6','Розвиток і тиск на d4.']]},
+   {id:'si2',name:'Якщо білі грають 2.c3',moves:[['e4','Білі займають центр.'],['c5','Боремося за d4.'],['c3','Білі хочуть d4 і великий центр.'],['d5','Одразу б’ємо по центру.'],['exd5','Білі беруть.'],['Qxd5','Ферзь тут у безпеці: поле c3 зайняте пішаком, і кінь не нападе.'],['d4','Центр.'],['Nf6','Розвиток.'],['Nf3','Розвиток.'],['e6','Відкриваємо слона f8. Далі Nc6, Be7 і рокіровка.']]},
+  ]},
+ {id:'qg',name:'Ферзевий гамбіт',color:'w',icon:'👑',lvl:'просунуто',
+  intro:'Головна зброя після 1.d4 d5. Пропонуємо пішака c4, щоб відтягнути чорного пішака з центру.',
+  lines:[
+   {id:'qw1',name:'Чорні відмовились (2…e6)',moves:[['d4','Займаємо центр пішаком ферзя.'],['d5','Чорні теж беруть центр.'],['c4','Гамбіт: нападаємо на d5.'],['e6','Чорні тримають d5.'],['Nc3','Ще один нападник на d5.'],['Nf6','Захист.'],['Bg5','Зв’язуємо захисника d5.'],['Be7','Знімають зв’язку.'],['e3','Відкриваємо слона f1.'],['O-O','Рокіровка.'],['Nf3','Розвиток. Далі Rc1, Bd3 і рокіровка.']]},
+   {id:'qw2',name:'Чорні взяли пішака (2…dxc4)',moves:[['d4','Займаємо центр пішаком ферзя.'],['d5','Центр.'],['c4','Гамбіт.'],['dxc4','Чорні беруть.'],['Nf3','Спокійно: пішак c4 нікуди не дінеться.'],['Nf6','Розвиток.'],['e3','Нападаємо на c4 слоном.'],['e6','Чорні розвиваються.'],['Bxc4','Повернули пішака, слон чудовий.'],['c5','Чорні б’ють по центру.'],['O-O','Король у безпеці, фігури активні.']]},
   ]},
 ];
 /* attack patterns: taught like openings (watch / guided / from memory), starting from a position */
@@ -1270,45 +1289,48 @@ const COURSE=[
   {id:'c1d',t:'opening',op:'scholar',title:'Захист від дитячого мату',i:'🛡'},
   {id:'c1e',t:'vision',task:'mixed',level:'medium',n:6,extra:2,lives:3,title:'Обидві сторони (середній)',i:'👁'},
   {id:'c1boss',t:'boss',level:1,title:'Бос: Початківець',i:'👹'}]},
- {u:'Розділ 2 · Мат',sub:'Бачити мат, ставити мат і не пропускати його',col:'#749BBF',sh:'#4d6f8f',ls:[
+ {u:'Розділ 2 · Мат',sub:'Бачити й ставити мат, перші два дебюти перед босом',col:'#749BBF',sh:'#4d6f8f',ls:[
   {id:'c2a',t:'puzzle',theme:'mateIn1',n:5,title:'Мат в 1 хід',i:'⚡'},
   {id:'c2b',t:'endgame',eg:'kq',title:'Ферзь проти короля',i:'♕'},
   {id:'c2c',t:'puzzle',theme:'backRankMate',n:4,extra:2,lives:3,title:'Остання горизонталь',i:'🧱'},
   {id:'c2d',t:'endgame',eg:'rr',title:'Сходи двома турами',i:'♖'},
   {id:'c2e',t:'puzzle',theme:'mateIn2',n:4,extra:2,lives:3,title:'Мат у 2 ходи',i:'⚡'},
-  {id:'c2boss',t:'boss',level:2,title:'Бос: Любитель',i:'👹'}]},
- {u:'Розділ 3 · Подвійні удари',sub:'Вилки, зв’язки й перші дебюти',col:'#C27C3B',sh:'#8a5523',ls:[
-  {id:'c3a',t:'puzzle',theme:'fork',n:5,title:'Вилка',i:'🍴'},
   {id:'c3b',t:'opening',op:'italian',title:'Італійська партія',i:'🇮🇹'},
+  {id:'c5b',t:'opening',op:'qgd',title:'Ферзевий гамбіт чорними',i:'👑'},
+  {id:'c2boss',t:'boss',level:2,title:'Бос: Любитель',i:'👹'}]},
+ {u:'Розділ 3 · Подвійні удари',sub:'Вилки, зв’язки, Лондонська й Іспанська',col:'#C27C3B',sh:'#8a5523',ls:[
+  {id:'c3a',t:'puzzle',theme:'fork',n:5,title:'Вилка',i:'🍴'},
   {id:'c3c',t:'puzzle',theme:'pin',n:5,title:'Зв’язка',i:'📌'},
   {id:'c3d',t:'opening',op:'legal',title:'Пастка Легаля',i:'🪤'},
   {id:'c3e',t:'vision',task:'mixed',level:'hard',n:8,extra:2,lives:3,title:'Бачення (важкий)',i:'👁'},
   {id:'c3f',t:'endgame',eg:'bb0',keep:true,hints:1,title:'Два слони: мат у кутку',i:'♗'},
+  {id:'c4c',t:'opening',op:'london',title:'Лондонська система',i:'🏰'},
+  {id:'c6a',t:'opening',op:'ruy',title:'Іспанська партія',i:'🇪🇸'},
   {id:'c3boss',t:'boss',level:3,title:'Бос: Клубний гравець',i:'👹'}]},
- {u:'Розділ 4 · Лінії й техніка',sub:'Лінійні удари, відкриті напади, Лондон, тура',col:'#8E6BBF',sh:'#5f4689',ls:[
+ {u:'Розділ 4 · Лінії й техніка',sub:'Лінійні удари, відкриті напади, Каро-Канн, Шотландська',col:'#8E6BBF',sh:'#5f4689',ls:[
   {id:'c4a',t:'puzzle',theme:'skewer',n:4,title:'Лінійний удар',i:'🗡'},
   {id:'c4b',t:'puzzle',theme:'discoveredAttack',n:4,title:'Відкритий напад',i:'🎭'},
-  {id:'c4c',t:'opening',op:'london',title:'Лондонська система',i:'🏰'},
   {id:'c4d',t:'endgame',eg:'kr',title:'Тура проти короля',i:'♖'},
   {id:'c4f',t:'endgame',eg:'bb',keep:true,hints:3,req:2,title:'Два слони: з центру до мату',i:'♗'},
   {id:'c4e',t:'puzzle',theme:'opening',n:5,title:'Тактика в дебюті',i:'🚀'},
-  {id:'c4boss',t:'boss',level:4,title:'Бос: Сильний',i:'👹'}]},
- {u:'Розділ 5 · Грай чорними',sub:'Надійні відповіді на 1.e4 і 1.d4',col:'#3B9C8F',sh:'#246b61',ls:[
   {id:'c5a',t:'opening',op:'caro',title:'Каро-Канн',i:'🧱'},
-  {id:'c5b',t:'opening',op:'qgd',title:'Ферзевий гамбіт',i:'👑'},
+  {id:'c6b',t:'opening',op:'scotch',title:'Шотландська партія',i:'🏴'},
+  {id:'c4boss',t:'boss',level:4,title:'Бос: Сильний',i:'👹'}]},
+ {u:'Розділ 5 · Грай чорними',sub:'Французький і Сицилійський захист проти 1.e4',col:'#3B9C8F',sh:'#246b61',ls:[
   {id:'c5c',t:'puzzle',theme:'capturingDefender',n:4,title:'Знищення захисника',i:'💥'},
   {id:'c5d',t:'puzzle',theme:'trappedPiece',n:4,title:'Спіймана фігура',i:'🪤'},
   {id:'c5e',t:'endgame',eg:'kp',title:'Пішак у ферзі',i:'♙'},
   {id:'c5f',t:'endgame',eg:'bn0',keep:true,hints:1,title:'Слон і кінь: мат у кутку',i:'♘'},
+  {id:'c5g',t:'opening',op:'french',title:'Французький захист',i:'🇫🇷'},
+  {id:'c5h',t:'opening',op:'sicilian',title:'Сицилійський захист',i:'🐉'},
   {id:'c5boss',t:'boss',level:4,title:'Бос: Сильний (2)',i:'👹'}]},
- {u:'Розділ 6 · Майстер',sub:'Іспанська, Шотландська, відволікання, реалізація',col:'#B33A3A',sh:'#7a2222',ls:[
-  {id:'c6a',t:'opening',op:'ruy',title:'Іспанська партія',i:'🇪🇸'},
-  {id:'c6b',t:'opening',op:'scotch',title:'Шотландська партія',i:'🏴'},
+ {u:'Розділ 6 · Майстер',sub:'Ферзевий гамбіт, відволікання, реалізація',col:'#B33A3A',sh:'#7a2222',ls:[
   {id:'c6c',t:'puzzle',theme:'deflection',n:5,title:'Відволікання',i:'🧲'},
   {id:'c6d',t:'opening',op:'englund',title:'Пастка Енглунда',i:'☠️'},
   {id:'c6e',t:'endgame',eg:'bk',title:'Реалізація переваги',i:'⚔'},
   {id:'c6g',t:'endgame',eg:'bn1',keep:true,hints:3,req:2,title:'Слон і кінь: літера W',i:'♘'},
   {id:'c6f',t:'puzzle',theme:'mix',n:6,title:'Мікс: усі теми',i:'🎲'},
+  {id:'c6h',t:'opening',op:'qg',title:'Ферзевий гамбіт білими',i:'👑'},
   {id:'c6boss',t:'boss',level:5,title:'Бос: Кандидат',i:'🐉'}]},
  {u:'Розділ 7 · Стратегія і техніка',sub:'План, структура, розрахунок, теоретичні ендшпілі',col:'#5B6EAE',sh:'#3c4a7a',ls:[
   {id:'c7a',t:'strategy',topic:'outpost',n:4,title:'Форпост для коня',i:'🐴'},
@@ -1329,6 +1351,17 @@ const COURSE=[
   {id:'c7boss',t:'boss',level:6,title:'Фінальний бос: Майстер',i:'🐲'}]},
 ];
 const LESSONS={};const ORDER=[];COURSE.forEach((u,ui)=>u.ls.forEach(l=>{l.unit=ui;LESSONS[l.id]=l;ORDER.push(l.id)}));
+/* 2.30.0: openings moved in front of the bosses who play them. Everybody who is already past them may start from the first one again */
+const OPEN_FROM='c3b';
+const openIds=()=>ORDER.slice(ORDER.indexOf(OPEN_FROM));
+function dropOpen(x){const o={...x,lessons:{...x.lessons},srs:{...x.srs}};for(const i of openIds()){delete o.lessons[i];delete o.srs[i]}return o}
+function askOpen(){
+  if(S.openAt||S.openKept||!openIds().some(i=>S.lessons[i]&&(S.lessons[i].done||S.lessons[i].stars)))return;
+  modal(`<h2>Дебюти тепер перед босами</h2><p>Боси від 900 знають дебюти, тож і ти спершу їх вивчиш. Перші два: Італійська партія і Ферзевий гамбіт чорними.</p><p>Почати «Шлях» з них? Уроки після цього місця треба буде пройти ще раз. XP, рейтинг задач і партії лишаться.</p>
+    <button class="btn" id="opYes" style="width:100%">Почати з дебютів</button><button class="btn g" id="opNo" style="width:100%;margin-top:8px">Лишити мій прогрес</button>`);
+  $('#opYes').onclick=()=>{const d=dropOpen(S);S.lessons=d.lessons;S.srs=d.srs;if((S.startUnit||0)>1)S.startUnit=1;S.openAt=Date.now();save();closeModal();showView('home')};
+  $('#opNo').onclick=()=>{S.openKept=1;save();closeModal()};
+}
 const REQ=l=>l.req||(l.t==='boss'?1:3);
 function lessonState(id){return S.lessons[id]||(S.lessons[id]={stars:0,done:false,runs:0})}
 function unlocked(id){
@@ -3228,6 +3261,9 @@ function viewMasters(){
 
 /* ---------- 📋 plans after the opening ---------- */
 const OPENING_PLANS={
+  french:'Чорні весь час тиснуть на d4: c5, Nc6, Qb6, Nh6-f5. Слабке місце: слон c8 за пішаками e6 і d5, його виводять через d7 або b6 і a6. Коли центр закритий, підривай його і ходом f6.',
+  sicilian:'Плани чорних: тура на c8 по відкритій лінії c, атака на ферзевому фланзі (a6, b5), слон g7 тисне на довгій діагоналі. Білі атакують короля пішаками g і h, тому не гай часу.',
+  qg:'Плани білих: Rc1, Bd3, рокіровка, потім cxd5 і тиск на лінії c або e4 в центрі. Після розміну на d5 можна грати b4-b5, щоб послабити пішаків чорних.',
   scholar:'Після відбитої атаки на f7 білий ферзь стоїть погано. Плани чорних: рокіровка (Bg7, O-O), d6 і Be6/Bg4 з темпом по ферзю, потім боротьба за центр ходом d5. Не поспішай забирати пішаків — спершу розвиток.',
   italian:'Білі готують d4 (через c3) для великого центру. Типовий маневр коня: Nbd2-f1-g3, щоб атакувати на королівському фланзі (Nf5, Qf3). Ходи h3 і a4 не дають чорним зв’язок і відганяють слона. Якщо чорні грають d5, розміни в центрі й тисни на e5.',
   london:'Схема: c3-d4-e3, слон f4, кінь f3 і d2, слон d3. Плани: 1) Ne5, підтримане f4, з атакою на королівському фланзі (Qf3/Qh5, Rf3-h3); 2) якщо чорні рокірувалися коротко, h4-h5. Слона f4 бережи: його розмін — головна ідея чорних.',
@@ -3347,6 +3383,7 @@ function packState(){
 }
 const mx=(a,b)=>Math.max(a||0,b||0);
 function mergeState(A,B){ /* A = this device, B = remote; returns merged copy */
+  const oa=A.openAt||0,ob=B.openAt||0;if(oa>ob)B=dropOpen(B);else if(ob>oa)A=dropOpen(A); /* the other device has not seen the restart yet */
   const newer=(B.updatedAt||0)>(A.updatedAt||0)?B:A;const out={...A};
   for(const k of['elo','startUnit','pzDiff','playLevel','pr','dayStreak','lastDay','streak','visRun','lastSmartGame'])if(newer[k]!==undefined)out[k]=newer[k];
   for(const k of['xp','bestStreak','visBest','smart'])out[k]=mx(A[k],B[k]);
@@ -3366,6 +3403,7 @@ function mergeState(A,B){ /* A = this device, B = remote; returns merged copy */
   if(A.rush||B.rush)out.rush={best:mx(A.rush&&A.rush.best,B.rush&&B.rush.best),runs:byKey(A.rush&&A.rush.runs,B.rush&&B.rush.runs,r=>r.d).slice(-100)};
   if(A.wood||B.wood){const a=A.wood,b=B.wood;out.wood=!a?b:!b?a:(a.cycles.length>=b.cycles.length?a:b)}
   if(A.test||B.test){const a=A.test,b=B.test;const base=!a?b:!b?a:((a.created||0)<=(b.created||0)?a:b);out.test={...base,attempts:byKey(a&&a.attempts,b&&b.attempts,x=>x.d).sort((x,y)=>x.d-y.d)}}
+  if(oa||ob)out.openAt=mx(oa,ob);if(A.openKept||B.openKept)out.openKept=1;
   out.updatedAt=Math.max(A.updatedAt||0,B.updatedAt||0);
   return out;
 }
@@ -3384,7 +3422,7 @@ async function syncNow(manual){
     const merged=remote?mergeState(local,remote):local;
     /* lessons are updated in place: a running lesson keeps a reference to its record */
     for(const k in merged){if(LOCAL_ONLY.includes(k))continue;
-      if(k==='lessons'&&S.lessons&&merged.lessons){for(const id in merged.lessons){if(S.lessons[id])Object.assign(S.lessons[id],merged.lessons[id]);else S.lessons[id]=merged.lessons[id]}}
+      if(k==='lessons'&&S.lessons&&merged.lessons){for(const id in S.lessons)if(!merged.lessons[id])delete S.lessons[id];for(const id in merged.lessons){if(S.lessons[id])Object.assign(S.lessons[id],merged.lessons[id]);else S.lessons[id]=merged.lessons[id]}}
       else S[k]=merged[k]}
     const changed=JSON.stringify(packState())!==before;
     syncQuiet=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncQuiet=false;
@@ -3528,6 +3566,7 @@ function showView(v){
 
 function viewHome(){
   recoverBossWin();
+  setTimeout(()=>{if($('#modal').style.display!=='flex'&&document.querySelector('#nav .on[data-v="home"]'))askOpen()},300);
   const curId=ORDER.find(id=>LESSONS[id].unit>=(S.startUnit||0)&&!(S.lessons[id]&&S.lessons[id].done));
   const d=day();const due=dueList();
   const goals=[['pz',10,'🧩 Задачі'],['vis',10,'👁 Бачення'],['games',1,'⚔️ Партія з тренером'],['lines',3,'📖 Дебютні варіанти']];
@@ -3741,6 +3780,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.30.0':['Дебюти вчимо перед босами: у розділі 2 Італійська й Ферзевий гамбіт чорними, у розділі 3 Лондонська й Іспанська, далі ще по два','Нові дебюти: Французький захист, Сицилійський захист, Ферзевий гамбіт білими','«Шлях» можна почати з перших дебютів: тренер запитає сам'],
   '2.29.8':['«Клубний гравець» (900) знає лише три дебюти: італійську, лондонську й ферзевий гамбіт. Сильніші боти знають усі'],
   '2.29.7':['Боти від 900 знають дебюти: іспанську, італійську, сицилійську, французьку, Каро-Канн, ферзевий гамбіт, лондонську та інші','Якщо суперник зійшов з відомих ходів, бот грає за принципами: центр, розвиток фігур, рокіровка'],
   '2.29.6':['«Клубний гравець» (900) майже не віддає фігури задарма й не пропускає безкоштовні взяття','Боти, сильніші за 900, перевіряють кожен хід і таких помилок не роблять'],

@@ -109,6 +109,7 @@ const E={
  '🗡':`<path d="M20.5 3.5l-3 6.5-8 8-2.5-2.5 8-8z" fill="#CFD8DC"/><path d="M5 14.5l4.5 4.5M7.5 17L4 20.5" fill="none" stroke="#8D6E63" stroke-width="2.4"/>`,
  '🎭':`<path d="M2.5 4h9v6a4.5 4.5 0 0 1-9 0z" fill="#FFD54F"/><path d="M12.5 9h9v6a4.5 4.5 0 0 1-9 0z" fill="#90CAF9"/><path d="M4.5 7.5h1.5M8 7.5h1.5M5 11.5c1 1 2.5 1 3.5 0M14.5 12.5h1.5M18 12.5h1.5M15 17c1-1 2.5-1 3.5 0" fill="none"/>`,
  '🧲':`<path d="M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0z" fill="#E53935"/><path d="M5 3h4v3H5zM15 3h4v3h-4z" fill="#ECEFF1"/>`,
+ '🇫🇷':`<rect x="2" y="5" width="20" height="14" rx="1.5" fill="#fff"/><rect x="2" y="5" width="6.7" height="14" fill="#1E50A0"/><rect x="15.3" y="5" width="6.7" height="14" fill="#C62828"/><rect x="2" y="5" width="20" height="14" rx="1.5" fill="none"/>`,
  '🇮🇹':`<rect x="2" y="5" width="20" height="14" rx="1.5" fill="#fff"/><rect x="2" y="5" width="6.7" height="14" fill="#2E7D32" ${NS}/><rect x="15.3" y="5" width="6.7" height="14" fill="#C62828" ${NS}/><rect x="2" y="5" width="20" height="14" rx="1.5" fill="none"/>`,
  '🇪🇸':`<rect x="2" y="5" width="20" height="14" rx="1.5" fill="#C62828"/><rect x="2" y="8.5" width="20" height="7" fill="#FDD835" ${NS}/><rect x="2" y="5" width="20" height="14" rx="1.5" fill="none"/>`,
  '🌉':`<path d="M2 14c4-6 16-6 20 0" fill="none" stroke="#E53935" stroke-width="2"/><path d="M6 14v6M18 14v6M10 10.5v3.5M14 10.5v3.5" fill="none"/><path d="M2 14h20" stroke-width="2.2"/>`,
