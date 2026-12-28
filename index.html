@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.25.0" defer></script>
-<script src="storm.js?v=2.29.5" defer></script>
+<script src="storm.js?v=2.29.6" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.5';
+const APP_VERSION='2.29.6';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1142,8 +1142,19 @@ async function botPlan(g,level,L,eng,only){
   const m=a.lines[0]&&a.lines[0].mate;
   return (m>0&&m<=sees)||(stuck&&a.cp>=300)?finishMove(g,L,eng,only):null;
 }
+/* From 900 up a bot does not hang pieces or walk past free ones: its move is compared with a short search (at 900 only hanging
+   pieces and short tricks, deeper for the stronger ones), and a move that loses more than `lim` is replaced by a random sound one. `slip`: how often it still errs */
+const CARE={3:{depth:7,lim:120,slip:.02},4:{depth:10,lim:90,slip:0},5:{depth:12,lim:70,slip:0},6:{depth:14,lim:50,slip:0}}; /* the two top bots play at full skill anyway */
+async function noBlunder(g,level,eng,uci,only){
+  const C=CARE[level];if(!C||!uci||Math.random()<C.slip)return uci;
+  const sm=only&&only.length<g.moves().length?only.join(' '):null,o={depth:C.depth,time:600,skill:20};
+  const a=await eng.analyse(g.fen(),{...o,multipv:5,searchmoves:sm}),top=a.lines[0].cp;
+  let mine=a.lines.find(l=>l.pv[0]===uci);if(!mine)mine=await eng.analyse(g.fen(),{...o,searchmoves:uci});
+  if(top-mine.cp<=C.lim)return uci;
+  return rnd(a.lines.filter(l=>top-l.cp<=C.lim/2)).pv[0];
+}
 /* a bot that is not worse never goes back to an old position: it looks for another move instead of a draw */
-async function noRepeat(g,L,eng,uci,only){
+async function noRepeat(g,level,L,eng,uci,only){
   const seen=posCounts(g),t=new Chess(g.fen()),old=u=>{const r=t.move(uciObj(u));if(!r)return true;const n=seen[posKey(t.fen())]||0;t.undo();return n>0};
   if(!uci||!old(uci))return uci;
   let all=t.moves({verbose:true}).map(mUci);if(only){const ok=all.filter(u=>only.includes(u));if(ok.length)all=ok}
@@ -1151,7 +1162,7 @@ async function noRepeat(g,L,eng,uci,only){
   const sm=fresh.join(' '),a=await eng.analyse(g.fen(),{depth:Math.max(12,L.depth),time:Math.max(500,L.time),skill:20,searchmoves:sm});
   if(a.cp<-30)return uci; /* worse: a draw is fine */
   if(a.cp>=300)return a.best;
-  return (await eng.analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm})).best||a.best;
+  return noBlunder(g,level,eng,(await eng.analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm})).best||a.best,fresh);
 }
 
 /* ================= DATA: COURSE ================= */
@@ -1917,11 +1928,11 @@ function GameRun(opt){ /* opt:{level, color, coach:'strict'|'soft'|'off', eval:b
     const t0=Date.now();let uci;
     const ms=g.moves({verbose:true});
     const eng=opt.level>=5?botStrongE:botE;
-    try{uci=await botPlan(g,opt.level,L,eng)}catch(e){}if(!me.alive||over)return;
+    try{uci=await botPlan(g,opt.level,L,eng)}catch(e){}if(!me.alive||over)return;const planned=!!uci;
     if(uci);
     else if(Math.random()<L.rnd){const caps=ms.filter(m=>m.captured);const m=Math.random()<.5&&caps.length?rnd(caps):rnd(ms);uci=mUci(m)}
     else{try{const a=await eng.analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill});uci=a.best}catch(e){uci=mUci(rnd(ms))}}
-    try{uci=await noRepeat(g,L,eng,uci)}catch(e){}if(!me.alive||over)return;
+    try{if(!planned)uci=await noBlunder(g,opt.level,eng,uci);uci=await noRepeat(g,opt.level,L,eng,uci)}catch(e){}if(!me.alive||over)return;
     const wait=500+Math.random()*500-(Date.now()-t0);if(wait>0)await sleep(wait);
     if(!me.alive)return;
     const mv=g.move(uciObj(uci));H.push({san:mv.san,from:mv.from,to:mv.to,color:mv.color});spend(mv.color);
@@ -3634,6 +3645,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.6':['«Клубний гравець» (900) майже не віддає фігури задарма й не пропускає безкоштовні взяття','Боти, сильніші за 900, перевіряють кожен хід і таких помилок не роблять'],
   '2.29.5':['Боти більше не ходять туди-сюди, коли виграють: вони не повторюють позицію, а шукають інший хід','Боти бачать мат: «Початківець» в 1 хід, «Любитель» у 2, «Клубний гравець» у 3, «Сильний» у 4'],
   '2.29.4':['«Остання горизонталь» і «Мат у 2 ходи»: 3 життя, а кожна помилка додає 2 задачі. Зірки не скидаються'],
   '2.29.3':['«Остання горизонталь»: тепер кожна помилка одразу забирає життя й додає задачу, навіть якщо помилитись кілька разів в одній задачі'],

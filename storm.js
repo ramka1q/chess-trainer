@@ -2182,12 +2182,12 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     if(dodge.length&&Math.random()<.65)uci=mUci(rnd(dodge));
     else{try{uci=await botPlan(g,opt.level,L,eng,calm.map(mUci))}catch(e){}}
     if(uci);
-    else if(Math.random()<L.rnd){const caps=calm.filter(m=>m.captured);uci=mUci(Math.random()<.5&&caps.length?rnd(caps):rnd(calm))}
-    else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm});uci=a.best;
+    else if(Math.random()<L.rnd){const caps=calm.filter(m=>m.captured);uci=mUci(Math.random()<.5&&caps.length?rnd(caps):rnd(calm));try{uci=await noBlunder(g,opt.level,eng,uci,calm.map(mUci))}catch(e){}}
+    else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm});uci=await noBlunder(g,opt.level,eng,a.best,calm.map(mUci));
       /* is a jump through a portal better? */
       if(st.portals&&calm!==flee){let top=a.cp+40;for(const m of ms.filter(portalExit).slice(0,6)){const t=new Chess(g.fen());t.move(m);const f=portalFen(t.fen(),m.to,portalExit(m));if(!f)continue;const tt=new Chess(f);let v;if(tt.in_checkmate())v=10000;else if(tt.game_over())v=0;else{const b=await botE.analyse(f,{depth:Math.min(9,L.depth||9),time:120});v=-b.cp}if(v>top){top=v;uci=mUci(m)}}}}catch(e){}}
     if(!uci||!ms.some(m=>mUci(m)===uci||mUci(m)===uci.slice(0,4)))uci=mUci(rnd(ms));
-    if(g.fen()===fenThink)try{uci=await noRepeat(g,L,eng,uci,calm.map(mUci))}catch(e){}
+    if(g.fen()===fenThink)try{uci=await noRepeat(g,opt.level,L,eng,uci,calm.map(mUci))}catch(e){}
     const wt=550+Math.random()*450-(Date.now()-t0);if(wt>0)await sleep(wt);
     if(!me.alive||over)return;
     /* a live event may have changed the board while the bot was thinking */
