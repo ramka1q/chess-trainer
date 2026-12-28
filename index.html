@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.25.0';
+const APP_VERSION='2.25.1';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1089,7 +1089,7 @@ const COURSE=[
   {id:'c1b',t:'vision',task:'danger',level:'easy',n:5,extra:2,title:'Що в мене під ударом? (легкий)',i:'⚠️'},
   {id:'c1c',t:'puzzle',theme:'hangingPiece',n:4,title:'Висяча фігура',i:'🧩'},
   {id:'c1d',t:'opening',op:'scholar',title:'Захист від дитячого мату',i:'🛡'},
-  {id:'c1e',t:'vision',task:'mixed',level:'medium',n:6,title:'Обидві сторони (середній)',i:'👁'},
+  {id:'c1e',t:'vision',task:'mixed',level:'medium',n:6,extra:2,title:'Обидві сторони (середній)',i:'👁'},
   {id:'c1boss',t:'boss',level:1,title:'Бос: Початківець',i:'👹'}]},
  {u:'Розділ 2 · Мат',sub:'Бачити мат, ставити мат і не пропускати його',col:'#749BBF',sh:'#4d6f8f',ls:[
   {id:'c2a',t:'puzzle',theme:'mateIn1',n:5,title:'Мат в 1 хід',i:'⚡'},
@@ -2198,7 +2198,7 @@ function startLesson(id,isReview,onDone){
   let st=lessonState(id);const req=REQ(L);
   const top=()=>sessTop()+`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="small mut">${isReview?'🔁 Повторення':esc(COURSE[L.unit].u)}</div><b style="font-size:16px">${L.i} ${esc(L.title)}</b></div>
     ${isReview?'':`<div class="stars">${Array.from({length:req},(_,i)=>`<span class="s ${i<st.stars?'on':''}">★</span>`).join('')}</div>`}</div>
-    ${isReview?'':`<div class="small mut" style="margin-top:4px">${req>1?`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога з не більше ніж 1 грубою помилкою відкриває наступний розділ.'}</div>`}</div>`;
+    ${isReview?'':`<div class="small mut" style="margin-top:4px">${req>1?L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога з не більше ніж 1 грубою помилкою відкриває наступний розділ.'}</div>`}</div>`;
   panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');
   $('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
   function runEnd(perfect){
@@ -3512,6 +3512,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.25.1':['👁 «Обидві сторони»: помилка більше не скидає серію, а просто додає 2 дошки'],
   '2.25.0':['🔄 Подію «Перевертання» прибрано: свої фігури бити більше не можна','✋ На голосування тепер 6 секунд замість 3','🫧 Удар по бульбашці: пат після нього завершує партію, погода за цей хід не губиться, а пішак, що бив з перетворенням, більше не робить фігуру невидимою','❄ Мороз: замерзла тура не робить рокіровку, а торнадо переносить лід разом із замерзлою фігурою','🔥 Фігура, що згоріла під час іншої події, більше не повертається на дошку'],
   '2.24.0':['💡 Підказка точніше рахує погоду: бульбашка, що тримає кілька ходів, поїзд, який зараз зіб’є фігуру суперника, привид, що тане, мат через портал','💡 Показ «закрити автомат» тепер іде по черзі: що було б, якби суперник став на автомат, і чому твій хід йому це не дає','🛠 Адмінка: 21 показ підказки замість 11 (мат, вилка, перетворення, мороз, поїзд, портал, привид, перевертання, райдуга)'],
   '2.23.3':['💡 Підказка знає, що бульбашка тримає й на твоєму наступному ході: фігуру в бульбашці не можна просто забрати наступним ходом, тож коли їй нікуди тікати, підказка радить спершу лопнути бульбашку','💡 Фігура у своїй бульбашці не вважається такою, що висить: підказка не радить її рятувати'],
