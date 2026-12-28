@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.26.1';
+const APP_VERSION='2.26.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1979,7 +1979,7 @@ function GameRun(opt){ /* opt:{level, color, coach:'strict'|'soft'|'off', eval:b
     return h;
   }
   if(opt.fen)render(`<div class="t">♻️ Друга спроба</div>${opt.intro||''}`,'warn');
-  else render(`<div class="t">${opt.boss?'👹 Бій з босом!':'Гра з тренером'}</div>Ти граєш ${myC==='w'?'білими':'чорними'} проти бота «${L.n}» (~${L.elo}). ${opt.coach==='strict'?'Суворий тренер зупинить тебе після кожної помилки.':opt.coach==='soft'?'Тренер підсвічуватиме помилки.':''}${opt.boss?'<br><b>Щоб перемогти боса, треба виграти, маючи не більше 1 грубої помилки.</b>':''}`);
+  else render(`<div class="t">${opt.boss?'👹 Бій з босом!':'Гра з тренером'}</div>Ти граєш ${myC==='w'?'білими':'чорними'} проти бота «${L.n}» (~${L.elo}). ${opt.coach==='strict'?'Суворий тренер зупинить тебе після кожної помилки.':opt.coach==='soft'?'Тренер підсвічуватиме помилки.':''}${opt.boss?'<br><b>Щоб перемогти боса, просто виграй партію.</b>':''}`);
   if(g.turn()!==myC)botMove();else analyseBefore();
   return me;
 }
@@ -2202,7 +2202,7 @@ function startLesson(id,isReview,onDone){
   let st=lessonState(id);const req=REQ(L);
   const top=()=>sessTop()+`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="small mut">${isReview?'🔁 Повторення':esc(COURSE[L.unit].u)}</div><b style="font-size:16px">${L.i} ${esc(L.title)}</b></div>
     ${isReview?'':`<div class="stars">${Array.from({length:req},(_,i)=>`<span class="s ${i<st.stars?'on':''}">★</span>`).join('')}</div>`}</div>
-    ${isReview?'':`<div class="small mut" style="margin-top:4px">${req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: помилка забирає одне й додає ще ${L.extra} ${plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога з не більше ніж 1 грубою помилкою відкриває наступний розділ.'}</div>`}</div>`;
+    ${isReview?'':`<div class="small mut" style="margin-top:4px">${req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: помилка забирає одне й додає ще ${L.extra} ${plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
   panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');
   $('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
   function runEnd(perfect){
@@ -2227,9 +2227,9 @@ function startLesson(id,isReview,onDone){
       if($('#mNext'))$('#mNext').onclick=()=>{closeModal();startLesson(nx)};$('#mHome').onclick=()=>{closeModal();showView('home')};lockEndModal();
       return;
     }
-    if(onDone){sessModal(perfect,perfect?`Ідеально! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено (продовжимо в наступних заняттях).`:''}`:L.lives?`Життя закінчились. Зірки лишились: ★ ${st.stars}/${req}. Повернемось до цього уроку на наступному занятті.`:'Була помилка, тож серія обнулилася. Повернемось до цього уроку на наступному занятті.',onDone);return}
+    if(onDone){sessModal(perfect,perfect?`Ідеально! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено (продовжимо в наступних заняттях).`:''}`:L.lives?`Життя закінчились. Зірки лишились: ★ ${st.stars}/${req}. Повернемось до цього уроку на наступному занятті.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія обнулилася. Повернемось до цього уроку на наступному занятті.',onDone);return}
     if(st.done&&perfect){showResult(true,'Ідеально! (урок уже пройдено, це додаткове тренування)',()=>showView('home'),run);return}
-    showResult(perfect,perfect?`Ідеальне проходження! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено.`:''}`:L.lives?`Життя закінчились, цей урок треба почати спочатку. Зірки лишились: ★ ${st.stars}/${req}.`:'Була помилка, тож серія ідеальних проходжень обнулилася. Ще раз! Повторення — мати навчання: кожна спроба зміцнює нейронні зв’язки.',()=>showView('home'),run);
+    showResult(perfect,perfect?`Ідеальне проходження! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено.`:''}`:L.lives?`Життя закінчились, цей урок треба почати спочатку. Зірки лишились: ★ ${st.stars}/${req}.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія ідеальних проходжень обнулилася. Ще раз! Повторення — мати навчання: кожна спроба зміцнює нейронні зв’язки.',()=>showView('home'),run);
   }
   function showResult(ok,msg,onHome,onAgain){
     if(ok){snd('good');}
@@ -2245,7 +2245,7 @@ function startLesson(id,isReview,onDone){
     else if(L.t==='strategy')CUR=StrategyRun({topic:L.topic,n:isReview?3:(L.n||4),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='calc')CUR=CalcRun({n:isReview?3:(L.n||5),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='endgame')CUR=EndgameRun({eg:ENDGAMES.find(e=>e.id===L.eg),top:T,onEnd:p=>p===null?run():runEnd(p)});
-    else if(L.t==='boss')CUR=GameRun({level:Math.min(L.level+1,LEVELS.length-3,Math.max(L.level,(S.playLevel??1)+(L.unit>=(S.startUnit||0)?L.unit-(S.startUnit||0):0))),color:'w',coach:'soft',boss:true,top:T,onEnd:(win,s)=>runEnd(win&&s.bl<=1)});
+    else if(L.t==='boss')CUR=GameRun({level:Math.min(L.level+1,LEVELS.length-3,Math.max(L.level,(S.playLevel??1)+(L.unit>=(S.startUnit||0)?L.unit-(S.startUnit||0):0))),color:'w',coach:'soft',boss:true,top:T,onEnd:win=>runEnd(win)});
     else if(L.t==='opening'){
       const op=OPENINGS.find(o=>o.id===L.op)||PATTERNS.find(o=>o.id===L.op);
       const firstTime=!st.watched&&!isReview;
@@ -3516,6 +3516,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.26.2':['Бос: правило про грубі помилки прибрано. Щоб пройти далі, досить виграти партію'],
   '2.26.1':['«Бери безкоштовне» і «Що в мене під ударом?»: тепер є 4 життя. Помилка забирає одне життя й додає 2 дошки'],
   '2.26.0':['«Обидві сторони (середній)» і «Бачення (важкий)»: тепер є 3 життя. Помилка забирає одне життя й додає 2 дошки. Без життів урок починається спочатку, а зірки лишаються'],
   '2.25.2':['👁 «Бачення (важкий)»: помилка теж просто додає 2 дошки, серія не скидається'],
