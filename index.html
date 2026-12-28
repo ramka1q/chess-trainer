@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.3';
+const APP_VERSION='2.29.4';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1143,9 +1143,9 @@ const COURSE=[
  {u:'Розділ 2 · Мат',sub:'Бачити мат, ставити мат і не пропускати його',col:'#749BBF',sh:'#4d6f8f',ls:[
   {id:'c2a',t:'puzzle',theme:'mateIn1',n:5,title:'Мат в 1 хід',i:'⚡'},
   {id:'c2b',t:'endgame',eg:'kq',title:'Ферзь проти короля',i:'♕'},
-  {id:'c2c',t:'puzzle',theme:'backRankMate',n:4,extra:1,lives:4,title:'Остання горизонталь',i:'🧱'},
+  {id:'c2c',t:'puzzle',theme:'backRankMate',n:4,extra:2,lives:3,title:'Остання горизонталь',i:'🧱'},
   {id:'c2d',t:'endgame',eg:'rr',title:'Сходи двома турами',i:'♖'},
-  {id:'c2e',t:'puzzle',theme:'mateIn2',n:4,title:'Мат у 2 ходи',i:'⚡'},
+  {id:'c2e',t:'puzzle',theme:'mateIn2',n:4,extra:2,lives:3,title:'Мат у 2 ходи',i:'⚡'},
   {id:'c2boss',t:'boss',level:2,title:'Бос: Любитель',i:'👹'}]},
  {u:'Розділ 3 · Подвійні удари',sub:'Вилки, зв’язки й перші дебюти',col:'#C27C3B',sh:'#8a5523',ls:[
   {id:'c3a',t:'puzzle',theme:'fork',n:5,title:'Вилка',i:'🍴'},
@@ -3609,6 +3609,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.4':['«Остання горизонталь» і «Мат у 2 ходи»: 3 життя, а кожна помилка додає 2 задачі. Зірки не скидаються'],
   '2.29.3':['«Остання горизонталь»: тепер кожна помилка одразу забирає життя й додає задачу, навіть якщо помилитись кілька разів в одній задачі'],
   '2.29.2':['«Остання горизонталь»: тепер є 4 життя. Помилка забирає одне життя й додає 1 задачу, а зірки не скидаються'],
   '2.29.1':['Перемога над босом зберігається одразу після мату, навіть якщо піти в розбір чи переграти хід','Перемога, яка раніше загубилась, повернеться сама, коли відкриєш «Шлях»'],
