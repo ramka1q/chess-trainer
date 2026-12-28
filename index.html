@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.25.1';
+const APP_VERSION='2.25.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1103,7 +1103,7 @@ const COURSE=[
   {id:'c3b',t:'opening',op:'italian',title:'Італійська партія',i:'🇮🇹'},
   {id:'c3c',t:'puzzle',theme:'pin',n:5,title:'Зв’язка',i:'📌'},
   {id:'c3d',t:'opening',op:'legal',title:'Пастка Легаля',i:'🪤'},
-  {id:'c3e',t:'vision',task:'mixed',level:'hard',n:8,title:'Бачення (важкий)',i:'👁'},
+  {id:'c3e',t:'vision',task:'mixed',level:'hard',n:8,extra:2,title:'Бачення (важкий)',i:'👁'},
   {id:'c3boss',t:'boss',level:3,title:'Бос: Клубний гравець',i:'👹'}]},
  {u:'Розділ 4 · Лінії й техніка',sub:'Лінійні удари, відкриті напади, Лондон, тура',col:'#8E6BBF',sh:'#5f4689',ls:[
   {id:'c4a',t:'puzzle',theme:'skewer',n:4,title:'Лінійний удар',i:'🗡'},
@@ -3512,6 +3512,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.25.2':['👁 «Бачення (важкий)»: помилка теж просто додає 2 дошки, серія не скидається'],
   '2.25.1':['👁 «Обидві сторони»: помилка більше не скидає серію, а просто додає 2 дошки'],
   '2.25.0':['🔄 Подію «Перевертання» прибрано: свої фігури бити більше не можна','✋ На голосування тепер 6 секунд замість 3','🫧 Удар по бульбашці: пат після нього завершує партію, погода за цей хід не губиться, а пішак, що бив з перетворенням, більше не робить фігуру невидимою','❄ Мороз: замерзла тура не робить рокіровку, а торнадо переносить лід разом із замерзлою фігурою','🔥 Фігура, що згоріла під час іншої події, більше не повертається на дошку'],
   '2.24.0':['💡 Підказка точніше рахує погоду: бульбашка, що тримає кілька ходів, поїзд, який зараз зіб’є фігуру суперника, привид, що тане, мат через портал','💡 Показ «закрити автомат» тепер іде по черзі: що було б, якби суперник став на автомат, і чому твій хід йому це не дає','🛠 Адмінка: 21 показ підказки замість 11 (мат, вилка, перетворення, мороз, поїзд, портал, привид, перевертання, райдуга)'],
