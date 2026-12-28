@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.1';
+const APP_VERSION='2.29.2';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1143,7 +1143,7 @@ const COURSE=[
  {u:'Розділ 2 · Мат',sub:'Бачити мат, ставити мат і не пропускати його',col:'#749BBF',sh:'#4d6f8f',ls:[
   {id:'c2a',t:'puzzle',theme:'mateIn1',n:5,title:'Мат в 1 хід',i:'⚡'},
   {id:'c2b',t:'endgame',eg:'kq',title:'Ферзь проти короля',i:'♕'},
-  {id:'c2c',t:'puzzle',theme:'backRankMate',n:4,title:'Остання горизонталь',i:'🧱'},
+  {id:'c2c',t:'puzzle',theme:'backRankMate',n:4,extra:1,lives:4,title:'Остання горизонталь',i:'🧱'},
   {id:'c2d',t:'endgame',eg:'rr',title:'Сходи двома турами',i:'♖'},
   {id:'c2e',t:'puzzle',theme:'mateIn2',n:4,title:'Мат у 2 ходи',i:'⚡'},
   {id:'c2boss',t:'boss',level:2,title:'Бос: Любитель',i:'👹'}]},
@@ -1278,13 +1278,21 @@ let CUR=null; /* current session object with stop() */
 function stopCur(){if(CUR&&CUR.stop)CUR.stop();CUR=null;board.onClick=null;board.onMove=null;board.canMove=()=>false;board.showDots=true;closeModal()}
 
 /* ---------- PUZZLE RUN ---------- */
-function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,onEnd(perfect),container} */
+const HEART=on=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="${on?'#e5484d':'none'}" stroke="${on?'#e5484d':'#777'}" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>`;
+const heartsHtml=(left,all)=>`<div id="visLives" title="Життя: ${left} з ${all}" style="display:flex;gap:4px;justify-content:center;margin:6px 0">${Array.from({length:all},(_,i)=>HEART(i<left)).join('')}</div>`;
+function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,lives,extra (puzzles added per failed one),onEnd(perfect),container} */
   const me={alive:true,results:[],stop(){me.alive=false}};
   let P=null,step=0,failed=false,hint=0,g=null,solved=false;
   const theme=opt.theme||'mix',T=THEMES[theme]||THEMES.mix;
+  /* a failed puzzle (wrong move, hint or shown solution) costs one life, however many tries it took */
+  const fails=()=>me.results.filter(x=>!x).length;
+  const livesLeft=()=>Math.max(0,opt.lives-fails()-(failed&&!solved?1:0));
+  const need=()=>opt.n+(opt.extra||0)*fails();
+  const dead=()=>!!opt.lives&&fails()>=opt.lives;
+  const fail=()=>{failed=true;const e=$('#visLives');if(e&&opt.lives)e.outerHTML=heartsHtml(livesLeft(),opt.lives)};
   function head(){
-    const n=opt.n;const dots=n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:'';
-    return dots;
+    const n=opt.n&&(dead()?me.results.length:need());const dots=n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:'';
+    return dots+(opt.lives?heartsHtml(livesLeft(),opt.lives):'');
   }
   function ui(msgHtml,kind){
     $('#pb').innerHTML=`${opt.top||''}${head()}<div id="coachBox"></div>
@@ -1303,7 +1311,7 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,onEnd(perfec
   }
   async function next(){
     if(!me.alive)return;
-    if(opt.n&&me.results.length>=opt.n){finish();return}
+    if(opt.n&&(dead()||me.results.length>=need())){finish();return}
     solved=false;failed=false;hint=0;step=0;
     board.clear();board.canMove=()=>false;
     ui('Завантажую задачу…');foot();
@@ -1363,23 +1371,23 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,onEnd(perfec
       coachSay('<div class="t">✅ Правильно!</div>Продовжуй…','good');
       setTimeout(()=>{if(!me.alive)return;const r=g.move(uciObj(P.sol[step]));if(r){board.last=[r.from,r.to];board.badge=null;board.render([r.from,r.to]);moveSound(r,g)}step++;coachSay('Твій хід. Знайди продовження.')},450);
     }else{
-      const was=failed;failed=true;
+      const was=failed;fail();
       g.move(m);board.last=[m.from,m.to];board.badge={sq:m.to,cls:'miss'};board.render();snd('bad');
-      coachSay(`<div class="t">❌ Не той хід</div>${esc(mv.san)} не працює. ${!was?'Задачу вже не зараховано як ідеальну, але знайди правильний хід, щоб мозок запам’ятав ідею.':''}<div style="margin-top:6px" class="mut">${T.hint}</div>`,'bad');
+      coachSay(`<div class="t">❌ Не той хід</div>${esc(mv.san)} не працює. ${!was?opt.lives?'Мінус одне життя, але знайди правильний хід, щоб мозок запам’ятав ідею.':'Задачу вже не зараховано як ідеальну, але знайди правильний хід, щоб мозок запам’ятав ідею.':''}<div style="margin-top:6px" class="mut">${T.hint}</div>`,'bad');
       board.canMove=()=>false;
       setTimeout(()=>{if(!me.alive)return;g.undo();board.badge=null;board.last=null;board.render();board.canMove=()=>!solved}, 900);
       foot();
     }
   }
   function doHint(){
-    if(solved||!P)return;hint++;failed=true;
+    if(solved||!P)return;hint++;fail();
     const exp=P.sol[step];
     if(hint===1){coachSay(`<div class="t">💡 Підказка</div>${T.hint}`,'warn')}
     else if(hint===2){board.marks={[exp.slice(0,2)]:'hint'};board.render();coachSay('<div class="t">💡 Підказка 2</div>Ходити треба <b>цією фігурою</b>.','warn')}
     else{board.arrows=[{from:exp.slice(0,2),to:exp.slice(2,4),c:'t'}];board.drawArrows();coachSay('<div class="t">💡 Ось хід</div>Зіграй його сам, щоб відчути ідею.','warn')}
   }
   async function showSol(){
-    if(solved||!P)return;failed=true;board.canMove=()=>false;
+    if(solved||!P)return;fail();board.canMove=()=>false;
     coachSay('Дивись уважно, як це працює…','warn');
     while(step<P.sol.length&&me.alive){const r=g.move(uciObj(P.sol[step]));if(!r)break;board.last=[r.from,r.to];board.arrows=[];board.render([r.from,r.to]);moveSound(r,g);step++;await sleep(800)}
     done();
@@ -1401,11 +1409,11 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,onEnd(perfec
       ui(`<div class="t">${a.better?'💎 Краще, ніж рішення!':'🌟 Чудова знахідка!'}</div>${a.better?`Ти знайшов <b>${esc(a.san)}</b>, і Стокфіш каже, що цей хід <b>сильніший</b> за рішення з бази (${esc(a.expSan)}). Ти перевершив тренера!`:`Твій хід <b>${esc(a.san)}</b> не збігається з рішенням (${esc(a.expSan)}), але Стокфіш підтверджує, що він <b>такий самий сильний</b>. Зараховано!`}<div class="mut" style="margin-top:4px">Ідея з бази: ${esc(a.expSan)}. Запам’ятай і її.</div>`,'good');
       board.arrows=[{from:P.sol[step].slice(0,2),to:P.sol[step].slice(2,4),c:'b'}];board.drawArrows();foot();return}
     ui(ok?`<div class="t">🎉 Ідеально!</div>Ти знайшов рішення без помилок.${themeNames.length?`<div class="mut" style="margin-top:4px">Теми задачі: ${themeNames.join(', ')}</div>`:''}`:
-      `<div class="t">Розв’язано, але не ідеально</div>Запам’ятай ідею: <b>${T.n}</b>. ${opt.lesson?'У цьому проходженні була помилка, тож щоб отримати зірку, доведеться пройти ще раз.':''}`,ok?'good':'warn');
+      `<div class="t">Розв’язано, але не ідеально</div>Запам’ятай ідею: <b>${T.n}</b>. ${opt.lives?dead()?'<b>Життя закінчились.</b> Тисни «Далі».':`Лишилось життів: ${livesLeft()}.${opt.extra?` Додано ще ${opt.extra} ${plural(opt.extra,'задачу','задачі','задач')}, прогрес не скинуто.`:''}`:opt.lesson?'У цьому проходженні була помилка, тож щоб отримати зірку, доведеться пройти ще раз.':''}`,ok?'good':'warn');
     foot();
   }
   function finish(){
-    const perfect=me.results.every(x=>x);
+    const perfect=opt.lives?!dead():me.results.every(x=>x);
     opt.onEnd&&opt.onEnd(perfect,me.results);
   }
   prefetch(theme,opt.diff||S.pzDiff);
@@ -1437,7 +1445,6 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
   let need=opt.n;
   /* with opt.lives every mistake costs a life; no lives left ends this attempt */
   let lives=opt.lives||0;const dead=()=>!!opt.lives&&lives<=0;
-  const HEART=on=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="${on?'#e5484d':'none'}" stroke="${on?'#e5484d':'#777'}" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>`;
   function pickFen(){
     for(let i=0;i<40;i++){
       const f=randomPosition();const tk=opt.task==='mixed'?(Math.random()<.5?'win':'danger'):opt.task;
@@ -1468,7 +1475,7 @@ function VisionRun(opt){ /* opt:{task:'win'|'danger'|'mixed', n, onEnd, lesson, 
   function render(msg,kind){
     lastMsg=msg;lastKind=kind;
     const n=need;
-    $('#pb').innerHTML=`${opt.top||''}${n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:''}${opt.lives?`<div id="visLives" title="Життя: ${lives} з ${opt.lives}" style="display:flex;gap:4px;justify-content:center;margin:6px 0">${Array.from({length:opt.lives},(_,i)=>HEART(i<lives)).join('')}</div>`:''}<div id="coachBox"></div>
+    $('#pb').innerHTML=`${opt.top||''}${n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:''}${opt.lives?heartsHtml(lives,opt.lives):''}<div id="coachBox"></div>
       <div class="card small"><b>Чому це важливо:</b> на рівні 350–800 близько 70% партій програються через фігуру, що висить. Це вправа на «бачення дошки»: мозок вчиться автоматично помічати незахищені фігури.<div class="mut" style="margin-top:6px">⏱ Час: <b id="visT">0 с</b> · Найкраща серія: <b>${S.visBest||0}</b></div></div>`;
     coachSay(msg,kind);
     $('#pf').style.display='flex';
@@ -2272,7 +2279,7 @@ function startLesson(id,isReview,onDone){
   let st=lessonState(id);const req=REQ(L);
   const top=()=>sessTop()+`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="small mut">${isReview?'🔁 Повторення':esc(COURSE[L.unit].u)}</div><b style="font-size:16px">${L.i} ${esc(L.title)}</b></div>
     ${isReview?'':`<div class="stars">${Array.from({length:req},(_,i)=>`<span class="s ${i<st.stars?'on':''}">★</span>`).join('')}</div>`}</div>
-    ${isReview?'':`<div class="small mut" style="margin-top:4px">${L.keep?`Пройди ${req>1?`<b>${req} рази</b>, щоразу з іншої позиції`:'<b>1 раз</b>'}. ${L.hints?`Можна взяти до ${L.hints} ${plural(L.hints,'підказки','підказок','підказок')}. `:''}Якщо не вийде, зірки лишаться.`:req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: помилка забирає одне й додає ще ${L.extra} ${plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
+    ${isReview?'':`<div class="small mut" style="margin-top:4px">${L.keep?`Пройди ${req>1?`<b>${req} рази</b>, щоразу з іншої позиції`:'<b>1 раз</b>'}. ${L.hints?`Можна взяти до ${L.hints} ${plural(L.hints,'підказки','підказок','підказок')}. `:''}Якщо не вийде, зірки лишаться.`:req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: ${L.t==='puzzle'?'помилка або підказка':'помилка'} забирає одне й додає ще ${L.extra} ${L.t==='puzzle'?plural(L.extra,'задачу','задачі','задач'):plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
   panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');
   $('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
   /* a boss win is written down at the moment of mate; runEnd then only shows the result */
@@ -2318,7 +2325,7 @@ function startLesson(id,isReview,onDone){
     stopCur();
     panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');$('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
     const T=top();
-    if(L.t==='puzzle')CUR=PuzzleRun({theme:L.theme,n:isReview?Math.max(3,L.n-1):L.n,lesson:true,top:T,diff:S.pzDiff,onEnd:p=>runEnd(p)});
+    if(L.t==='puzzle')CUR=PuzzleRun({theme:L.theme,n:isReview?Math.max(3,L.n-1):L.n,lesson:true,lives:L.lives,extra:L.extra,top:T,diff:S.pzDiff,onEnd:p=>runEnd(p)});
     else if(L.t==='vision')CUR=VisionRun({task:L.task,level:L.level,n:L.n,extra:L.extra,lives:L.lives,lesson:true,top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='strategy')CUR=StrategyRun({topic:L.topic,n:isReview?3:(L.n||4),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='calc')CUR=CalcRun({n:isReview?3:(L.n||5),top:T,onEnd:p=>runEnd(p)});
@@ -3596,6 +3603,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.2':['«Остання горизонталь»: тепер є 4 життя. Помилка забирає одне життя й додає 1 задачу, а зірки не скидаються'],
   '2.29.1':['Перемога над босом зберігається одразу після мату, навіть якщо піти в розбір чи переграти хід','Перемога, яка раніше загубилась, повернеться сама, коли відкриєш «Шлях»'],
   '2.29.0':['Мати двома слонами та слоном і конем тепер у «Шляху»: шість коротких уроків у розділах 3–7, від мату в кутку до повного мату','Щоразу інша позиція, є дозволені підказки, а невдача не забирає зірок'],
   '2.28.0':['Нові вправи в «Ендшпіль»: мат двома слонами, мат слоном і конем (окремо фінал і повний шлях) та пояснення, чому двома конями мат не поставити'],
