@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.2';
+const APP_VERSION='2.29.3';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1284,18 +1284,24 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,lives,extra 
   const me={alive:true,results:[],stop(){me.alive=false}};
   let P=null,step=0,failed=false,hint=0,g=null,solved=false;
   const theme=opt.theme||'mix',T=THEMES[theme]||THEMES.mix;
-  /* a failed puzzle (wrong move, hint or shown solution) costs one life, however many tries it took */
-  const fails=()=>me.results.filter(x=>!x).length;
-  const livesLeft=()=>Math.max(0,opt.lives-fails()-(failed&&!solved?1:0));
-  const need=()=>opt.n+(opt.extra||0)*fails();
-  const dead=()=>!!opt.lives&&fails()>=opt.lives;
-  const fail=()=>{failed=true;const e=$('#visLives');if(e&&opt.lives)e.outerHTML=heartsHtml(livesLeft(),opt.lives)};
+  /* with opt.lives every wrong move costs a life and adds opt.extra puzzles at once; hints or the solution cost one life per puzzle */
+  let lost=0;
+  const livesLeft=()=>Math.max(0,opt.lives-lost);
+  const need=()=>opt.n+(opt.extra||0)*lost;
+  const dead=()=>!!opt.lives&&lost>=opt.lives;
+  const fail=help=>{const first=!failed;failed=true;if(!opt.lives||(help&&!first))return;lost++;const e=$('#pzHead');if(e)e.innerHTML=head()};
+  /* no lives left in the middle of a puzzle: show the right move and end the attempt */
+  function endDead(){
+    solved=true;board.canMove=()=>false;record(false);const exp=P.sol[step];
+    ui(`<div class="t">Життя закінчились</div>Правильний хід: <b>${esc(sanOf(g.fen(),exp))}</b> (стрілка на дошці). Запам’ятай ідею: <b>${T.n}</b>.`,'bad');
+    board.marks={};board.arrows=[{from:exp.slice(0,2),to:exp.slice(2,4),c:'g'}];board.render();board.drawArrows();foot();
+  }
   function head(){
-    const n=opt.n&&(dead()?me.results.length:need());const dots=n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:'';
+    const n=opt.n&&(dead()?me.results.length+(solved?0:1):need());const dots=n?`<div class="dots">${Array.from({length:n},(_,i)=>`<span class="${i<me.results.length?(me.results[i]?'ok':'no'):(i===me.results.length?'cur':'')}"></span>`).join('')}</div>`:'';
     return dots+(opt.lives?heartsHtml(livesLeft(),opt.lives):'');
   }
   function ui(msgHtml,kind){
-    $('#pb').innerHTML=`${opt.top||''}${head()}<div id="coachBox"></div>
+    $('#pb').innerHTML=`${opt.top||''}<div id="pzHead">${head()}</div><div id="coachBox"></div>
      <div class="card small"><b>${T.i} ${T.n}.</b> ${T.idea}<div class="mut" style="margin-top:6px">🔎 <b>Як шукати:</b> ${T.look}</div></div>
      <div class="card small row" style="justify-content:space-between"><span>Твій рейтинг задач: <b>${Math.round(S.pr)}</b></span><span>Серія: <b>${S.streak}</b> 🔥</span>${P?`<span class="dim">Задача ${P.rating}</span>`:''}</div>`;
     coachSay(msgHtml,kind);
@@ -1373,21 +1379,21 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,lives,extra 
     }else{
       const was=failed;fail();
       g.move(m);board.last=[m.from,m.to];board.badge={sq:m.to,cls:'miss'};board.render();snd('bad');
-      coachSay(`<div class="t">❌ Не той хід</div>${esc(mv.san)} не працює. ${!was?opt.lives?'Мінус одне життя, але знайди правильний хід, щоб мозок запам’ятав ідею.':'Задачу вже не зараховано як ідеальну, але знайди правильний хід, щоб мозок запам’ятав ідею.':''}<div style="margin-top:6px" class="mut">${T.hint}</div>`,'bad');
+      coachSay(`<div class="t">❌ Не той хід</div>${esc(mv.san)} не працює. ${opt.lives?dead()?'<b>Життя закінчились.</b>':`Мінус одне життя, лишилось <b>${livesLeft()}</b>.${opt.extra?` Додано ще ${opt.extra} ${plural(opt.extra,'задачу','задачі','задач')}.`:''} Знайди правильний хід.`:!was?'Задачу вже не зараховано як ідеальну, але знайди правильний хід, щоб мозок запам’ятав ідею.':''}<div style="margin-top:6px" class="mut">${T.hint}</div>`,'bad');
       board.canMove=()=>false;
-      setTimeout(()=>{if(!me.alive)return;g.undo();board.badge=null;board.last=null;board.render();board.canMove=()=>!solved}, 900);
+      setTimeout(()=>{if(!me.alive)return;g.undo();board.badge=null;board.last=null;board.render();if(dead()){endDead();return}board.canMove=()=>!solved}, 900);
       foot();
     }
   }
   function doHint(){
-    if(solved||!P)return;hint++;fail();
+    if(solved||!P)return;hint++;fail(true);if(dead()){endDead();return}
     const exp=P.sol[step];
     if(hint===1){coachSay(`<div class="t">💡 Підказка</div>${T.hint}`,'warn')}
     else if(hint===2){board.marks={[exp.slice(0,2)]:'hint'};board.render();coachSay('<div class="t">💡 Підказка 2</div>Ходити треба <b>цією фігурою</b>.','warn')}
     else{board.arrows=[{from:exp.slice(0,2),to:exp.slice(2,4),c:'t'}];board.drawArrows();coachSay('<div class="t">💡 Ось хід</div>Зіграй його сам, щоб відчути ідею.','warn')}
   }
   async function showSol(){
-    if(solved||!P)return;fail();board.canMove=()=>false;
+    if(solved||!P)return;fail(true);board.canMove=()=>false;
     coachSay('Дивись уважно, як це працює…','warn');
     while(step<P.sol.length&&me.alive){const r=g.move(uciObj(P.sol[step]));if(!r)break;board.last=[r.from,r.to];board.arrows=[];board.render([r.from,r.to]);moveSound(r,g);step++;await sleep(800)}
     done();
@@ -1409,7 +1415,7 @@ function PuzzleRun(opt){ /* opt:{theme,diff,n (null=endless),lesson,lives,extra 
       ui(`<div class="t">${a.better?'💎 Краще, ніж рішення!':'🌟 Чудова знахідка!'}</div>${a.better?`Ти знайшов <b>${esc(a.san)}</b>, і Стокфіш каже, що цей хід <b>сильніший</b> за рішення з бази (${esc(a.expSan)}). Ти перевершив тренера!`:`Твій хід <b>${esc(a.san)}</b> не збігається з рішенням (${esc(a.expSan)}), але Стокфіш підтверджує, що він <b>такий самий сильний</b>. Зараховано!`}<div class="mut" style="margin-top:4px">Ідея з бази: ${esc(a.expSan)}. Запам’ятай і її.</div>`,'good');
       board.arrows=[{from:P.sol[step].slice(0,2),to:P.sol[step].slice(2,4),c:'b'}];board.drawArrows();foot();return}
     ui(ok?`<div class="t">🎉 Ідеально!</div>Ти знайшов рішення без помилок.${themeNames.length?`<div class="mut" style="margin-top:4px">Теми задачі: ${themeNames.join(', ')}</div>`:''}`:
-      `<div class="t">Розв’язано, але не ідеально</div>Запам’ятай ідею: <b>${T.n}</b>. ${opt.lives?dead()?'<b>Життя закінчились.</b> Тисни «Далі».':`Лишилось життів: ${livesLeft()}.${opt.extra?` Додано ще ${opt.extra} ${plural(opt.extra,'задачу','задачі','задач')}, прогрес не скинуто.`:''}`:opt.lesson?'У цьому проходженні була помилка, тож щоб отримати зірку, доведеться пройти ще раз.':''}`,ok?'good':'warn');
+      `<div class="t">Розв’язано, але не ідеально</div>Запам’ятай ідею: <b>${T.n}</b>. ${opt.lives?dead()?'<b>Життя закінчились.</b> Тисни «Далі».':`Лишилось життів: ${livesLeft()}. Прогрес не скинуто.`:opt.lesson?'У цьому проходженні була помилка, тож щоб отримати зірку, доведеться пройти ще раз.':''}`,ok?'good':'warn');
     foot();
   }
   function finish(){
@@ -2279,7 +2285,7 @@ function startLesson(id,isReview,onDone){
   let st=lessonState(id);const req=REQ(L);
   const top=()=>sessTop()+`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="small mut">${isReview?'🔁 Повторення':esc(COURSE[L.unit].u)}</div><b style="font-size:16px">${L.i} ${esc(L.title)}</b></div>
     ${isReview?'':`<div class="stars">${Array.from({length:req},(_,i)=>`<span class="s ${i<st.stars?'on':''}">★</span>`).join('')}</div>`}</div>
-    ${isReview?'':`<div class="small mut" style="margin-top:4px">${L.keep?`Пройди ${req>1?`<b>${req} рази</b>, щоразу з іншої позиції`:'<b>1 раз</b>'}. ${L.hints?`Можна взяти до ${L.hints} ${plural(L.hints,'підказки','підказок','підказок')}. `:''}Якщо не вийде, зірки лишаться.`:req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: ${L.t==='puzzle'?'помилка або підказка':'помилка'} забирає одне й додає ще ${L.extra} ${L.t==='puzzle'?plural(L.extra,'задачу','задачі','задач'):plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
+    ${isReview?'':`<div class="small mut" style="margin-top:4px">${L.keep?`Пройди ${req>1?`<b>${req} рази</b>, щоразу з іншої позиції`:'<b>1 раз</b>'}. ${L.hints?`Можна взяти до ${L.hints} ${plural(L.hints,'підказки','підказок','підказок')}. `:''}Якщо не вийде, зірки лишаться.`:req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: ${L.t==='puzzle'?'кожна помилка або підказка':'помилка'} забирає одне й додає ще ${L.extra} ${L.t==='puzzle'?plural(L.extra,'задачу','задачі','задач'):plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
   panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');
   $('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
   /* a boss win is written down at the moment of mate; runEnd then only shows the result */
@@ -3603,6 +3609,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.3':['«Остання горизонталь»: тепер кожна помилка одразу забирає життя й додає задачу, навіть якщо помилитись кілька разів в одній задачі'],
   '2.29.2':['«Остання горизонталь»: тепер є 4 життя. Помилка забирає одне життя й додає 1 задачу, а зірки не скидаються'],
   '2.29.1':['Перемога над босом зберігається одразу після мату, навіть якщо піти в розбір чи переграти хід','Перемога, яка раніше загубилась, повернеться сама, коли відкриєш «Шлях»'],
   '2.29.0':['Мати двома слонами та слоном і конем тепер у «Шляху»: шість коротких уроків у розділах 3–7, від мату в кутку до повного мату','Щоразу інша позиція, є дозволені підказки, а невдача не забирає зірок'],
