@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.26.0';
+const APP_VERSION='2.26.1';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1085,8 +1085,8 @@ const LEVELS=[
 /* ================= DATA: COURSE ================= */
 const COURSE=[
  {u:'Розділ 1 · Не віддавай фігури',sub:'Головна причина поразок до 800: фігури, що висять',col:'#81B64C',sh:'#45753c',ls:[
-  {id:'c1a',t:'vision',task:'win',level:'easy',n:5,extra:2,title:'Бери безкоштовне (легкий)',i:'🎁'},
-  {id:'c1b',t:'vision',task:'danger',level:'easy',n:5,extra:2,title:'Що в мене під ударом? (легкий)',i:'⚠️'},
+  {id:'c1a',t:'vision',task:'win',level:'easy',n:5,extra:2,lives:4,title:'Бери безкоштовне (легкий)',i:'🎁'},
+  {id:'c1b',t:'vision',task:'danger',level:'easy',n:5,extra:2,lives:4,title:'Що в мене під ударом? (легкий)',i:'⚠️'},
   {id:'c1c',t:'puzzle',theme:'hangingPiece',n:4,title:'Висяча фігура',i:'🧩'},
   {id:'c1d',t:'opening',op:'scholar',title:'Захист від дитячого мату',i:'🛡'},
   {id:'c1e',t:'vision',task:'mixed',level:'medium',n:6,extra:2,lives:3,title:'Обидві сторони (середній)',i:'👁'},
@@ -3516,6 +3516,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.26.1':['«Бери безкоштовне» і «Що в мене під ударом?»: тепер є 4 життя. Помилка забирає одне життя й додає 2 дошки'],
   '2.26.0':['«Обидві сторони (середній)» і «Бачення (важкий)»: тепер є 3 життя. Помилка забирає одне життя й додає 2 дошки. Без життів урок починається спочатку, а зірки лишаються'],
   '2.25.2':['👁 «Бачення (важкий)»: помилка теж просто додає 2 дошки, серія не скидається'],
   '2.25.1':['👁 «Обидві сторони»: помилка більше не скидає серію, а просто додає 2 дошки'],
