@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.29.7';
+const APP_VERSION='2.29.8';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1200,12 +1200,15 @@ h3? e5 e4 Nf6 Nc3 Bc5
 g3? d5 Bg2 e5 d3 Nf6 Nf3 Nc6
 c3? d5 d4 Nf6 Bf4 e6
 g4? d5 Bg2 e5`;
-const BOOK_PLY={3:10,4:14,5:18,6:24,7:24,8:24};
+/* a 900 player knows only three openings: the Italian, the London and the Queen's Gambit */
+const BOOK_ONLY={3:/^(e4 e5 Nf3 Nc6 Bc4|d4 d5 (Nf3 Nf6 )?Bf4|d4 d5 c4 e6) /};
+const BOOK_PLY={3:8,4:14,5:18,6:24,7:24,8:24};
 const bookKey=f=>f.split(' ').slice(0,3).join(' '); /* without the en-passant square, so different move orders meet */
-let BOOK=null;
+const BOOKS={};
 function bookMove(g,level,only){
   const max=BOOK_PLY[level],f=g.fen().split(' ');if(!max||(f[5]-1)*2+(f[1]==='b'?1:0)>=max)return null;
-  if(!BOOK){BOOK={};for(const l of BOOK_LINES.split('\n')){const t=new Chess();for(const w of l.split(' ')){const k=bookKey(t.fen()),m=t.move(w.replace('?',''));if(!m){console.warn('book',l,w);break}if(!w.endsWith('?'))(BOOK[k]=BOOK[k]||[]).push(mUci(m))}}}
+  const lim=BOOK_ONLY[level],id=lim?level:'all';let BOOK=BOOKS[id];
+  if(!BOOK){BOOK=BOOKS[id]={};for(const l of BOOK_LINES.split('\n')){if(lim&&!lim.test(l))continue;const t=new Chess();for(const w of l.split(' ')){const k=bookKey(t.fen()),m=t.move(w.replace('?',''));if(!m){console.warn('book',l,w);break}if(!w.endsWith('?'))(BOOK[k]=BOOK[k]||[]).push(mUci(m))}}}
   const ok=new Set(only||g.moves({verbose:true}).map(mUci)),L=(BOOK[bookKey(g.fen())]||[]).filter(u=>ok.has(u));return L.length?rnd(L):null; /* a move from several lines comes more often */
 }
 /* Out of the book the bot follows the opening rules: of the sound moves it takes the one that develops, castles or fights for the centre */
@@ -3738,6 +3741,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.8':['«Клубний гравець» (900) знає лише три дебюти: італійську, лондонську й ферзевий гамбіт. Сильніші боти знають усі'],
   '2.29.7':['Боти від 900 знають дебюти: іспанську, італійську, сицилійську, французьку, Каро-Канн, ферзевий гамбіт, лондонську та інші','Якщо суперник зійшов з відомих ходів, бот грає за принципами: центр, розвиток фігур, рокіровка'],
   '2.29.6':['«Клубний гравець» (900) майже не віддає фігури задарма й не пропускає безкоштовні взяття','Боти, сильніші за 900, перевіряють кожен хід і таких помилок не роблять'],
   '2.29.5':['Боти більше не ходять туди-сюди, коли виграють: вони не повторюють позицію, а шукають інший хід','Боти бачать мат: «Початківець» в 1 хід, «Любитель» у 2, «Клубний гравець» у 3, «Сильний» у 4'],
