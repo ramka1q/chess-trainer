@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.27.0';
+const APP_VERSION='2.28.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1051,6 +1051,16 @@ const ENDGAMES=[
    tips:['<b>Сходи:</b> одна тура закриває горизонталь, друга дає шах на наступній. Так король суперника крок за кроком відходить до краю.','Якщо король суперника підходить до тури, відведи її на інший бік дошки.']},
   {id:'kr',name:'Тура проти короля',icon:'♖',fen:'8/8/8/4k3/8/8/8/R3K3 w - - 0 1',goal:'mate',limit:30,
    tips:['Тура відрізає короля, а твій король підходить напроти короля суперника (опозиція).','Коли королі стоять один навпроти одного, шах турою жене короля суперника на край.','Роби «вичікувальні» ходи турою, щоб король суперника сам став у опозицію.']},
+  {id:'bb',name:'Два слони проти короля',icon:'♗♗',fen:'8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1',goal:'mate',limit:30,
+   tips:['<b>Стіна зі слонів:</b> постав слонів поруч, на сусідні діагоналі. Разом вони закривають дві діагоналі підряд, і король суперника не може їх перейти.','Самі слони мат не поставлять: підводь <b>свого короля</b> і крок за кроком зменшуй простір.','Мат ставиться в <b>кутку</b>: твій король стоїть поруч із кутом, один слон забирає сусіднє поле, другий дає шах.','⚠️ Біля кута легко зробити пат. Перед тихим ходом перевір, чи має король суперника куди піти.']},
+  {id:'bn1',name:'Слон і кінь: гнати в правильний кут',icon:'♗♘',fen:'6k1/5N2/5K2/8/4B3/8/8/8 w - - 0 1',goal:'mate',limit:35,
+   tips:['<b>Головне правило:</b> мат ставиться лише в кутку <b>кольору слона</b>. Тут слон ходить по світлих полях, тож потрібні кути a8 або h1. Король зараз біля темного кута h8, там мату не буде.','Спершу забери поле g8: слон іде на <b>h7</b>. Король мусить іти вздовж краю дошки.','<b>Кінь малює літеру W:</b> f7 → e5 → d7 → c5 → b7. Кінь закриває темні поля, слон світлі, а твій король іде поруч по 6-й горизонталі.','Якщо король тікає від краю, не шахуй навмання: закрий йому дорогу слоном і поверни назад.']},
+  {id:'bn2',name:'Слон і кінь: з центру до мату',icon:'♗♘',fen:'8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1',goal:'mate',limit:48,
+   tips:['Найважчий з основних матів. Спершу пройди попередню вправу: вона про другу половину цього мату.','<b>Крок 1:</b> королем, конем і слоном разом витісни короля суперника з центру на край. Твій король іде попереду.','<b>Крок 2:</b> суперник тікатиме в «чужий» темний кут (a1 або h8). Звідти жени його в світлий (a8 або h1) конем по літері W.','Є правило 50 ходів: якщо за 50 ходів ніхто не бив і не ходив пішаком, це нічия. Тому не ходи туди-сюди.']},
+  {id:'nn',name:'Два коні: чому це нічия',icon:'♘♘',fen:'7k/4N3/7K/4N3/8/8/8/8 w - - 0 1',goal:'mate',limit:1,sub:'пояснення і мат в 1 хід',
+   intro:'<b>Двома конями проти самого короля мат силою не поставити.</b> Він виходить, лише коли суперник помилиться. Ось така помилка: король стояв на g8 під шахом коня з e7 і міг піти на f8, але пішов у куток h8. Покарай його: <b>постав мат за 1 хід</b>.',
+   win:' Але якби король пішов на f8, мату не було б, і гра закінчилася б нічиєю.',
+   tips:['Щоб загнати короля в куток, треба забрати в нього всі поля. Але тоді він ще <b>до твого шаху</b> лишається без ходів, а це <b>пат</b>.','Якщо в тебе лишились два коні проти самого короля, це нічия, якщо суперник не помиляється.','Якщо ж ти захищаєшся від двох коней, просто не йди в куток і перед кожним ходом дивись, чи нема мату в 1 хід.','Тому не розмінюй останнього пішака, коли в тебе лишаються тільки коні: пішак може стати ферзем.']},
   {id:'kp',name:'Пішак у ферзі',icon:'♙',fen:'4k3/8/3K4/4P3/8/8/8/8 w - - 0 1',goal:'promote',limit:15,
    tips:['<b>Король попереду пішака!</b> Пішака веде король, а не навпаки.','Займай ключові поля перед пішаком: d7, e7, f7.','Не поспішай рухати пішака, спершу король.']},
   {id:'opp',name:'Опозиція: пішак у ферзі',icon:'♔',fen:'8/8/4k3/8/8/4K3/4P3/8 w - - 0 1',goal:'promote',limit:20,
@@ -1645,7 +1655,7 @@ function EndgameRun(opt){ /* opt:{eg, onEnd(perfect), top} */
     players(plHtml(E.goal==='draw'||E.goal==='stop'?'Стокфіш (атака)':'Стокфіш (захист)','максимальна сила',other(UC)),plHtml('Ти',UC==='w'?'білі':'чорні',UC));
     board.canMove=()=>!over&&!busy&&g.turn()===UC;board.onMove=onMove;
     const L=`<b>${E.limit}</b> ${plural(E.limit,'хід','ходи','ходів')}`;
-    render(`<div class="t">${E.icon} ${esc(E.name)}</div>${E.goal==='mate'?`Постав мат не більше ніж за ${L}.`:E.goal==='promote'?`Проведи пішака у ферзі не більше ніж за ${L} і не допусти пату.`:E.goal==='stop'?`Не пропусти пішака суперника у ферзі. Протримайся ${L} або забери пішака.`:`Утримай нічию: протримайся ${L}, не програвши.`} Грає Стокфіш на повну силу.`);
+    render(`<div class="t">${E.icon} ${esc(E.name)}</div>${E.intro?E.intro:E.goal==='mate'?`Постав мат не більше ніж за ${L}.`:E.goal==='promote'?`Проведи пішака у ферзі не більше ніж за ${L} і не допусти пату.`:E.goal==='stop'?`Не пропусти пішака суперника у ферзі. Протримайся ${L} або забери пішака.`:`Утримай нічию: протримайся ${L}, не програвши.`}${E.intro?'':' Грає Стокфіш на повну силу.'}`);
   }
   function render(msg,kind){
     $('#pb').innerHTML=`${opt.top||''}<div class="card row" style="justify-content:space-between"><b>Хід: ${moves}/${E.limit}</b><div class="prog" style="flex:1;margin-left:10px"><i style="width:${moves/E.limit*100}%;background:${moves/E.limit>.8?'var(--red)':'var(--green)'}"></i></div></div><div id="coachBox"></div>
@@ -1673,7 +1683,7 @@ function EndgameRun(opt){ /* opt:{eg, onEnd(perfect), top} */
   }
   function check(mv){
     const hold=E.goal==='draw'||E.goal==='stop';
-    if(g.in_checkmate()){if(mv.color===UC)end(true,`Мат за ${moves} ${plural(moves,'хід','ходи','ходів')}!`);else end(false,'Тобі поставили мат.');return true}
+    if(g.in_checkmate()){if(mv.color===UC)end(true,`Мат за ${moves} ${plural(moves,'хід','ходи','ходів')}!${E.win||''}`);else end(false,'Тобі поставили мат.');return true}
     if(g.in_stalemate()){end(hold,hold?'Пат — нічия! Захист вдався.':'ПАТ! Нічия. У суперника не було ходів, але не було й шаху. Завжди лишай королю хоча б одне поле, поки не ставиш мат.');return true}
     if(g.in_draw()){end(hold,hold?'Нічия! Захист вдався.':'Нічия (матеріалу не вистачає або повторення).');return true}
     if(hold&&mv.color!==UC&&mv.promotion){end(false,'Пішак суперника пройшов у ферзі.');return true}
@@ -3530,7 +3540,7 @@ function viewVision(){
 
 function viewEndgames(){
   board.clear();board.set(new Chess(ENDGAMES[0].fen));players('','');
-  panel('♔ Ендшпіль',`<div id="coachBox"></div><div class="list">${ENDGAMES.map(e=>`<div class="it" data-e="${e.id}"><span style="font-size:22px">${e.icon}</span><span class="nm">${esc(e.name)}<div class="small dim" style="font-weight:400">${e.goal==='mate'?'мат':'у ферзі'} за ≤${e.limit} ходів</div></span></div>`).join('')}</div>`,'');
+  panel('♔ Ендшпіль',`<div id="coachBox"></div><div class="list">${ENDGAMES.map(e=>`<div class="it" data-e="${e.id}"><span style="font-size:22px">${e.icon}</span><span class="nm">${esc(e.name)}<div class="small dim" style="font-weight:400">${e.sub||(e.goal==='mate'?'мат':'у ферзі')+` за ≤${e.limit} ходів`}</div></span></div>`).join('')}</div>`,'');
   coachSay('Якщо ти виграв матеріал, але не вмієш ставити мат, перевага пропаде. Ці ендшпілі треба вміти <b>на автоматі</b>. Захищається Стокфіш на максимальній силі.');
   document.querySelectorAll('[data-e]').forEach(x=>x.onmouseenter=()=>{const e=ENDGAMES.find(q=>q.id===x.dataset.e);board.set(new Chess(e.fen))});
   document.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const e=ENDGAMES.find(q=>q.id===x.dataset.e);stopCur();panel(`<span style="cursor:pointer" id="backBtn">←</span> ${e.icon} ${esc(e.name)}`,'','');$('#backBtn').onclick=()=>showView('endgames');CUR=EndgameRun({eg:e})});
@@ -3543,6 +3553,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.28.0':['Нові вправи в «Ендшпіль»: мат двома слонами, мат слоном і конем (окремо фінал і повний шлях) та пояснення, чому двома конями мат не поставити'],
   '2.27.0':['Бот навчився ставити мат: коли він виграє в кінці партії, більше не ходить туди-сюди, а доводить справу до мату. Працює на всіх рівнях і в «Шахи-Буря»'],
   '2.26.2':['Бос: правило про грубі помилки прибрано. Щоб пройти далі, досить виграти партію'],
   '2.26.1':['«Бери безкоштовне» і «Що в мене під ударом?»: тепер є 4 життя. Помилка забирає одне життя й додає 2 дошки'],
