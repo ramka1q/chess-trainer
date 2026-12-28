@@ -2180,6 +2180,7 @@ if(st.sun)for(const c of['w','b']){const s=st.sun[c];if(!s)continue;if(ch.some(x
     const fenThink=g.fen();
     const dodge=st.threat&&st.threat.length?ms.filter(m=>st.threat.includes(m.from)):[];
     if(dodge.length&&Math.random()<.65)uci=mUci(rnd(dodge));
+    else if(botWinning(g)){try{uci=await finishMove(g,L,opt.level>=5?botStrongE:botE,calm.map(mUci))}catch(e){}}
     else if(Math.random()<L.rnd){const caps=calm.filter(m=>m.captured);uci=mUci(Math.random()<.5&&caps.length?rnd(caps):rnd(calm))}
     else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill,searchmoves:sm});uci=a.best;
       /* is a jump through a portal better? */

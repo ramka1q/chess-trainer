@@ -277,7 +277,7 @@ body.wood .sq.d.hl{background-image:linear-gradient(rgba(170,190,40,.5),rgba(170
 <script src="masters.js"></script>
 <script src="storm-live.js?v=2.14.0" defer></script>
 <script src="storm-fx.js?v=2.25.0" defer></script>
-<script src="storm.js?v=2.25.0" defer></script>
+<script src="storm.js?v=2.27.0" defer></script>
 <script src="mate.js?v=2.14.1" defer></script>
 <script src="moves.js?v=2.7.0" defer></script>
 <script src="icons.js?v=2.12.0" defer></script>
@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.26.2';
+const APP_VERSION='2.27.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1081,6 +1081,31 @@ const LEVELS=[
   {n:'Стокфіш',elo:2800,skill:20,depth:16,time:1500,rnd:0},
   {n:'Stockfish 19 (макс)',elo:3600,skill:20,depth:40,time:2500,rnd:0,native:true},
 ];
+
+/* Finishing a won endgame. A weak bot (depth 1 and random moves) can never mate and just walks back and forth,
+   so once the opponent has almost nothing left, every bot plays the ending properly. */
+function botWinning(g){
+  const V={p:1,n:3,b:3,r:5,q:9,k:0},me=g.turn();let my=0,his=0,hisPcs=0,big=false,pawns=0,minor=0,kn=0;
+  for(const row of g.board())for(const p of row)if(p){if(p.color===me){my+=V[p.type];if(p.type==='q'||p.type==='r')big=true;else if(p.type==='p')pawns++;else if(p.type!=='k'){minor++;if(p.type==='n')kn++}}
+    else{his+=V[p.type];if(p.type!=='p')hisPcs+=V[p.type]}}
+  if(!big&&!pawns&&(minor<2||(minor===2&&kn===2)))return false; /* nothing to mate with */
+  return his===0||(hisPcs<=5&&my-his>=5);
+}
+const posKey=f=>f.split(' ').slice(0,4).join(' ');
+/* how many times every position of this game has been on the board */
+function posCounts(g){const n={},back=[];const add=()=>{const k=posKey(g.fen());n[k]=(n[k]||0)+1};add();for(let m;(m=g.undo());){back.push(m);add()}while(back.length)g.move(back.pop());return n}
+/* the engine sees one position without its history, so moves that repeat a position are filtered out here */
+async function finishMove(g,L,eng,only){
+  const fen=g.fen(),seen=posCounts(g),t=new Chess(fen);let all=t.moves({verbose:true}).map(mUci);
+  if(only){const ok=all.filter(u=>only.includes(u));if(ok.length)all=ok}
+  const cnt={};for(const u of all){t.move(uciObj(u));if(t.in_checkmate())return u;cnt[u]=seen[posKey(t.fen())]||0;t.undo()}
+  const total=t.moves().length,o={depth:Math.max(14,L.depth),time:Math.max(700,L.time),skill:20};
+  const run=l=>eng.analyse(fen,{...o,searchmoves:l.length<total?l.join(' '):null});
+  const fresh=all.filter(u=>!cnt[u]),safe=all.filter(u=>cnt[u]<2);
+  let a=await run(fresh.length?fresh:safe.length?safe:all);
+  if(a.cp<300&&fresh.length&&fresh.length<safe.length){const b=await run(safe);if(b.cp>a.cp+100)a=b} /* the only good move goes through an old position */
+  return a.best;
+}
 
 /* ================= DATA: COURSE ================= */
 const COURSE=[
@@ -1825,7 +1850,9 @@ function GameRun(opt){ /* opt:{level, color, coach:'strict'|'soft'|'off', eval:b
     if(over||!me.alive)return;busy=true;
     const t0=Date.now();let uci;
     const ms=g.moves({verbose:true});
-    if(Math.random()<L.rnd){const caps=ms.filter(m=>m.captured);const m=Math.random()<.5&&caps.length?rnd(caps):rnd(ms);uci=mUci(m)}
+    if(botWinning(g)){try{uci=await finishMove(g,L,opt.level>=5?botStrongE:botE)}catch(e){}if(!me.alive||over)return}
+    if(uci);
+    else if(Math.random()<L.rnd){const caps=ms.filter(m=>m.captured);const m=Math.random()<.5&&caps.length?rnd(caps):rnd(ms);uci=mUci(m)}
     else{try{const a=await (opt.level>=5?botStrongE:botE).analyse(g.fen(),{depth:L.depth,time:L.time,skill:L.skill});uci=a.best}catch(e){uci=mUci(rnd(ms))}}
     const wait=500+Math.random()*500-(Date.now()-t0);if(wait>0)await sleep(wait);
     if(!me.alive)return;
@@ -3516,6 +3543,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.27.0':['Бот навчився ставити мат: коли він виграє в кінці партії, більше не ходить туди-сюди, а доводить справу до мату. Працює на всіх рівнях і в «Шахи-Буря»'],
   '2.26.2':['Бос: правило про грубі помилки прибрано. Щоб пройти далі, досить виграти партію'],
   '2.26.1':['«Бери безкоштовне» і «Що в мене під ударом?»: тепер є 4 життя. Помилка забирає одне життя й додає 2 дошки'],
   '2.26.0':['«Обидві сторони (середній)» і «Бачення (важкий)»: тепер є 3 життя. Помилка забирає одне життя й додає 2 дошки. Без життів урок починається спочатку, а зірки лишаються'],
