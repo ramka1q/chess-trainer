@@ -905,7 +905,7 @@ $('#engSel').onchange=e=>{setEngineMode(e.target.value);setTimeout(updEngName,15
 async function updEngName(){$('#engSel').value=engineMode();const el=$('#engName');el.textContent='…';try{await coachE.init();el.textContent=coachE.name}catch(e){el.textContent='рушій не завантажився'}}
 setTimeout(updEngName,800);
 /* ---------- 🔔 updates ---------- */
-const APP_VERSION='2.28.0';
+const APP_VERSION='2.29.0';
 const verNum=v=>String(v||'0').split('.').map(x=>+x||0).reduce((a,x)=>a*1000+x,0);
 function showDl(txt,pct){const b=$('#dlBox');if(txt==null){b.style.display='none';return}b.style.display='block';$('#dlTxt').innerHTML=txt;$('#dlBar').style.width=Math.max(0,Math.min(100,pct||0))+'%'}
 async function checkUpdate(){
@@ -1051,15 +1051,21 @@ const ENDGAMES=[
    tips:['<b>Сходи:</b> одна тура закриває горизонталь, друга дає шах на наступній. Так король суперника крок за кроком відходить до краю.','Якщо король суперника підходить до тури, відведи її на інший бік дошки.']},
   {id:'kr',name:'Тура проти короля',icon:'♖',fen:'8/8/8/4k3/8/8/8/R3K3 w - - 0 1',goal:'mate',limit:30,
    tips:['Тура відрізає короля, а твій король підходить напроти короля суперника (опозиція).','Коли королі стоять один навпроти одного, шах турою жене короля суперника на край.','Роби «вичікувальні» ходи турою, щоб король суперника сам став у опозицію.']},
-  {id:'bb',name:'Два слони проти короля',icon:'♗♗',fen:'8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1',goal:'mate',limit:30,
+  {id:'bb0',name:'Два слони: мат у кутку',icon:'♗♗',fen:'6k1/3B4/5K2/B7/8/8/8/8 w - - 0 1',vars:['','h',{fen:'8/8/8/8/B7/4BK2/8/5k2 w - - 0 1',tipMir:'v'}],goal:'mate',limit:10,
+   tips:['Король суперника вже на краю. Лишилось загнати його в куток <b>h8</b>.','Твій король стає поруч із кутом (наприклад, на <b>g6</b>), щоб забрати сусідні поля.','Один слон забирає поле <b>g8</b>, другий дає мат по довгій діагоналі.','⚠️ Перед тихим ходом перевір, чи має король суперника куди піти, бо інакше пат.']},
+  {id:'bb',name:'Два слони проти короля',icon:'♗♗',fen:'8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1',vars:['',{fen:'8/8/8/3k4/8/8/8/2BK1B2 w - - 0 1'},{fen:'8/8/3k4/8/8/8/8/K1BB4 w - - 0 1'}],goal:'mate',limit:30,
    tips:['<b>Стіна зі слонів:</b> постав слонів поруч, на сусідні діагоналі. Разом вони закривають дві діагоналі підряд, і король суперника не може їх перейти.','Самі слони мат не поставлять: підводь <b>свого короля</b> і крок за кроком зменшуй простір.','Мат ставиться в <b>кутку</b>: твій король стоїть поруч із кутом, один слон забирає сусіднє поле, другий дає шах.','⚠️ Біля кута легко зробити пат. Перед тихим ходом перевір, чи має король суперника куди піти.']},
-  {id:'bn1',name:'Слон і кінь: гнати в правильний кут',icon:'♗♘',fen:'6k1/5N2/5K2/8/4B3/8/8/8 w - - 0 1',goal:'mate',limit:35,
-   tips:['<b>Головне правило:</b> мат ставиться лише в кутку <b>кольору слона</b>. Тут слон ходить по світлих полях, тож потрібні кути a8 або h1. Король зараз біля темного кута h8, там мату не буде.','Спершу забери поле g8: слон іде на <b>h7</b>. Король мусить іти вздовж краю дошки.','<b>Кінь малює літеру W:</b> f7 → e5 → d7 → c5 → b7. Кінь закриває темні поля, слон світлі, а твій король іде поруч по 6-й горизонталі.','Якщо король тікає від краю, не шахуй навмання: закрий йому дорогу слоном і поверни назад.']},
-  {id:'bn2',name:'Слон і кінь: з центру до мату',icon:'♗♘',fen:'8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1',goal:'mate',limit:48,
-   tips:['Найважчий з основних матів. Спершу пройди попередню вправу: вона про другу половину цього мату.','<b>Крок 1:</b> королем, конем і слоном разом витісни короля суперника з центру на край. Твій король іде попереду.','<b>Крок 2:</b> суперник тікатиме в «чужий» темний кут (a1 або h8). Звідти жени його в світлий (a8 або h1) конем по літері W.','Є правило 50 ходів: якщо за 50 ходів ніхто не бив і не ходив пішаком, це нічия. Тому не ходи туди-сюди.']},
+  {id:'bn0',name:'Слон і кінь: мат у кутку',icon:'♗♘',fen:'8/2K5/k1B5/8/2N5/8/8/8 w - - 0 1',vars:['',{fen:'8/4K2k/5B2/8/5N2/8/8/8 w - - 0 1',tipMir:'h'},{fen:'8/8/8/2N5/8/2B5/k2K4/8 w - - 0 1',tipMir:'v'}],goal:'mate',limit:10,
+   tips:['Мат можливий лише в кутку <b>кольору слона</b>. Тут слон {light}, тож потрібен кут <b>a8</b>.','Твій король потрібен на <b>c7</b>: звідти він не випускає короля суперника з кутка.','Слон і кінь по черзі забирають поля <b>a6</b> і <b>a7</b>, а останній шах дає слон по діагоналі до кутка.','⚠️ Коли король у кутку без ходів, наступний хід має бути шахом, бо інакше пат.']},
+  {id:'bn1',name:'Слон і кінь: гнати в правильний кут',icon:'♗♘',fen:'6k1/5N2/5K2/8/4B3/8/8/8 w - - 0 1',vars:['','h','v'],goal:'mate',limit:35,
+   tips:['<b>Головне правило:</b> мат ставиться лише в кутку <b>кольору слона</b>. Тут слон {light}, тож потрібні кути a8 або h1. Король зараз біля кута h8, а там мату не буде.','Спершу забери поле g8: слон іде на <b>h7</b>. Король мусить іти вздовж краю дошки.','<b>Кінь іде зиґзагом, як літера W:</b> f7 → e5 → d7 → c5 → b7. Слон закриває поля свого кольору, кінь поля іншого, а твій король іде поруч.','Якщо король тікає від краю, не шахуй навмання: закрий йому дорогу слоном і поверни назад.']},
+  {id:'bn2',name:'Слон і кінь: з центру до мату',icon:'♗♘',fen:'8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1',vars:['','h'],goal:'mate',limit:48,
+   tips:['Найважчий з основних матів. Спершу пройди попередню вправу: вона про другу половину цього мату.','<b>Крок 1:</b> королем, конем і слоном разом витісни короля суперника з центру на край. Твій король іде попереду.','<b>Крок 2:</b> слон тут {light}, тож мат буде лише в кутку a8 або h1. Суперник тікатиме в «чужий» кут (a1 або h8). Звідти жени його конем по літері W.','Є правило 50 ходів: якщо за 50 ходів ніхто не бив і не ходив пішаком, це нічия. Тому не ходи туди-сюди.']},
   {id:'nn',name:'Два коні: чому це нічия',icon:'♘♘',fen:'7k/4N3/7K/4N3/8/8/8/8 w - - 0 1',goal:'mate',limit:1,sub:'пояснення і мат в 1 хід',
    intro:'<b>Двома конями проти самого короля мат силою не поставити.</b> Він виходить, лише коли суперник помилиться. Ось така помилка: король стояв на g8 під шахом коня з e7 і міг піти на f8, але пішов у куток h8. Покарай його: <b>постав мат за 1 хід</b>.',
    win:' Але якби король пішов на f8, мату не було б, і гра закінчилася б нічиєю.',
+   vars:['',{fen:'7k/5K2/8/4N1N1/8/8/8/8 w - - 0 1',intro:'Двома конями мат виходить лише після <b>помилки суперника</b>. Тут король стояв на h7 під шахом коня з g5. Він міг піти на h6, але сховався в куток h8. <b>Постав мат за 1 хід</b>. Обережно: будь-який хід без шаху тут буде патом!',win:' А з поля h6 король утік би, і була б нічия.'},
+    {fen:'k7/2K5/8/1N1N4/8/8/8/8 w - - 0 1',intro:'Останній раз, тепер на іншому краю. Король стояв на a7 під шахом коня з b5. Він міг піти на a6, але пішов у куток a8. <b>Постав мат за 1 хід</b>. Хід без шаху тут буде патом.',win:' Запамʼятай: проти двох коней не йди в куток, і буде нічия.'}],
    tips:['Щоб загнати короля в куток, треба забрати в нього всі поля. Але тоді він ще <b>до твого шаху</b> лишається без ходів, а це <b>пат</b>.','Якщо в тебе лишились два коні проти самого короля, це нічия, якщо суперник не помиляється.','Якщо ж ти захищаєшся від двох коней, просто не йди в куток і перед кожним ходом дивись, чи нема мату в 1 хід.','Тому не розмінюй останнього пішака, коли в тебе лишаються тільки коні: пішак може стати ферзем.']},
   {id:'kp',name:'Пішак у ферзі',icon:'♙',fen:'4k3/8/3K4/4P3/8/8/8/8 w - - 0 1',goal:'promote',limit:15,
    tips:['<b>Король попереду пішака!</b> Пішака веде король, а не навпаки.','Займай ключові поля перед пішаком: d7, e7, f7.','Не поспішай рухати пішака, спершу король.']},
@@ -1092,6 +1098,14 @@ const LEVELS=[
   {n:'Stockfish 19 (макс)',elo:3600,skill:20,depth:40,time:2500,rnd:0,native:true},
 ];
 
+/* one of the starting positions of a drill: '' is the base, 'h'/'v' its mirror image, an object overrides fields.
+   Mirroring swaps the colour of every square, so the squares named in the tips and the bishop's colour follow */
+function egVariant(E,i){
+  const v=E.vars?E.vars[(i||0)%E.vars.length]:'',o=typeof v==='object'?v:{},m=typeof v==='string'?v:o.tipMir||'';
+  const mir=t=>t.replace(/\b([a-h])([1-8])\b/g,(_,f,r)=>m==='h'?String.fromCharCode(201-f.charCodeAt(0))+r:m==='v'?f+(9-r):f+r);
+  let fen=E.fen;if(typeof v==='string'&&v){const p=fen.split(' ');let rows=p[0].split('/');rows=v==='v'?rows.reverse():rows.map(x=>[...x].reverse().join(''));fen=[rows.join('/'),...p.slice(1)].join(' ')}
+  return{...E,fen,...o,tips:E.tips.map(t=>mir(t).replace('{light}',m?'ходить по темних полях':'ходить по світлих полях'))};
+}
 /* Finishing a won endgame. A weak bot (depth 1 and random moves) can never mate and just walks back and forth,
    so once the opponent has almost nothing left, every bot plays the ending properly. */
 function botWinning(g){
@@ -1139,12 +1153,14 @@ const COURSE=[
   {id:'c3c',t:'puzzle',theme:'pin',n:5,title:'Зв’язка',i:'📌'},
   {id:'c3d',t:'opening',op:'legal',title:'Пастка Легаля',i:'🪤'},
   {id:'c3e',t:'vision',task:'mixed',level:'hard',n:8,extra:2,lives:3,title:'Бачення (важкий)',i:'👁'},
+  {id:'c3f',t:'endgame',eg:'bb0',keep:true,hints:1,title:'Два слони: мат у кутку',i:'♗'},
   {id:'c3boss',t:'boss',level:3,title:'Бос: Клубний гравець',i:'👹'}]},
  {u:'Розділ 4 · Лінії й техніка',sub:'Лінійні удари, відкриті напади, Лондон, тура',col:'#8E6BBF',sh:'#5f4689',ls:[
   {id:'c4a',t:'puzzle',theme:'skewer',n:4,title:'Лінійний удар',i:'🗡'},
   {id:'c4b',t:'puzzle',theme:'discoveredAttack',n:4,title:'Відкритий напад',i:'🎭'},
   {id:'c4c',t:'opening',op:'london',title:'Лондонська система',i:'🏰'},
   {id:'c4d',t:'endgame',eg:'kr',title:'Тура проти короля',i:'♖'},
+  {id:'c4f',t:'endgame',eg:'bb',keep:true,hints:3,req:2,title:'Два слони: з центру до мату',i:'♗'},
   {id:'c4e',t:'puzzle',theme:'opening',n:5,title:'Тактика в дебюті',i:'🚀'},
   {id:'c4boss',t:'boss',level:4,title:'Бос: Сильний',i:'👹'}]},
  {u:'Розділ 5 · Грай чорними',sub:'Надійні відповіді на 1.e4 і 1.d4',col:'#3B9C8F',sh:'#246b61',ls:[
@@ -1153,6 +1169,7 @@ const COURSE=[
   {id:'c5c',t:'puzzle',theme:'capturingDefender',n:4,title:'Знищення захисника',i:'💥'},
   {id:'c5d',t:'puzzle',theme:'trappedPiece',n:4,title:'Спіймана фігура',i:'🪤'},
   {id:'c5e',t:'endgame',eg:'kp',title:'Пішак у ферзі',i:'♙'},
+  {id:'c5f',t:'endgame',eg:'bn0',keep:true,hints:1,title:'Слон і кінь: мат у кутку',i:'♘'},
   {id:'c5boss',t:'boss',level:4,title:'Бос: Сильний (2)',i:'👹'}]},
  {u:'Розділ 6 · Майстер',sub:'Іспанська, Шотландська, відволікання, реалізація',col:'#B33A3A',sh:'#7a2222',ls:[
   {id:'c6a',t:'opening',op:'ruy',title:'Іспанська партія',i:'🇪🇸'},
@@ -1160,18 +1177,21 @@ const COURSE=[
   {id:'c6c',t:'puzzle',theme:'deflection',n:5,title:'Відволікання',i:'🧲'},
   {id:'c6d',t:'opening',op:'englund',title:'Пастка Енглунда',i:'☠️'},
   {id:'c6e',t:'endgame',eg:'bk',title:'Реалізація переваги',i:'⚔'},
+  {id:'c6g',t:'endgame',eg:'bn1',keep:true,hints:3,req:2,title:'Слон і кінь: літера W',i:'♘'},
   {id:'c6f',t:'puzzle',theme:'mix',n:6,title:'Мікс: усі теми',i:'🎲'},
   {id:'c6boss',t:'boss',level:5,title:'Бос: Кандидат',i:'🐉'}]},
  {u:'Розділ 7 · Стратегія і техніка',sub:'План, структура, розрахунок, теоретичні ендшпілі',col:'#5B6EAE',sh:'#3c4a7a',ls:[
   {id:'c7a',t:'strategy',topic:'outpost',n:4,title:'Форпост для коня',i:'🐴'},
   {id:'c7b',t:'calc',n:5,title:'Розрахунок у голові',i:'🧮'},
   {id:'c7c',t:'endgame',eg:'opp',title:'Опозиція',i:'♔'},
+  {id:'c7n',t:'endgame',eg:'nn',keep:true,title:'Два коні: чому це нічия',i:'♘'},
   {id:'c7d',t:'strategy',topic:'openfile',n:4,title:'Відкриті лінії для тур',i:'🏁'},
   {id:'c7e',t:'endgame',eg:'square',title:'Правило квадрата',i:'⬛'},
   {id:'c7f',t:'strategy',topic:'passed',n:4,title:'Прохідні пішаки',i:'🏃'},
   {id:'c7g',t:'endgame',eg:'lucena',title:'Позиція Луцени',i:'🌉'},
   {id:'c7h',t:'strategy',topic:'worst',n:4,title:'План: найгірша фігура',i:'🧭'},
   {id:'c7i',t:'endgame',eg:'philidor',title:'Захист Філідора',i:'🛡'},
+  {id:'c7o',t:'endgame',eg:'bn2',keep:true,hints:5,req:1,title:'Слон і кінь: повний мат',i:'♘'},
   {id:'c7j',t:'strategy',topic:'badbishop',n:4,title:'Поганий слон',i:'⛪'},
   {id:'c7k',t:'puzzle',theme:'defensiveMove',n:4,title:'Захист: єдиний хід',i:'🛡'},
   {id:'c7l',t:'opening',op:'greek',title:'Грецький дар (Bxh7+)',i:'🎁'},
@@ -1179,10 +1199,10 @@ const COURSE=[
   {id:'c7boss',t:'boss',level:6,title:'Фінальний бос: Майстер',i:'🐲'}]},
 ];
 const LESSONS={};const ORDER=[];COURSE.forEach((u,ui)=>u.ls.forEach(l=>{l.unit=ui;LESSONS[l.id]=l;ORDER.push(l.id)}));
-const REQ=l=>l.t==='boss'?1:3;
+const REQ=l=>l.req||(l.t==='boss'?1:3);
 function lessonState(id){return S.lessons[id]||(S.lessons[id]={stars:0,done:false,runs:0})}
 function unlocked(id){
-  const i=ORDER.indexOf(id);if(i<=0)return true;
+  const i=ORDER.indexOf(id);if(i<=0||(S.lessons[id]&&S.lessons[id].done))return true;
   const L=LESSONS[id],su=S.startUnit||0;
   if(L.unit<su)return true;                                  /* units below your level: open, optional */
   if(L.unit===su&&COURSE[su].ls[0].id===id)return true;       /* your starting point */
@@ -1647,9 +1667,9 @@ function OpeningRun(opt){ /* opt:{op (opening obj), mode:'watch'|'guided'|'recal
 }
 
 /* ---------- ENDGAME RUN ---------- */
-function EndgameRun(opt){ /* opt:{eg, onEnd(perfect), top} */
+function EndgameRun(opt){ /* opt:{eg, vi (which starting position), hints (how many are free), onEnd(perfect), top} */
   const me={alive:true,stop(){me.alive=false}};
-  const E=opt.eg;const UC=E.side||'w';let g,moves=0,hints=0,over=false,busy=false;
+  const E=egVariant(opt.eg,opt.vi),FREE=opt.hints||0;const UC=E.side||'w';let g,moves=0,hints=0,over=false,busy=false;
   function start(){
     g=new Chess(E.fen);moves=0;hints=0;over=false;board.clear();board.flip=UC==='b';board.set(g);
     players(plHtml(E.goal==='draw'||E.goal==='stop'?'Стокфіш (атака)':'Стокфіш (захист)','максимальна сила',other(UC)),plHtml('Ти',UC==='w'?'білі':'чорні',UC));
@@ -1664,7 +1684,7 @@ function EndgameRun(opt){ /* opt:{eg, onEnd(perfect), top} */
     $('#pf').style.display='flex';$('#pf').innerHTML=over?`<button class="btn" id="egAgain">↺ Ще раз</button>`:`<button class="btn g sm" id="egHint">💡 Підказка</button><button class="btn g sm" id="egReset">↺ Заново</button>`;
     if($('#egAgain'))$('#egAgain').onclick=()=>opt.onEnd?opt.onEnd(null):start();
     if($('#egReset'))$('#egReset').onclick=start;
-    if($('#egHint'))$('#egHint').onclick=async()=>{hints++;coachSay('Думаю…','warn');const a=await coachE.analyse(g.fen(),{depth:16,time:1200});if(!me.alive)return;board.arrows=[{from:a.best.slice(0,2),to:a.best.slice(2,4),c:'t'}];board.drawArrows();coachSay(`💡 Найкраще тут <b>${esc(sanOf(g.fen(),a.best))}</b>.${a.lines[0].mate?` Мат за ${a.lines[0].mate}.`:''} <span class="mut small">(Підказка = не ідеально.)</span>`,'warn')};
+    if($('#egHint'))$('#egHint').onclick=async()=>{hints++;coachSay('Думаю…','warn');const a=await coachE.analyse(g.fen(),{depth:16,time:1200});if(!me.alive)return;board.arrows=[{from:a.best.slice(0,2),to:a.best.slice(2,4),c:'t'}];board.drawArrows();coachSay(`💡 Найкраще тут <b>${esc(sanOf(g.fen(),a.best))}</b>.${a.lines[0].mate?` Мат за ${a.lines[0].mate}.`:''} <span class="mut small">${FREE?`(Підказка ${hints}. Без втрати зірки можна ${FREE}.)`:'(Підказка = не ідеально.)'}</span>`,'warn')};
   }
   async function onMove(m,noAnim){
     if(over||busy)return;const mv=g.move(m);if(!mv)return;moves++;
@@ -1691,9 +1711,9 @@ function EndgameRun(opt){ /* opt:{eg, onEnd(perfect), top} */
     return false;
   }
   function end(ok,msg){
-    over=true;board.canMove=()=>false;const perfect=ok&&hints===0;
+    over=true;board.canMove=()=>false;const perfect=ok&&hints<=FREE;
     if(ok){snd('win');confetti();addXP(perfect?40:15,'ендшпіль');bump('eg');ach('eg')}else snd('bad');
-    render(`<div class="t">${ok?'🏆 Вийшло!':'❌ Не вийшло'}</div>${msg}${ok&&hints?'<div class="mut small">Але були підказки, тож результат не ідеальний.</div>':''}`,ok?'good':'bad');
+    render(`<div class="t">${ok?'🏆 Вийшло!':'❌ Не вийшло'}</div>${msg}${ok&&!perfect?`<div class="mut small">${FREE?`Але підказок було більше ніж ${FREE}, тож зірки не буде.`:'Але були підказки, тож результат не ідеальний.'}</div>`:''}`,ok?'good':'bad');
     if(opt.onEnd){$('#pf').innerHTML=`<button class="btn" id="egCont">Продовжити ➜</button>`;$('#egCont').onclick=()=>opt.onEnd(perfect)}
   }
   start();
@@ -2239,7 +2259,7 @@ function startLesson(id,isReview,onDone){
   let st=lessonState(id);const req=REQ(L);
   const top=()=>sessTop()+`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="small mut">${isReview?'🔁 Повторення':esc(COURSE[L.unit].u)}</div><b style="font-size:16px">${L.i} ${esc(L.title)}</b></div>
     ${isReview?'':`<div class="stars">${Array.from({length:req},(_,i)=>`<span class="s ${i<st.stars?'on':''}">★</span>`).join('')}</div>`}</div>
-    ${isReview?'':`<div class="small mut" style="margin-top:4px">${req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: помилка забирає одне й додає ще ${L.extra} ${plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
+    ${isReview?'':`<div class="small mut" style="margin-top:4px">${L.keep?`Пройди ${req>1?`<b>${req} рази</b>, щоразу з іншої позиції`:'<b>1 раз</b>'}. ${L.hints?`Можна взяти до ${L.hints} ${plural(L.hints,'підказки','підказок','підказок')}. `:''}Якщо не вийде, зірки лишаться.`:req>1?L.lives?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. У тебе <b>${L.lives} життя</b>: помилка забирає одне й додає ще ${L.extra} ${plural(L.extra,'дошку','дошки','дощок')}. Без життів урок почнеться спочатку, але зірки лишаться.`:L.extra?`Пройди урок <b>${req} рази</b>, щоб відкрити наступний. За помилку просто додається ще ${L.extra} ${plural(L.extra,'дошка','дошки','дощок')}.`:`Пройди <b>${req} рази поспіль ідеально</b>, щоб відкрити наступний урок. Помилка обнуляє серію.`:'Перемога над босом відкриває наступний розділ.'}</div>`}</div>`;
   panel(`<span style="cursor:pointer" id="backBtn">←</span> ${L.i} ${esc(L.title)}`,'','');
   $('#backBtn').onclick=()=>showView(onDone?'home':isReview?'review':'home');
   function runEnd(perfect){
@@ -2249,7 +2269,7 @@ function startLesson(id,isReview,onDone){
     if(isReview){scheduleSRS(id,perfect);addXP(perfect?30:5,'повторення');
       if(onDone){sessModal(perfect,perfect?'Повторення успішне!':'Була помилка, тож урок повернеться завтра.',onDone);return}
       showResult(perfect,perfect?'Повторення успішне! Наступне буде через '+BOX_DAYS[S.srs[id].box]+' '+plural(BOX_DAYS[S.srs[id].box],'день','дні','днів')+'.':'Була помилка. Урок повернеться в повторення завтра. Так мозок закріпить його міцніше.',()=>showView('review'),()=>startLesson(id,true));return}
-    if(perfect){st.stars=Math.min(req,st.stars+1)}else if(!L.lives){st.stars=0} /* out of lives: only this attempt is lost */
+    if(perfect){st.stars=Math.min(req,st.stars+1)}else if(!L.lives&&!L.keep){st.stars=0} /* out of lives: only this attempt is lost */
     save();
     if(st.stars>=req&&!st.done){
       st.done=true;save();scheduleSRS(id,true);
@@ -2264,9 +2284,9 @@ function startLesson(id,isReview,onDone){
       if($('#mNext'))$('#mNext').onclick=()=>{closeModal();startLesson(nx)};$('#mHome').onclick=()=>{closeModal();showView('home')};lockEndModal();
       return;
     }
-    if(onDone){sessModal(perfect,perfect?`Ідеально! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено (продовжимо в наступних заняттях).`:''}`:L.lives?`Життя закінчились. Зірки лишились: ★ ${st.stars}/${req}. Повернемось до цього уроку на наступному занятті.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія обнулилася. Повернемось до цього уроку на наступному занятті.',onDone);return}
+    if(onDone){sessModal(perfect,perfect?`Ідеально! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars}${L.keep||L.lives?'':' поспіль'}, і урок пройдено (продовжимо в наступних заняттях).`:''}`:L.keep?`Цього разу не вийшло. Зірки лишились: ★ ${st.stars}/${req}. Повернемось до цього уроку на наступному занятті.`:L.lives?`Життя закінчились. Зірки лишились: ★ ${st.stars}/${req}. Повернемось до цього уроку на наступному занятті.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія обнулилася. Повернемось до цього уроку на наступному занятті.',onDone);return}
     if(st.done&&perfect){showResult(true,'Ідеально! (урок уже пройдено, це додаткове тренування)',()=>showView('home'),run);return}
-    showResult(perfect,perfect?`Ідеальне проходження! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars} поспіль, і урок пройдено.`:''}`:L.lives?`Життя закінчились, цей урок треба почати спочатку. Зірки лишились: ★ ${st.stars}/${req}.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія ідеальних проходжень обнулилася. Ще раз! Повторення — мати навчання: кожна спроба зміцнює нейронні зв’язки.',()=>showView('home'),run);
+    showResult(perfect,perfect?`Ідеальне проходження! ★ ${st.stars}/${req}. ${req-st.stars>0?`Ще ${req-st.stars}${L.keep||L.lives?'':' поспіль'}, і урок пройдено.`:''}`:L.keep?`Цього разу не вийшло, але зірки лишились: ★ ${st.stars}/${req}. Спробуй ще раз.`:L.lives?`Життя закінчились, цей урок треба почати спочатку. Зірки лишились: ★ ${st.stars}/${req}.`:L.t==='boss'?'Боса ще не переможено. Виграй партію, щоб відкрити наступний розділ.':'Була помилка, тож серія ідеальних проходжень обнулилася. Ще раз! Повторення — мати навчання: кожна спроба зміцнює нейронні зв’язки.',()=>showView('home'),run);
   }
   function showResult(ok,msg,onHome,onAgain){
     if(ok){snd('good');}
@@ -2281,7 +2301,7 @@ function startLesson(id,isReview,onDone){
     else if(L.t==='vision')CUR=VisionRun({task:L.task,level:L.level,n:L.n,extra:L.extra,lives:L.lives,lesson:true,top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='strategy')CUR=StrategyRun({topic:L.topic,n:isReview?3:(L.n||4),top:T,onEnd:p=>runEnd(p)});
     else if(L.t==='calc')CUR=CalcRun({n:isReview?3:(L.n||5),top:T,onEnd:p=>runEnd(p)});
-    else if(L.t==='endgame')CUR=EndgameRun({eg:ENDGAMES.find(e=>e.id===L.eg),top:T,onEnd:p=>p===null?run():runEnd(p)});
+    else if(L.t==='endgame')CUR=EndgameRun({eg:ENDGAMES.find(e=>e.id===L.eg),vi:isReview||st.done?Math.floor(Math.random()*6):st.stars,hints:L.hints,top:T,onEnd:p=>p===null?run():runEnd(p)});
     else if(L.t==='boss')CUR=GameRun({level:Math.min(L.level+1,LEVELS.length-3,Math.max(L.level,(S.playLevel??1)+(L.unit>=(S.startUnit||0)?L.unit-(S.startUnit||0):0))),color:'w',coach:'soft',boss:true,top:T,onEnd:win=>runEnd(win)});
     else if(L.t==='opening'){
       const op=OPENINGS.find(o=>o.id===L.op)||PATTERNS.find(o=>o.id===L.op);
@@ -3297,6 +3317,7 @@ const IC={
  files:'<path d="M6 3v18M12 3v18M18 3v18"/>',
  island:'<path d="M3 17c3-2 5-2 9 0s6 2 9 0"/><circle cx="12" cy="11" r="3.5"/>',
  runner:'<path d="M4 12h13M12 5l7 7-7 7"/><path d="M4 6h5M4 18h5"/>',
+ knight:'<path d="M7 20h11c.6-6 .2-11-3.2-13.6L14 3.5l-2.6 2C8 6.6 6 9.4 4.5 12.8c-.4 1 .2 2 1.2 2.2 1 .2 1.700-.3 2.300-1l3.200-1.200c-.4 2.600-3.700 3.900-4.200 7.200z"/><path d="M11.500 8.500h.01"/>',
  bishop:'<path d="M12 3a3 3 0 0 1 3 3c0 2.2-1.8 3.6-3 6-1.2-2.4-3-3.8-3-6a3 3 0 0 1 3-3zM12 5.5l1.2 1.4M9 13h6l1 5H8l1-5zM6 21h12"/>',
  compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11l4.5-2.5z"/>',
  calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
@@ -3313,7 +3334,7 @@ function iconKey(l){
   if(l.t==='vision')return l.task==='win'?'gift':l.task==='danger'?'alert':'eye';
   if(l.t==='calc')return 'calc';
   if(l.t==='strategy')return {outpost:'flag',openfile:'files',isolated:'island',passed:'runner',badbishop:'bishop',worst:'compass'}[l.topic]||'compass';
-  if(l.t==='endgame')return {kq:'queen',rr:'rooks',kr:'rook',kp:'pawn',bk:'sword',opp:'king',key:'king',square:'square',lucena:'bridge',philidor:'shield',qvp:'queen'}[l.eg]||'king';
+  if(l.t==='endgame')return {kq:'queen',rr:'rooks',kr:'rook',kp:'pawn',bk:'sword',opp:'king',key:'king',square:'square',lucena:'bridge',philidor:'shield',qvp:'queen',bb0:'bishop',bb:'bishop',bn0:'knight',bn1:'knight',bn2:'knight',nn:'knight'}[l.eg]||'king';
   if(l.t==='opening')return ['legal','englund'].includes(l.op)?'trap':l.op==='greek'?'gift':l.op==='scholar'?'shield':'book';
   if(l.t==='puzzle')return {hangingPiece:'target',mateIn1:'bolt',mateIn2:'bolt2',backRankMate:'wall',fork:'fork',pin:'pin',skewer:'sword',discoveredAttack:'reveal',capturingDefender:'burst',trappedPiece:'cage',deflection:'magnet',opening:'rocket',mix:'dice',defensiveMove:'shield',kingsideAttack:'flame'}[l.theme]||'dice';
   return 'dice';
@@ -3543,7 +3564,7 @@ function viewEndgames(){
   panel('♔ Ендшпіль',`<div id="coachBox"></div><div class="list">${ENDGAMES.map(e=>`<div class="it" data-e="${e.id}"><span style="font-size:22px">${e.icon}</span><span class="nm">${esc(e.name)}<div class="small dim" style="font-weight:400">${e.sub||(e.goal==='mate'?'мат':'у ферзі')+` за ≤${e.limit} ходів`}</div></span></div>`).join('')}</div>`,'');
   coachSay('Якщо ти виграв матеріал, але не вмієш ставити мат, перевага пропаде. Ці ендшпілі треба вміти <b>на автоматі</b>. Захищається Стокфіш на максимальній силі.');
   document.querySelectorAll('[data-e]').forEach(x=>x.onmouseenter=()=>{const e=ENDGAMES.find(q=>q.id===x.dataset.e);board.set(new Chess(e.fen))});
-  document.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const e=ENDGAMES.find(q=>q.id===x.dataset.e);stopCur();panel(`<span style="cursor:pointer" id="backBtn">←</span> ${e.icon} ${esc(e.name)}`,'','');$('#backBtn').onclick=()=>showView('endgames');CUR=EndgameRun({eg:e})});
+  document.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const e=ENDGAMES.find(q=>q.id===x.dataset.e);stopCur();panel(`<span style="cursor:pointer" id="backBtn">←</span> ${e.icon} ${esc(e.name)}`,'','');$('#backBtn').onclick=()=>showView('endgames');CUR=EndgameRun({eg:e,vi:e.vars?Math.floor(Math.random()*e.vars.length):0})});
 }
 
 /* ================= BOOT ================= */
@@ -3553,6 +3574,7 @@ showView('home');
 engineWarm();
 /* ---------- 🆕 "what's new" after every update ---------- */
 const CHANGELOG={
+  '2.29.0':['Мати двома слонами та слоном і конем тепер у «Шляху»: шість коротких уроків у розділах 3–7, від мату в кутку до повного мату','Щоразу інша позиція, є дозволені підказки, а невдача не забирає зірок'],
   '2.28.0':['Нові вправи в «Ендшпіль»: мат двома слонами, мат слоном і конем (окремо фінал і повний шлях) та пояснення, чому двома конями мат не поставити'],
   '2.27.0':['Бот навчився ставити мат: коли він виграє в кінці партії, більше не ходить туди-сюди, а доводить справу до мату. Працює на всіх рівнях і в «Шахи-Буря»'],
   '2.26.2':['Бос: правило про грубі помилки прибрано. Щоб пройти далі, досить виграти партію'],
